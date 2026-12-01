@@ -1,0 +1,8 @@
+{
+  "reviewed_utc": "2026-12-01T07:45:00Z",
+  "expires_utc": "2026-12-31T00:00:00Z",
+  "rationale": "Bootstrap release accepts no high, critical or unknown advisory exceptions. Fresh image and official Go binary/package evidence remain mandatory.",
+  "reviewed_high": [],
+  "reviewed_unused_go": [],
+  "reviewed_unknown": []
+}
