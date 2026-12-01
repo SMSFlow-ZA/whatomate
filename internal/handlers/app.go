@@ -140,6 +140,7 @@ func (a *App) ReadyCheck(r *fastglue.Request) error {
 	return r.SendEnvelope(map[string]any{
 		"status":                    "ready",
 		"managed_whatsapp_protocol": 1,
+		"outbound_held":             a.outboundHeld(),
 	})
 }
 

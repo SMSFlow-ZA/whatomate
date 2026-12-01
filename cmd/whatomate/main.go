@@ -197,7 +197,7 @@ func runServer(args []string) {
 	g := fastglue.NewGlue()
 
 	// Initialize WhatsApp client
-	waClient := whatsapp.NewWithBaseURL(lo, cfg.WhatsApp.BaseURL)
+	waClient := whatsapp.NewWithBaseURL(lo, cfg.WhatsApp.BaseURL, whatsapp.WithOutboundHold(cfg.App.OutboundHold))
 
 	// Initialize WebSocket hub
 	wsHub := websocket.NewHub(lo)

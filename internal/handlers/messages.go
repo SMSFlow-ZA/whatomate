@@ -165,6 +165,9 @@ func SLASendOptions() MessageSendOptions {
 // SendOutgoingMessage is the unified method for sending all types of WhatsApp messages.
 // It handles: text, media (image/video/audio/document), interactive (buttons/list/cta_url), and template messages.
 func (a *App) SendOutgoingMessage(ctx context.Context, req OutgoingMessageRequest, opts MessageSendOptions) (*models.Message, error) {
+	if a.outboundHeld() {
+		return nil, whatsapp.ErrOutboundHeld
+	}
 	if req.Contact == nil {
 		return nil, fmt.Errorf("contact required")
 	}
@@ -807,6 +810,9 @@ func (a *App) SendTemplateMessage(r *fastglue.Request) error {
 	orgID, userID, err := a.getOrgAndUserID(r)
 	if err != nil {
 		return r.SendErrorEnvelope(fasthttp.StatusUnauthorized, "Unauthorized", nil, "")
+	}
+	if a.outboundHeld() {
+		return r.SendErrorEnvelope(503, "Sending is paused for recovery", nil, "outbound_held")
 	}
 
 	var req SendTemplateMessageRequest

@@ -23,7 +23,7 @@ func TestOfflineCapabilitiesOnlyExposeCompiledReleaseMetadata(t *testing.T) {
 	if err := json.Unmarshal(output.Bytes(), &value); err != nil {
 		t.Fatal(err)
 	}
-	if len(value) != 3 || value["application"] != "whatomate" || value["managed_whatsapp_protocol"] != float64(1) || value["source_revision"] != "0123456789012345678901234567890123456789" {
+	if len(value) != 4 || value["outbound_hold_protocol"] != float64(1) || value["application"] != "whatomate" || value["managed_whatsapp_protocol"] != float64(1) || value["source_revision"] != "0123456789012345678901234567890123456789" {
 		t.Fatalf("unexpected release capabilities: %v", value)
 	}
 	if bytes.Contains(output.Bytes(), []byte("synthetic-private")) {

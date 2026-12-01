@@ -161,7 +161,7 @@ func (a *App) applyInboxRules(tx *gorm.DB, event models.InboxCaseActivity, c mod
 }
 
 func (a *App) inboxDispatchAllowed() bool {
-	return a.Config != nil && a.Config.InboxAutomation.DispatchEnabled
+	return a.Config != nil && a.Config.InboxAutomation.DispatchEnabled && !a.outboundHeld()
 }
 
 func (a *App) claimInboxSend(ctx context.Context, id, orgID uuid.UUID, now time.Time) (models.InboxWorkflowRun, bool, error) {
