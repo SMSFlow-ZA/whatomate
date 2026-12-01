@@ -11,6 +11,9 @@ Base64 verifier: format byte 1, HMAC-SHA512 PRF 2, 100,000–600,000 iterations,
 Verification uses constant-time subkey comparison. Existing bcrypt users and the
 normal password-creation/change paths retain their existing behaviour. Imported
 passwords are verified without bcrypt's 72-byte generation limit or truncation.
+Sign-in verifies the stored credential without reapplying a different minimum
+length policy. This also accepts Unicode passwords whose original creation
+policy counted UTF-16 code units. Creation/change validation remains unchanged.
 
 This creates a missing initial administrator only. Restarting, restoring or
 reapplying bootstrap configuration does not replace an existing user's password.

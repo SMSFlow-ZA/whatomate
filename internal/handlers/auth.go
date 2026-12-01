@@ -19,8 +19,10 @@ import (
 
 // LoginRequest represents login credentials
 type LoginRequest struct {
-	Email    string `json:"email" validate:"required,email"`
-	Password string `json:"password" validate:"required,min=12"`
+	Email string `json:"email" validate:"required,email"`
+	// Creation policy belongs to creation/change, not sign-in. Imported Identity
+	// passwords can use UTF-16 length semantics; verify their stored hash intact.
+	Password string `json:"password" validate:"required,max=1024"`
 }
 
 // RegisterRequest represents registration data

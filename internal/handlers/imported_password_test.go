@@ -1,11 +1,41 @@
 package handlers_test
 
 import (
+	"crypto/sha512"
+	"encoding/base64"
+	"encoding/binary"
 	"github.com/shridarpatil/whatomate/test/testutil"
 	"github.com/stretchr/testify/require"
 	"github.com/valyala/fasthttp"
+	"golang.org/x/crypto/pbkdf2"
 	"testing"
 )
+
+func TestApp_Login_ImportedUnicodePasswordUsesStoredVerifier(t *testing.T) {
+	app := newTestApp(t)
+	org := testutil.CreateTestOrganization(t, app.DB)
+	user := testutil.CreateTestUser(t, app.DB, org.ID, testutil.WithEmail("unicode-login@example.test"))
+	// Twelve UTF-16 code units, eight runes: accepted by the external creation policy.
+	password := "Aa1!😀😀😀😀"
+	salt := []byte("synthetic-salt01")
+	require.Len(t, salt, 16)
+	raw := make([]byte, 13)
+	raw[0] = 1
+	binary.BigEndian.PutUint32(raw[1:5], 2)
+	binary.BigEndian.PutUint32(raw[5:9], 100000)
+	binary.BigEndian.PutUint32(raw[9:13], 16)
+	raw = append(raw, salt...)
+	raw = append(raw, pbkdf2.Key([]byte(password), salt, 100000, 32, sha512.New)...)
+	require.NoError(t, app.DB.Model(user).Update("password_hash", "$identity-v3$"+base64.StdEncoding.EncodeToString(raw)).Error)
+	for _, attempt := range []struct {
+		password string
+		status   int
+	}{{password, fasthttp.StatusOK}, {"wrong", fasthttp.StatusUnauthorized}} {
+		req := testutil.NewJSONRequest(t, map[string]string{"email": user.Email, "password": attempt.password})
+		require.NoError(t, app.Login(req))
+		require.Equal(t, attempt.status, testutil.GetResponseStatusCode(req))
+	}
+}
 
 func TestApp_Login_ImportedIdentityVerifier(t *testing.T) {
 	app := newTestApp(t)
