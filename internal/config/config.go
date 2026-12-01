@@ -4,6 +4,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha1" //nolint:gosec // SHA-1 is mandated by the coturn TURN REST API (RFC draft)
 	"encoding/base64"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -12,25 +13,27 @@ import (
 	"github.com/knadh/koanf/providers/env"
 	"github.com/knadh/koanf/providers/file"
 	"github.com/knadh/koanf/v2"
+	"github.com/shridarpatil/whatomate/internal/managedwhatsapp"
 )
 
 // Config holds all configuration for the application
 type Config struct {
-	App          AppConfig          `koanf:"app"`
-	Server       ServerConfig       `koanf:"server"`
-	Database     DatabaseConfig     `koanf:"database"`
-	Redis        RedisConfig        `koanf:"redis"`
-	JWT          JWTConfig          `koanf:"jwt"`
-	WhatsApp     WhatsAppConfig     `koanf:"whatsapp"`
-	AI           AIConfig           `koanf:"ai"`
-	Storage      StorageConfig      `koanf:"storage"`
-	DefaultAdmin DefaultAdminConfig `koanf:"default_admin"`
-	RateLimit    RateLimitConfig    `koanf:"rate_limit"`
-	Cookie       CookieConfig       `koanf:"cookie"`
-	Calling      CallingConfig      `koanf:"calling"`
-	TTS          TTSConfig          `koanf:"tts"`
-	Plan         PlanConfig         `koanf:"plan"`
-	Channels     ChannelsConfig     `koanf:"channels"`
+	App             AppConfig              `koanf:"app"`
+	Server          ServerConfig           `koanf:"server"`
+	Database        DatabaseConfig         `koanf:"database"`
+	Redis           RedisConfig            `koanf:"redis"`
+	JWT             JWTConfig              `koanf:"jwt"`
+	WhatsApp        WhatsAppConfig         `koanf:"whatsapp"`
+	AI              AIConfig               `koanf:"ai"`
+	Storage         StorageConfig          `koanf:"storage"`
+	DefaultAdmin    DefaultAdminConfig     `koanf:"default_admin"`
+	RateLimit       RateLimitConfig        `koanf:"rate_limit"`
+	Cookie          CookieConfig           `koanf:"cookie"`
+	Calling         CallingConfig          `koanf:"calling"`
+	TTS             TTSConfig              `koanf:"tts"`
+	Plan            PlanConfig             `koanf:"plan"`
+	Channels        ChannelsConfig         `koanf:"channels"`
+	ManagedWhatsApp managedwhatsapp.Config `koanf:"managed_whatsapp"`
 }
 
 type ChannelsConfig struct {
@@ -232,6 +235,12 @@ func Load(configPath string) (*Config, error) {
 	setDefaults(&cfg)
 	if err := ValidatePlan(&cfg); err != nil {
 		return nil, err
+	}
+	if err := cfg.ManagedWhatsApp.Validate(); err != nil {
+		return nil, err
+	}
+	if cfg.ManagedWhatsApp.Enabled && len(cfg.App.EncryptionKey) < 32 {
+		return nil, fmt.Errorf("managed connector requires an instance encryption key")
 	}
 
 	return &cfg, nil

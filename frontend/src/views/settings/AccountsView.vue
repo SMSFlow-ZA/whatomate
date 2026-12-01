@@ -63,6 +63,22 @@ const whatsappConfig = ref<{ app_id: string; config_id: string; api_version: str
 const isFBSDKLoaded = ref(false)
 const isConnectingFB = ref(false)
 const showOnboardingDialog = ref(false)
+const managedOnboarding = ref(false)
+const managedConnectBusy = ref(false)
+
+async function connectManagedWhatsApp() {
+  if (managedConnectBusy.value || !canWrite.value) return
+  managedConnectBusy.value = true
+  try {
+    const response = await api.post('/accounts/managed-connect', {})
+    const destination = new URL(response.data.data.url)
+    if (destination.protocol !== 'https:') throw new Error('Invalid connection link')
+    window.location.assign(destination.href)
+  } catch (error) {
+    toast.error(getErrorMessage(error, 'Unable to open WhatsApp setup. Please try again.'))
+    managedConnectBusy.value = false
+  }
+}
 
 const canWrite = computed(() => authStore.hasPermission('accounts', 'write'))
 const canDelete = computed(() => authStore.hasPermission('accounts', 'delete'))
@@ -105,8 +121,14 @@ async function fetchAccounts() {
 }
 
 async function fetchWhatsAppConfig() {
+  const context = organizationsStore.selectedOrgId
+  managedOnboarding.value = false
+  whatsappConfig.value = null
   try {
     const response = await api.get('/embedded-signup/config')
+    if (organizationsStore.selectedOrgId !== context) return
+    managedOnboarding.value = response.data.data.managed_onboarding === true
+    if (managedOnboarding.value) return
     whatsappConfig.value = {
       app_id: response.data.data.whatsapp_app_id,
       config_id: response.data.data.whatsapp_config_id,
@@ -262,6 +284,10 @@ async function confirmDelete() {
     >
       <template #actions>
         <div v-if="canWrite" class="flex items-center gap-2">
+          <Button v-if="managedOnboarding" size="sm" :disabled="managedConnectBusy" @click="connectManagedWhatsApp">
+            <Loader2 v-if="managedConnectBusy" class="mr-2 h-4 w-4 animate-spin" />
+            <Phone v-else class="mr-2 h-4 w-4" />Connect WhatsApp
+          </Button>
           <Button
             v-if="whatsappConfig?.app_id && whatsappConfig?.config_id"
             size="sm"
@@ -316,6 +342,9 @@ async function confirmDelete() {
               >
                 <template #empty-action>
                   <div v-if="canWrite" class="flex gap-3 justify-center">
+                    <Button v-if="managedOnboarding" :disabled="managedConnectBusy" @click="connectManagedWhatsApp">
+                      <Phone class="mr-2 h-4 w-4" />Connect WhatsApp
+                    </Button>
                     <Button
                       v-if="whatsappConfig?.app_id && whatsappConfig?.config_id"
                       size="lg"

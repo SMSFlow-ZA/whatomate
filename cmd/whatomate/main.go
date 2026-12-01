@@ -228,6 +228,7 @@ func runServer(args []string) {
 		lo.Fatal("Channel registration failed", "error", err)
 	}
 	channelCancel := app.StartChannelWorker()
+	managedCancel := app.StartManagedWhatsAppWorker()
 	var s3Client *storage.S3Client
 	if cfg.Calling.RecordingEnabled && cfg.Storage.S3Bucket != "" {
 		var err error
@@ -337,6 +338,7 @@ func runServer(args []string) {
 
 	lo.Info("Shutting down...")
 	channelCancel()
+	managedCancel()
 
 	// Stop campaign stats subscriber
 	lo.Info("Stopping campaign stats subscriber...")
@@ -556,6 +558,11 @@ func setupRoutes(g *fastglue.Fastglue, app *handlers.App, lo logf.Logger, basePa
 	// Webhook routes (public - for Meta)
 	g.GET("/api/webhook", app.WebhookVerify)
 	g.POST("/api/webhook", app.WebhookHandler)
+	g.POST("/api/managed-whatsapp/configure", app.ConfigureManagedWhatsApp)
+	g.POST("/api/managed-whatsapp/events", app.AcceptManagedWhatsAppEvent)
+	g.POST("/api/managed-whatsapp/status", app.ManagedWhatsAppStatus)
+	g.POST("/api/managed-whatsapp/identity", app.ManagedWhatsAppIdentity)
+	g.POST("/api/accounts/managed-connect", app.ManagedWhatsAppHandoff)
 
 	// WebSocket route (auth via message-based flow after upgrade)
 	g.GET("/ws", app.WebSocketHandler)
@@ -568,6 +575,9 @@ func setupRoutes(g *fastglue.Fastglue, app *handlers.App, lo logf.Logger, basePa
 			return r
 		}
 		path := string(r.RequestCtx.Path())
+		if string(r.RequestCtx.Method()) == "POST" && handlers.IsManagedWhatsAppServicePath(path) {
+			return r
+		}
 		if string(r.RequestCtx.Method()) == "GET" && (path == "/api/branding" || path == "/api/branding/assets/logo" || path == "/api/branding/assets/favicon") {
 			return r
 		}
