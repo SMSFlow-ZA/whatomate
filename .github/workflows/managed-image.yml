@@ -182,7 +182,19 @@ jobs:
           assert config['config']['User']=='10001:10001'
           pathlib.Path('evidence/config-id').write_text(image)
           PY
-          docker load -i evidence/whatomate-image.tar
+          docker load -i evidence/whatomate-image.tar | tee evidence/load.txt
+          python3 - <<'PY'
+          import json,pathlib,re,subprocess,sys
+          sys.path.insert(0,'scripts')
+          from release_security import archive_config,bind_candidate
+          p=pathlib.Path('evidence')
+          identities=re.findall(r'^Loaded image ID: (sha256:[a-f0-9]{64})$',(p/'load.txt').read_text(),re.M)
+          assert len(identities)==1
+          local=json.loads(subprocess.check_output(['docker','image','inspect',identities[0]]))[0]
+          image,config=archive_config(p/'whatomate-image.tar')
+          if image!=identities[0]:bind_candidate(config,local,identities[0])
+          (p/'local-id').write_text(identities[0])
+          PY
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -192,7 +204,7 @@ jobs:
         run: |
           set -euo pipefail
           image="ghcr.io/smsflow-za/whatomate:managed-$SOURCE_REVISION"
-          docker tag "$(cat evidence/config-id)" "$image"
+          docker tag "$(cat evidence/local-id)" "$image"
           docker push "$image"
           docker manifest inspect "$image" > evidence/manifest.json
           python3 - <<'PY'
