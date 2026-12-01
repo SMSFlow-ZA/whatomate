@@ -100,6 +100,9 @@ func runMigrations(db *gorm.DB) error {
 		&models.UserAvailabilityLog{},
 		// WhatsApp models
 		&models.WhatsAppAccount{},
+		&models.ManagedWhatsAppBinding{},
+		&models.ManagedWhatsAppReceipt{},
+		&models.ManagedWhatsAppImport{},
 		&models.Contact{},
 		&models.Tag{},
 		&models.Message{},
@@ -161,6 +164,7 @@ func runMigrations(db *gorm.DB) error {
 // Uses TRUNCATE CASCADE to handle foreign key constraints properly.
 func cleanupTables(db *gorm.DB) {
 	tables := []string{
+		"managed_whats_app_imports", "managed_whats_app_receipts", "managed_whats_app_bindings",
 		"channel_bot_jobs", "channel_receipts", "channel_attempts", "channel_connections",
 		// Inbox workflow tables
 		"inbox_case_activities",
@@ -223,6 +227,7 @@ func cleanupTables(db *gorm.DB) {
 // TruncateTables truncates all tables (PostgreSQL only, faster than DELETE).
 func TruncateTables(db *gorm.DB) {
 	tables := []string{
+		"managed_whats_app_imports", "managed_whats_app_receipts", "managed_whats_app_bindings",
 		"channel_bot_jobs", "channel_receipts", "channel_attempts", "channel_connections",
 		"widgets",
 		"catalog_products",
