@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -21,42 +22,59 @@ const (
 
 // Client is the WhatsApp Cloud API client
 type Client struct {
-	HTTPClient *http.Client
-	Log        logf.Logger
-	baseURL    string // For testing with mock servers
+	outboundHeld bool
+	HTTPClient   *http.Client
+	Log          logf.Logger
+	baseURL      string // For testing with mock servers
 }
 
+// ErrOutboundHeld is a local refusal before provider submission. Callers must
+// retain pending work, rather than recording a provider failure or retrying it.
+var ErrOutboundHeld = errors.New("outbound sending is paused for recovery")
+
+type Option func(*Client)
+
+// WithOutboundHold is an immutable startup setting, scoped to this client.
+func WithOutboundHold(held bool) Option { return func(c *Client) { c.outboundHeld = held } }
+
+func (c *Client) OutboundHeld() bool { return c != nil && c.outboundHeld }
+
 // New creates a new WhatsApp client
-func New(log logf.Logger) *Client {
-	return &Client{
+func New(log logf.Logger, options ...Option) *Client {
+	client := &Client{
 		HTTPClient: &http.Client{
 			Timeout: DefaultTimeout,
 		},
 		Log:     log,
 		baseURL: BaseURL,
 	}
+	for _, option := range options {
+		option(client)
+	}
+	return client
 }
 
 // NewWithTimeout creates a new WhatsApp client with custom timeout
-func NewWithTimeout(log logf.Logger, timeout time.Duration) *Client {
-	return &Client{
-		HTTPClient: &http.Client{
-			Timeout: timeout,
-		},
-		Log:     log,
-		baseURL: BaseURL,
-	}
+func NewWithTimeout(log logf.Logger, timeout time.Duration, options ...Option) *Client {
+	client := New(log, options...)
+	client.HTTPClient.Timeout = timeout
+	return client
 }
 
 // NewWithBaseURL creates a new WhatsApp client with a custom base URL (for testing)
-func NewWithBaseURL(log logf.Logger, baseURL string) *Client {
-	return &Client{
-		HTTPClient: &http.Client{
-			Timeout: DefaultTimeout,
-		},
-		Log:     log,
-		baseURL: baseURL,
+func NewWithBaseURL(log logf.Logger, baseURL string, options ...Option) *Client {
+	client := New(log, options...)
+	client.baseURL = baseURL
+	return client
+}
+
+// do covers JSON and multipart paths, including direct media/flow uploads.
+// Read-only provider checks remain possible while all mutations stay held.
+func (c *Client) do(request *http.Request) (*http.Response, error) {
+	if c.outboundHeld && request.Method != http.MethodGet && request.Method != http.MethodHead {
+		return nil, ErrOutboundHeld
 	}
+	return c.HTTPClient.Do(request)
 }
 
 // getBaseURL returns the base URL for API requests
@@ -86,7 +104,7 @@ func (c *Client) doRequest(ctx context.Context, method, url string, body any, ac
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := c.HTTPClient.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return nil, fmt.Errorf("request failed: %w", err)
 	}
@@ -276,7 +294,7 @@ func (c *Client) DownloadMedia(ctx context.Context, mediaURL string, accessToken
 	// Meta requires Bearer token for media download
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 
-	resp, err := c.HTTPClient.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to download media: %w", err)
 	}
@@ -328,7 +346,7 @@ func (c *Client) UploadMedia(ctx context.Context, account *Account, data []byte,
 	req.Header.Set("Authorization", "Bearer "+account.AccessToken)
 	req.Header.Set("Content-Type", fmt.Sprintf("multipart/form-data; boundary=%s", boundary))
 
-	resp, err := c.HTTPClient.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return "", fmt.Errorf("failed to upload media: %w", err)
 	}
@@ -487,7 +505,7 @@ func (c *Client) ResumableUpload(ctx context.Context, account *Account, data []b
 	req.Header.Set("file_offset", "0")
 	req.Header.Set("Content-Type", "application/octet-stream")
 
-	resp, err := c.HTTPClient.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return "", fmt.Errorf("failed to upload file data: %w", err)
 	}
@@ -604,7 +622,7 @@ func (c *Client) ExchangeCodeForToken(ctx context.Context, code, appID, appSecre
 		return "", fmt.Errorf("failed to create token exchange request: %w", err)
 	}
 
-	resp, err := c.HTTPClient.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return "", fmt.Errorf("token exchange request failed: %w", err)
 	}

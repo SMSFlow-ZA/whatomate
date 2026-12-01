@@ -5,6 +5,9 @@
 # For local dev: use "localhost"
 
 [app]
+# Operator-only recovery hold. Blocks outbound sends and campaign consumption;
+# leave enabled after restoring until pending work has been reconciled.
+outbound_hold = false
 name = "Whatomate"
 environment = "development"  # development, staging, production
 debug = true

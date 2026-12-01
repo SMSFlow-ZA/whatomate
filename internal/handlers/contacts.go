@@ -585,6 +585,9 @@ func (a *App) SendMessage(r *fastglue.Request) error {
 	if err != nil {
 		return r.SendErrorEnvelope(fasthttp.StatusUnauthorized, "Unauthorized", nil, "")
 	}
+	if a.outboundHeld() {
+		return r.SendErrorEnvelope(503, "Sending is paused for recovery", nil, "outbound_held")
+	}
 	contactID, err := parsePathUUID(r, "id", "contact")
 	if err != nil {
 		return nil
@@ -807,6 +810,9 @@ func (a *App) SendMediaMessage(r *fastglue.Request) error {
 	orgID, userID, err := a.getOrgAndUserID(r)
 	if err != nil {
 		return r.SendErrorEnvelope(fasthttp.StatusUnauthorized, "Unauthorized", nil, "")
+	}
+	if a.outboundHeld() {
+		return r.SendErrorEnvelope(503, "Sending is paused for recovery", nil, "outbound_held")
 	}
 
 	// Parse multipart form

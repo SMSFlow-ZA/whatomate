@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
@@ -18,6 +19,7 @@ import (
 	"github.com/shridarpatil/whatomate/internal/crypto"
 	mw "github.com/shridarpatil/whatomate/internal/managedwhatsapp"
 	"github.com/shridarpatil/whatomate/internal/models"
+	"github.com/shridarpatil/whatomate/internal/queue"
 	"github.com/zerodha/fastglue"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -40,7 +42,18 @@ func (a *App) ManagedWhatsAppIdentity(r *fastglue.Request) error {
 	if !a.authenticateManaged(r) {
 		return nil
 	}
-	return r.SendEnvelope(map[string]any{"instance_id": a.Config.ManagedWhatsApp.InstanceID, "organization_id": a.Config.ManagedWhatsApp.OrganizationID, "protocol": 1, "ingress_held": a.Config.ManagedWhatsApp.Hold})
+	data := map[string]any{"instance_id": a.Config.ManagedWhatsApp.InstanceID, "organization_id": a.Config.ManagedWhatsApp.OrganizationID, "protocol": 1, "ingress_held": a.Config.ManagedWhatsApp.Hold,
+		"outbound_held": a.outboundHeld()}
+	if a.outboundHeld() {
+		// fasthttp's Done describes server lifetime, not request cancellation.
+		// The metadata reader owns a separate two-second deadline.
+		summary, err := queue.CampaignRecoverySummary(context.Background(), a.Redis)
+		if err != nil {
+			return r.SendErrorEnvelope(503, "Recovery queue health is unavailable", nil, "recovery_health_unavailable")
+		}
+		data["campaign_queue"] = summary
+	}
+	return r.SendEnvelope(data)
 }
 
 func managedDigest(body []byte) string { sum := sha256.Sum256(body); return hex.EncodeToString(sum[:]) }

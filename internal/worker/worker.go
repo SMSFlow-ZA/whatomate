@@ -50,12 +50,12 @@ func New(cfg *config.Config, db *gorm.DB, rdb *redis.Client, log logf.Logger) (*
 	}
 
 	return &Worker{
-		Channels:  &channelapp.Service{DB: db, Providers: registry, EncryptionKey: cfg.App.EncryptionKey, StopDispatch: cfg.Channels.StopDispatch},
+		Channels:  &channelapp.Service{DB: db, Providers: registry, EncryptionKey: cfg.App.EncryptionKey, StopDispatch: cfg.Channels.StopDispatch || cfg.App.OutboundHold},
 		Config:    cfg,
 		DB:        db,
 		Redis:     rdb,
 		Log:       log,
-		WhatsApp:  whatsapp.New(log),
+		WhatsApp:  whatsapp.New(log, whatsapp.WithOutboundHold(cfg.App.OutboundHold)),
 		Consumer:  consumer,
 		Publisher: publisher,
 	}, nil
@@ -64,6 +64,11 @@ func New(cfg *config.Config, db *gorm.DB, rdb *redis.Client, log logf.Logger) (*
 // Run starts the worker and processes jobs until context is cancelled
 func (w *Worker) Run(ctx context.Context) error {
 	w.Log.Info("Worker starting")
+	if w.outboundHeld() {
+		w.Log.Info("Campaign worker held for recovery; queue remains untouched")
+		<-ctx.Done()
+		return nil
+	}
 
 	err := w.Consumer.Consume(ctx, w)
 	if err != nil && ctx.Err() == nil {
@@ -76,6 +81,9 @@ func (w *Worker) Run(ctx context.Context) error {
 
 // HandleRecipientJob processes a single recipient message job
 func (w *Worker) HandleRecipientJob(ctx context.Context, job *queue.RecipientJob) error {
+	if w.outboundHeld() {
+		return whatsapp.ErrOutboundHeld
+	}
 	// Check if campaign is still active before sending
 	var campaign models.BulkMessageCampaign
 	if err := w.DB.Where("id = ? AND organization_id = ?", job.CampaignID, job.OrganizationID).Preload("Template").First(&campaign).Error; err != nil {
@@ -182,6 +190,10 @@ func (w *Worker) HandleRecipientJob(ctx context.Context, job *queue.RecipientJob
 	w.checkCampaignCompletion(ctx, job.CampaignID, job.OrganizationID)
 
 	return nil
+}
+
+func (w *Worker) outboundHeld() bool {
+	return w.Config != nil && w.Config.App.OutboundHold || w.WhatsApp.OutboundHeld()
 }
 
 // updateRecipientStatus updates the recipient's status in the database

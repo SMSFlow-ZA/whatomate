@@ -139,6 +139,7 @@ func (a *App) ReadyCheck(r *fastglue.Request) error {
 		"status":                    "ready",
 		"initial_admin_verifier":    "identity-v3-sha512-v1",
 		"managed_whatsapp_protocol": 1,
+		"outbound_held":             a.outboundHeld(),
 	})
 }
 

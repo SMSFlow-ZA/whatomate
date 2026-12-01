@@ -7,6 +7,28 @@ default. Ordinary manual connections remain supported.
 This branch is under development. Do not enable it for customers until the
 coordinator, import processing, recovery and genuine Meta acceptance are complete.
 
+## Recovery send hold
+
+The optional host setting `app.outbound_hold` (environment:
+`WHATOMATE_APP__OUTBOUND_HOLD=true`) defaults to false. A restored server must
+set it before starting the application or a campaign worker. The hold rejects
+new sends before message records or media uploads, prevents the campaign worker
+from reading/acknowledging Redis jobs, stops SMS dispatch, and rejects mutating requests through the shared WhatsApp client. It does
+not erase jobs or change them to failed/completed. Read-only checks remain
+available. It is independent of managed ingress and per-connection holds.
+
+The compiled `capabilities` probe reports `outbound_hold_protocol: 1`. The ready
+response and signed connector identity report the actual `outbound_held` setting.
+While held, signed identity also reports campaign stream `pending` and `lag`
+counts. Missing Redis, unknown lag or a failed lookup returns an unavailable
+response, never an invented zero. Already acknowledged stream history can remain.
+
+Keep the hold after reopening the UI. Reconcile database and Redis jobs, provider
+outcomes and restored one-time operations before an operator deliberately changes
+the setting and restarts processes. Do not clear pending work or reset a consumer
+cursor just to qualify a recovery. Existing deployments that do not opt into this
+setting retain their sending behavior.
+
 ## Authentication boundary
 
 The operator enrolls an exact instance UUID and organization UUID, an HTTPS portal

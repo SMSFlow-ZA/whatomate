@@ -458,6 +458,9 @@ func (a *App) StartCampaign(r *fastglue.Request) error {
 	if err != nil {
 		return r.SendErrorEnvelope(fasthttp.StatusUnauthorized, "Unauthorized", nil, "")
 	}
+	if a.outboundHeld() {
+		return r.SendErrorEnvelope(503, "Sending is paused for recovery", nil, "outbound_held")
+	}
 
 	id, err := parsePathUUID(r, "id", "campaign")
 	if err != nil {
@@ -617,6 +620,9 @@ func (a *App) RetryFailed(r *fastglue.Request) error {
 	orgID, err := a.getOrgID(r)
 	if err != nil {
 		return r.SendErrorEnvelope(fasthttp.StatusUnauthorized, "Unauthorized", nil, "")
+	}
+	if a.outboundHeld() {
+		return r.SendErrorEnvelope(503, "Sending is paused for recovery", nil, "outbound_held")
 	}
 
 	id, err := parsePathUUID(r, "id", "campaign")

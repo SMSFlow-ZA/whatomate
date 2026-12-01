@@ -110,6 +110,7 @@ type CallingConfig struct {
 }
 
 type AppConfig struct {
+	OutboundHold  bool   `koanf:"outbound_hold"` // operator recovery hold; defaults off
 	Name          string `koanf:"name"`
 	Environment   string `koanf:"environment"` // development, staging, production
 	Debug         bool   `koanf:"debug"`

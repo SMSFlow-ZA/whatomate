@@ -13,5 +13,6 @@ func writeCapabilities(w io.Writer, source string) error {
 		Application     string `json:"application"`
 		Source          string `json:"source_revision"`
 		ManagedWhatsApp int    `json:"managed_whatsapp_protocol"`
-	}{"whatomate", source, 1})
+		OutboundHold    int    `json:"outbound_hold_protocol"`
+	}{"whatomate", source, 1, 1})
 }
