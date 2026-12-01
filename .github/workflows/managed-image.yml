@@ -207,15 +207,5 @@ jobs:
           docker tag "$(cat evidence/local-id)" "$image"
           docker push "$image"
           docker manifest inspect "$image" > evidence/manifest.json
-          python3 - <<'PY'
-          import json,pathlib,os,subprocess
-          p=pathlib.Path('evidence')
-          manifest=json.loads((p/'manifest.json').read_text())
-          if 'manifests' in manifest:
-              assert len(manifest['manifests'])==1
-              descriptor=manifest['manifests'][0]
-              assert descriptor['platform']['architecture']=='amd64' and descriptor['platform']['os']=='linux'
-              manifest=json.loads(subprocess.check_output(['docker','manifest','inspect','ghcr.io/smsflow-za/whatomate@'+descriptor['digest']]))
-          assert manifest['config']['digest']==(p/'config-id').read_text()
-          PY
+          python3 scripts/verify_published_image.py "$image" "$(cat evidence/config-id)"
           printf 'Published locally tested source %s; archive SHA256 %s\n' "$SOURCE_REVISION" "$ARCHIVE_SHA" >> "$GITHUB_STEP_SUMMARY"
