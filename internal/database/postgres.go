@@ -1,6 +1,7 @@
 package database
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"time"
@@ -9,6 +10,7 @@ import (
 	"github.com/shridarpatil/whatomate/internal/channelmigration"
 	"github.com/shridarpatil/whatomate/internal/config"
 	"github.com/shridarpatil/whatomate/internal/models"
+	"github.com/shridarpatil/whatomate/internal/passwordverify"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -322,6 +324,12 @@ func CreateDefaultAdmin(db *gorm.DB, cfg *config.DefaultAdminConfig) error {
 		return nil
 	}
 
+	if cfg.PasswordHash != "" {
+		if err := passwordverify.ValidateImport(cfg.PasswordHash); err != nil {
+			return errors.New("invalid initial administrator verifier")
+		}
+	}
+
 	// Find any existing organization, or create "Default Organization" if none exist
 	var org models.Organization
 	if err := db.First(&org).Error; err != nil {
@@ -337,9 +345,17 @@ func CreateDefaultAdmin(db *gorm.DB, cfg *config.DefaultAdminConfig) error {
 	}
 
 	// Hash the default password from config
-	passwordHash, err := bcrypt.GenerateFromPassword([]byte(cfg.Password), bcrypt.DefaultCost)
-	if err != nil {
-		return fmt.Errorf("failed to hash password: %w", err)
+	passwordHash := []byte(cfg.PasswordHash)
+	if cfg.PasswordHash != "" {
+		if err := passwordverify.ValidateImport(cfg.PasswordHash); err != nil {
+			return errors.New("invalid initial administrator verifier")
+		}
+	} else {
+		var err error
+		passwordHash, err = bcrypt.GenerateFromPassword([]byte(cfg.Password), bcrypt.DefaultCost)
+		if err != nil {
+			return errors.New("failed to hash initial administrator password")
+		}
 	}
 
 	// Seed permissions if not exist

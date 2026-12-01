@@ -133,7 +133,8 @@ func (a *App) ReadyCheck(r *fastglue.Request) error {
 	}
 
 	return r.SendEnvelope(map[string]string{
-		"status": "ready",
+		"status":                 "ready",
+		"initial_admin_verifier": "identity-v3-sha512-v1",
 	})
 }
 

@@ -1,0 +1,29 @@
+# Importing an initial administrator password verifier
+
+Trusted deployments may set `WHATOMATE_DEFAULT_ADMIN__PASSWORD_HASH` instead of
+providing the initial owner's plaintext password. This is a startup-only option,
+not a public account-management API. Store it as a credential, never in a public
+configuration, log, command-line argument or source file.
+
+The accepted representation is `$identity-v3$` followed by an ASP.NET Identity V3
+Base64 verifier: format byte 1, HMAC-SHA512 PRF 2, 100,000–600,000 iterations,
+16-byte salt and 32-byte subkey. Other formats and unbounded costs are rejected.
+Verification uses constant-time subkey comparison. Existing bcrypt users and the
+normal password-creation/change paths retain their existing behaviour. Imported
+passwords are verified without bcrypt's 72-byte generation limit or truncation.
+
+This creates a missing initial administrator only. Restarting, restoring or
+reapplying bootstrap configuration does not replace an existing user's password.
+Ordinary password reset and session-revocation behaviour still applies. A password
+changed in an external account system is not synchronized automatically.
+
+Managed support is provisioned independently. Readiness and configuration checks
+must use that separate identity, rather than retaining an owner's plaintext
+password. Compose deployments must use raw environment-file loading so `$`
+characters in verifiers are not expanded. Keep the configuration private even
+though the stored value is a one-way verifier.
+
+Release checks cover valid/invalid imports, incorrect passwords, long UTF-8
+passwords, bounded KDF parameters, native login, initial creation and preservation
+of a changed password after application recreation. No billing or messaging
+behaviour is changed.

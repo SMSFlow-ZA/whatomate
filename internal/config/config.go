@@ -174,9 +174,10 @@ type StorageConfig struct {
 }
 
 type DefaultAdminConfig struct {
-	Email    string `koanf:"email"`
-	Password string `koanf:"password"`
-	FullName string `koanf:"full_name"`
+	Email        string `koanf:"email"`
+	Password     string `koanf:"password"`
+	PasswordHash string `koanf:"password_hash"`
+	FullName     string `koanf:"full_name"`
 }
 
 type CookieConfig struct {
