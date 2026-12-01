@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/shridarpatil/whatomate/internal/diagnostics"
 	"net/http"
 	"strings"
 )
@@ -203,7 +204,7 @@ type templateAnalyticsWithPaging struct {
 // GetAnalytics fetches analytics from Meta API
 func (c *Client) GetAnalytics(ctx context.Context, account *Account, analyticsType AnalyticsType, req *AnalyticsRequest) (*MetaAnalyticsResponse, error) {
 	url := c.buildAnalyticsURL(account, analyticsType, req)
-	c.Log.Debug("Fetching Meta analytics", "type", analyticsType, "url", url)
+	c.Log.Debug("Fetching Meta analytics", "type", analyticsType)
 
 	respBody, err := c.doRequest(ctx, http.MethodGet, url, nil, account.AccessToken)
 	if err != nil {
@@ -211,7 +212,7 @@ func (c *Client) GetAnalytics(ctx context.Context, account *Account, analyticsTy
 	}
 
 	// Log raw response for debugging
-	c.Log.Debug("Meta analytics raw response", "type", analyticsType, "response", string(respBody))
+	c.Log.Debug("Meta analytics raw response", "type", analyticsType, "response_bytes", len(respBody))
 
 	// Template analytics uses a different endpoint that returns data directly (not nested under template_analytics)
 	if analyticsType == AnalyticsTypeTemplate {
@@ -446,17 +447,17 @@ func (c *Client) parseTemplateAnalyticsResponse(ctx context.Context, account *Ac
 	maxPages := 50 // Safety limit
 
 	for nextURL != "" && pageCount < maxPages {
-		c.Log.Debug("Fetching next page of template analytics", "page", pageCount+1, "url", nextURL)
+		c.Log.Debug("Fetching next page of template analytics", "page", pageCount+1)
 
 		pageRespBody, err := c.doRequest(ctx, http.MethodGet, nextURL, nil, account.AccessToken)
 		if err != nil {
-			c.Log.Error("Failed to fetch template analytics page", "error", err, "page", pageCount+1)
+			c.Log.Error("Failed to fetch template analytics page", "category", diagnostics.ErrorCategory(err), "page", pageCount+1)
 			break
 		}
 
 		var pageResp templateAnalyticsWithPaging
 		if err := json.Unmarshal(pageRespBody, &pageResp); err != nil {
-			c.Log.Error("Failed to parse template analytics page", "error", err, "page", pageCount+1)
+			c.Log.Error("Failed to parse template analytics page", "category", diagnostics.ErrorCategory(err), "page", pageCount+1)
 			break
 		}
 

@@ -457,7 +457,7 @@ func (c *Client) ResumableUpload(ctx context.Context, account *Account, data []b
 		"file_name":   filename,
 	}
 
-	c.Log.Info("Creating upload session", "url", sessionURL, "file_size", len(data), "mime_type", mimeType)
+	c.Log.Info("Creating upload session", "file_size", len(data), "mime_type", mimeType)
 
 	sessionResp, err := c.doRequest(ctx, http.MethodPost, sessionURL, sessionPayload, account.AccessToken)
 	if err != nil {

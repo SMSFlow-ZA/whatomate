@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"github.com/shridarpatil/whatomate/internal/diagnostics"
 	"strings"
 	"time"
 
@@ -52,7 +53,7 @@ func (a *App) WebhookVerify(r *fastglue.Request) error {
 		return nil
 	}
 
-	a.Log.Warn("Webhook verification failed - token not found", "token", token)
+	a.Log.Warn("Webhook verification failed - token not found")
 	return r.SendErrorEnvelope(fasthttp.StatusForbidden, "Verification failed", nil, "")
 }
 
@@ -171,7 +172,7 @@ func (a *App) WebhookHandler(r *fastglue.Request) error {
 
 	var payload WebhookPayload
 	if err := json.Unmarshal(body, &payload); err != nil {
-		a.Log.Error("Failed to parse webhook payload", "error", err)
+		a.Log.Error("Failed to parse webhook payload", "category", diagnostics.ErrorCategory(err))
 		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, "Invalid payload", nil, "")
 	}
 
@@ -296,7 +297,7 @@ func (a *App) dispatchVerifiedWebhook(payload WebhookPayload, synchronous bool) 
 					"phone_number_id", phoneNumberID,
 					"action", change.Value.Action,
 					"contact_phone_number", change.Value.ContactPhoneNumber,
-					"contact_name", change.Value.ContactName,
+					"has_contact_name", change.Value.ContactName != "",
 				)
 				dispatch(func() {
 					a.processContactSync(phoneNumberID, change.Value.ContactPhoneNumber, change.Value.ContactName, change.Value.Action)
@@ -339,7 +340,7 @@ func (a *App) dispatchVerifiedWebhook(payload WebhookPayload, synchronous bool) 
 					cpr := msg.Interactive.CallPermissionReply
 					expTS, err := cpr.ExpirationTimestamp.Int64()
 					if err != nil {
-						a.Log.Error("Failed to parse call permission expiration timestamp", "error", err, "from", msg.From)
+						a.Log.Error("Failed to parse call permission expiration timestamp", "category", diagnostics.ErrorCategory(err), "from", msg.From)
 						continue
 					}
 					dispatch(func() {
@@ -390,7 +391,7 @@ func (a *App) dispatchVerifiedWebhook(payload WebhookPayload, synchronous bool) 
 func (a *App) processIncomingMessage(phoneNumberID string, msg IncomingTextMessage, profileName string) {
 	defer func() {
 		if r := recover(); r != nil {
-			a.Log.Error("Panic recovered in processIncomingMessage", "panic", r, "phone_id", phoneNumberID, "message_id", msg.ID)
+			a.Log.Error("Panic recovered in processIncomingMessage", "category", "handler_panic", "phone_id", phoneNumberID, "message_id", msg.ID)
 		}
 	}()
 
@@ -418,7 +419,7 @@ func (a *App) processIncomingMessage(phoneNumberID string, msg IncomingTextMessa
 func (a *App) processStatusUpdate(phoneNumberID string, status WebhookStatus) {
 	defer func() {
 		if r := recover(); r != nil {
-			a.Log.Error("Panic recovered in processStatusUpdate", "panic", r, "phone_id", phoneNumberID, "status_id", status.ID)
+			a.Log.Error("Panic recovered in processStatusUpdate", "category", "handler_panic", "phone_id", phoneNumberID, "status_id", status.ID)
 		}
 	}()
 
@@ -428,7 +429,12 @@ func (a *App) processStatusUpdate(phoneNumberID string, status WebhookStatus) {
 	a.Log.Info("Processing status update", "message_id", messageID, "status", statusValue, "phone_number_id", phoneNumberID)
 
 	// Update messages table - this also handles campaign stats via incrementCampaignStat
-	a.updateMessageStatus(messageID, statusValue, status.Errors)
+	account, err := a.getWhatsAppAccountCached(phoneNumberID)
+	if err != nil {
+		a.Log.Warn("Status account unavailable", "phone_id", phoneNumberID)
+		return
+	}
+	a.updateMessageStatusScoped(messageID, statusValue, status.Errors, account)
 }
 
 // statusPriority returns the priority of a status (higher = more progressed)
@@ -451,9 +457,26 @@ func statusPriority(status models.MessageStatus) int {
 
 // updateMessageStatus updates the status of a regular message in the messages table
 func (a *App) updateMessageStatus(whatsappMsgID, statusValue string, errors []WebhookStatusError) {
-	// Find the message by WhatsApp message ID
+	// The compatibility helper is used by internal callers that already hold a
+	// message identity. Reject ambiguous IDs instead of choosing the first row.
+	a.updateMessageStatusScoped(whatsappMsgID, statusValue, errors, nil)
+}
+
+func (a *App) updateMessageStatusScoped(whatsappMsgID, statusValue string, errors []WebhookStatusError, account *models.WhatsAppAccount) {
+	query := a.DB.Where("whats_app_message_id = ?", whatsappMsgID)
+	if account != nil {
+		query = query.Where("organization_id = ? AND whats_app_account = ?", account.OrganizationID, account.Name)
+	}
+	var matches []models.Message
+	result := query.Limit(2).Find(&matches)
+	if result.Error == nil && len(matches) != 1 {
+		a.Log.Warn("Status message missing or ambiguous", "whats_app_message_id", whatsappMsgID)
+		return
+	}
 	var message models.Message
-	result := a.DB.Where("whats_app_message_id = ?", whatsappMsgID).First(&message)
+	if len(matches) == 1 {
+		message = matches[0]
+	}
 	if result.Error != nil {
 		a.Log.Debug("No message found for status update", "whats_app_message_id", whatsappMsgID)
 		return
@@ -513,7 +536,7 @@ func (a *App) updateMessageStatus(whatsappMsgID, statusValue string, errors []We
 	}
 
 	if err := a.DB.Model(&message).Updates(updates).Error; err != nil {
-		a.Log.Error("Failed to update message status", "error", err, "message_id", message.ID)
+		a.Log.Error("Failed to update message status", "category", diagnostics.ErrorCategory(err), "message_id", message.ID)
 		return
 	}
 
@@ -539,7 +562,7 @@ func (a *App) updateMessageStatus(whatsappMsgID, statusValue string, errors []We
 				}
 			}
 			a.DB.Model(&models.BulkMessageRecipient{}).
-				Where("whats_app_message_id = ?", whatsappMsgID).
+				Where("campaign_id = ? AND whats_app_message_id = ?", campaignID, whatsappMsgID).
 				Updates(recipientUpdates)
 		}
 	}
@@ -574,7 +597,7 @@ func (a *App) processTemplateStatusUpdate(wabaID, event, templateName, templateL
 	// Find WhatsApp accounts that use this WABA ID (business_id field)
 	var accounts []models.WhatsAppAccount
 	if err := a.DB.Where("business_id = ?", wabaID).Find(&accounts).Error; err != nil {
-		a.Log.Error("Failed to find WhatsApp accounts for WABA", "error", err, "waba_id", wabaID)
+		a.Log.Error("Failed to find WhatsApp accounts for WABA", "category", diagnostics.ErrorCategory(err), "waba_id", wabaID)
 		return
 	}
 
@@ -592,7 +615,7 @@ func (a *App) processTemplateStatusUpdate(wabaID, event, templateName, templateL
 
 		if result.Error != nil {
 			a.Log.Error("Failed to update template status",
-				"error", result.Error,
+				"category", diagnostics.ErrorCategory(result.Error),
 				"account", account.Name,
 				"template", templateName,
 				"language", templateLanguage,
@@ -639,7 +662,7 @@ func (a *App) processMarketingPreference(phoneNumberID, userPhone, bsuid, value 
 	// Find the WhatsApp account by phone_number_id
 	var account models.WhatsAppAccount
 	if err := a.DB.Where("phone_id = ?", phoneNumberID).First(&account).Error; err != nil {
-		a.Log.Error("Failed to find account for marketing preference", "error", err, "phone_id", phoneNumberID)
+		a.Log.Error("Failed to find account for marketing preference", "category", diagnostics.ErrorCategory(err), "phone_id", phoneNumberID)
 		return
 	}
 
@@ -662,7 +685,7 @@ func (a *App) processMarketingPreference(phoneNumberID, userPhone, bsuid, value 
 
 	optOut := value == "stop"
 	if err := a.DB.Model(&contact).Update("marketing_opt_out", optOut).Error; err != nil {
-		a.Log.Error("Failed to update marketing opt-out", "error", err, "contact_id", contact.ID, "opt_out", optOut)
+		a.Log.Error("Failed to update marketing opt-out", "category", diagnostics.ErrorCategory(err), "contact_id", contact.ID, "opt_out", optOut)
 		return
 	}
 
@@ -678,14 +701,14 @@ func (a *App) processMarketingPreference(phoneNumberID, userPhone, bsuid, value 
 func (a *App) processMessageEcho(phoneNumberID string, msg IncomingTextMessage) {
 	defer func() {
 		if r := recover(); r != nil {
-			a.Log.Error("Panic recovered in processMessageEcho", "panic", r, "phone_id", phoneNumberID, "message_id", msg.ID)
+			a.Log.Error("Panic recovered in processMessageEcho", "category", "handler_panic", "phone_id", phoneNumberID, "message_id", msg.ID)
 		}
 	}()
 
 	// Find the WhatsApp account by phone_number_id (use cache)
 	account, err := a.getWhatsAppAccountCached(phoneNumberID)
 	if err != nil {
-		a.Log.Error("WhatsApp account not found for echo", "phone_id", phoneNumberID, "error", err)
+		a.Log.Error("WhatsApp account not found for echo", "phone_id", phoneNumberID, "category", diagnostics.ErrorCategory(err))
 		return
 	}
 
@@ -708,7 +731,7 @@ func (a *App) processMessageEcho(phoneNumberID string, msg IncomingTextMessage) 
 
 	contact, _, err := contactutil.GetOrCreateContact(a.DB, account.OrganizationID, contactPhone, "")
 	if err != nil {
-		a.Log.Error("Failed to get or create contact for echo", "phone", contactPhone, "error", err)
+		a.Log.Error("Failed to get or create contact for echo", "phone", contactPhone, "category", diagnostics.ErrorCategory(err))
 		return
 	}
 
@@ -755,7 +778,7 @@ func (a *App) processMessageEcho(phoneNumberID string, msg IncomingTextMessage) 
 	}
 
 	if err := a.DB.Create(&message).Error; err != nil {
-		a.Log.Error("Failed to save echoed message", "error", err)
+		a.Log.Error("Failed to save echoed message", "category", diagnostics.ErrorCategory(err))
 		return
 	}
 
@@ -798,14 +821,14 @@ func (a *App) processMessageEcho(phoneNumberID string, msg IncomingTextMessage) 
 func (a *App) processContactSync(phoneNumberID, contactPhone, contactName, action string) {
 	defer func() {
 		if r := recover(); r != nil {
-			a.Log.Error("Panic recovered in processContactSync", "panic", r, "phone_id", phoneNumberID, "phone", contactPhone)
+			a.Log.Error("Panic recovered in processContactSync", "category", "handler_panic", "phone_id", phoneNumberID, "phone", contactPhone)
 		}
 	}()
 
 	// Find the WhatsApp account by phone_number_id (use cache)
 	account, err := a.getWhatsAppAccountCached(phoneNumberID)
 	if err != nil {
-		a.Log.Error("WhatsApp account not found for contact sync", "phone_id", phoneNumberID, "error", err)
+		a.Log.Error("WhatsApp account not found for contact sync", "phone_id", phoneNumberID, "category", diagnostics.ErrorCategory(err))
 		return
 	}
 
@@ -813,7 +836,7 @@ func (a *App) processContactSync(phoneNumberID, contactPhone, contactName, actio
 	case "add":
 		contact, isNewContact, err := contactutil.GetOrCreateContact(a.DB, account.OrganizationID, contactPhone, contactName)
 		if err != nil {
-			a.Log.Error("Failed to sync new contact from app state sync", "phone", contactPhone, "error", err)
+			a.Log.Error("Failed to sync new contact from app state sync", "phone", contactPhone, "category", diagnostics.ErrorCategory(err))
 			return
 		}
 
@@ -832,7 +855,7 @@ func (a *App) processContactSync(phoneNumberID, contactPhone, contactName, actio
 		contact, err := contactutil.FindContact(a.DB, account.OrganizationID, contactPhone)
 		if err == nil {
 			if err := a.DB.Delete(contact).Error; err != nil {
-				a.Log.Error("Failed to delete contact on sync remove", "contact_id", contact.ID, "error", err)
+				a.Log.Error("Failed to delete contact on sync remove", "contact_id", contact.ID, "category", diagnostics.ErrorCategory(err))
 			} else {
 				a.Log.Info("Soft-deleted synced contact (remove) from mobile app", "contact_id", contact.ID, "phone", contactPhone)
 			}

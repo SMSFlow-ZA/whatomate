@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"fmt"
+	"github.com/shridarpatil/whatomate/internal/diagnostics"
 	"os"
 	"path/filepath"
 	"strings"
@@ -193,7 +194,7 @@ func (a *App) ServeMedia(r *fastglue.Request) error {
 	filePath := filepath.Clean(message.MediaURL)
 	baseDir, err := filepath.Abs(a.getMediaStoragePath())
 	if err != nil {
-		a.Log.Error("Storage configuration error", "error", err)
+		a.Log.Error("Storage configuration error", "category", diagnostics.ErrorCategory(err))
 		return r.SendErrorEnvelope(fasthttp.StatusInternalServerError, "Storage configuration error", nil, "")
 	}
 	fullPath, err := filepath.Abs(filepath.Join(baseDir, filePath))
@@ -213,7 +214,7 @@ func (a *App) ServeMedia(r *fastglue.Request) error {
 	// Read file
 	data, err := os.ReadFile(fullPath)
 	if err != nil {
-		a.Log.Error("Failed to read media file", "path", fullPath, "error", err)
+		a.Log.Error("Failed to read media file", "path", fullPath, "category", diagnostics.ErrorCategory(err))
 		return r.SendErrorEnvelope(fasthttp.StatusInternalServerError, "Failed to read file", nil, "")
 	}
 

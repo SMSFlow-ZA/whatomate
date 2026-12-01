@@ -5,9 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/shridarpatil/whatomate/internal/diagnostics"
 	"io"
 	"net/http"
-	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -17,20 +17,8 @@ import (
 	"github.com/shridarpatil/whatomate/internal/models"
 	"github.com/shridarpatil/whatomate/pkg/aiproviders"
 	"github.com/shridarpatil/whatomate/pkg/whatsapp"
+	"gorm.io/gorm"
 )
-
-func redactURLForLog(raw string) string {
-	parsed, err := url.Parse(raw)
-	if err != nil {
-		return "<invalid_url>"
-	}
-
-	if parsed.Scheme == "" || parsed.Host == "" {
-		return parsed.Path
-	}
-
-	return parsed.Scheme + "://" + parsed.Host + parsed.Path
-}
 
 // IncomingTextMessage represents a text, interactive, or media message from the webhook
 type IncomingTextMessage struct {
@@ -138,13 +126,12 @@ func (a *App) processIncomingMessageFull(phoneNumberID string, msg IncomingTextM
 		"phone_number_id", phoneNumberID,
 		"from", msg.From,
 		"type", msg.Type,
-		"profile_name", profileName,
 	)
 
 	// Find the WhatsApp account by phone_number_id (use cache)
 	account, err := a.getWhatsAppAccountCached(phoneNumberID)
 	if err != nil {
-		a.Log.Error("WhatsApp account not found", "phone_id", phoneNumberID, "error", err)
+		a.Log.Error("WhatsApp account not found", "phone_id", phoneNumberID, "category", diagnostics.ErrorCategory(err))
 		return
 	}
 
@@ -157,7 +144,7 @@ func (a *App) processIncomingMessageFull(phoneNumberID string, msg IncomingTextM
 	// Get or create contact (always do this for all incoming messages)
 	contact, isNewContact, err := contactutil.GetOrCreateContact(a.DB, account.OrganizationID, msg.From, profileName)
 	if err != nil {
-		a.Log.Error("Failed to get or create contact", "from", msg.From, "error", err)
+		a.Log.Error("Failed to get or create contact", "from", msg.From, "category", diagnostics.ErrorCategory(err))
 		return
 	}
 
@@ -209,7 +196,7 @@ func (a *App) processIncomingMessageFull(phoneNumberID string, msg IncomingTextM
 	// Check if chatbot is enabled for this account (use cache)
 	settings, err := a.getChatbotSettingsCached(account.OrganizationID, account.Name)
 	if err != nil {
-		a.Log.Error("Failed to load chatbot settings", "error", err, "account", account.Name, "org_id", account.OrganizationID)
+		a.Log.Error("Failed to load chatbot settings", "category", diagnostics.ErrorCategory(err), "account", account.Name, "org_id", account.OrganizationID)
 		return
 	}
 	if !settings.IsEnabled {
@@ -218,7 +205,7 @@ func (a *App) processIncomingMessageFull(phoneNumberID string, msg IncomingTextM
 		a.createTransferToQueue(account, contact, models.TransferSourceChatbotDisabled)
 		return
 	}
-	a.Log.Info("Chatbot settings loaded", "settings_id", settings.ID, "is_enabled", settings.IsEnabled, "ai_enabled", settings.AI.Enabled, "ai_provider", settings.AI.Provider, "default_response", settings.DefaultResponse)
+	a.Log.Info("Chatbot settings loaded", "settings_id", settings.ID, "is_enabled", settings.IsEnabled, "ai_enabled", settings.AI.Enabled, "ai_provider", settings.AI.Provider, "has_default_response", settings.DefaultResponse != "")
 
 	// Check business hours if enabled
 	if settings.BusinessHours.Enabled && len(settings.BusinessHours.Hours) > 0 {
@@ -228,7 +215,7 @@ func (a *App) processIncomingMessageFull(phoneNumberID string, msg IncomingTextM
 				a.Log.Info("Outside business hours, sending out of hours message")
 				if settings.BusinessHours.OutOfHoursMessage != "" {
 					if err := a.sendAndSaveTextMessage(account, contact, settings.BusinessHours.OutOfHoursMessage); err != nil {
-						a.Log.Error("Failed to send out of hours message", "error", err, "contact", contact.PhoneNumber)
+						a.Log.Error("Failed to send out of hours message", "category", diagnostics.ErrorCategory(err), "contact", contact.PhoneNumber)
 					}
 				}
 				return
@@ -244,7 +231,7 @@ func (a *App) processIncomingMessageFull(phoneNumberID string, msg IncomingTextM
 		return
 	}
 
-	a.Log.Info("Processing chatbot message", "message_type", messageType)
+	a.Log.Info("Processing message", "message_id", msg.ID, "text_bytes", len(messageText), "has_button", buttonID != "")
 
 	// Get or create active session for this contact
 	session, isNewSession := a.getOrCreateSession(account.OrganizationID, contact.ID, account.Name, msg.From, settings.SessionTimeoutMins)
@@ -259,14 +246,14 @@ func (a *App) processIncomingMessageFull(phoneNumberID string, msg IncomingTextM
 	// Check for transfer keyword BEFORE sending greeting (transfer takes priority)
 	keywordResponse, keywordMatched := a.matchKeywordRules(account.OrganizationID, account.Name, messageText)
 	if keywordMatched && keywordResponse.ResponseType == models.ResponseTypeTransfer {
-		a.Log.Info("Transfer keyword matched", "response", keywordResponse.Body)
+		a.Log.Info("Transfer keyword matched", "response_bytes", len(keywordResponse.Body))
 		// Check business hours - if outside hours, send out of hours message instead
 		if settings.BusinessHours.Enabled && len(settings.BusinessHours.Hours) > 0 {
 			if !a.isWithinBusinessHours(settings.BusinessHours.Hours) {
 				a.Log.Info("Outside business hours, sending out of hours message instead of transfer")
 				if settings.BusinessHours.OutOfHoursMessage != "" {
 					if err := a.sendAndSaveTextMessage(account, contact, settings.BusinessHours.OutOfHoursMessage); err != nil {
-						a.Log.Error("Failed to send out of hours message", "error", err, "contact", contact.PhoneNumber)
+						a.Log.Error("Failed to send out of hours message", "category", diagnostics.ErrorCategory(err), "contact", contact.PhoneNumber)
 					}
 				}
 				return
@@ -275,7 +262,7 @@ func (a *App) processIncomingMessageFull(phoneNumberID string, msg IncomingTextM
 		// Within business hours - send transfer message and create transfer
 		if keywordResponse.Body != "" {
 			if err := a.sendAndSaveTextMessage(account, contact, keywordResponse.Body); err != nil {
-				a.Log.Error("Failed to send transfer message", "error", err, "contact", contact.PhoneNumber)
+				a.Log.Error("Failed to send transfer message", "category", diagnostics.ErrorCategory(err), "contact", contact.PhoneNumber)
 			}
 		}
 		a.createTransferFromKeyword(account, contact)
@@ -288,7 +275,7 @@ func (a *App) processIncomingMessageFull(phoneNumberID string, msg IncomingTextM
 	if session.CurrentFlowID != nil {
 		flow, err := a.getChatbotFlowByIDCached(account.OrganizationID, *session.CurrentFlowID)
 		if err != nil || flow == nil {
-			a.Log.Error("Active chatbot flow not loadable", "error", err, "session", session.ID, "flow", session.CurrentFlowID)
+			a.Log.Error("Active chatbot flow not loadable", "category", diagnostics.ErrorCategory(err), "session", session.ID, "flow", session.CurrentFlowID)
 			a.exitFlow(session)
 			return
 		}
@@ -298,7 +285,7 @@ func (a *App) processIncomingMessageFull(phoneNumberID string, msg IncomingTextM
 			return
 		}
 		if err := a.runChatGraph(account, contact, session, flow, messageText, buttonID, flowResponseData); err != nil {
-			a.Log.Error("Chat graph runner failed", "error", err, "session", session.ID, "flow", flow.ID)
+			a.Log.Error("Chat graph runner failed", "category", diagnostics.ErrorCategory(err), "session", session.ID, "flow", flow.ID)
 		}
 		return
 	}
@@ -317,7 +304,7 @@ func (a *App) processIncomingMessageFull(phoneNumberID string, msg IncomingTextM
 			"_flow_name": flow.Name,
 		}
 		if err := a.runChatGraph(account, contact, session, flow, messageText, buttonID, flowResponseData); err != nil {
-			a.Log.Error("Chat graph runner failed at flow start", "error", err, "session", session.ID, "flow", flow.ID)
+			a.Log.Error("Chat graph runner failed at flow start", "category", diagnostics.ErrorCategory(err), "session", session.ID, "flow", flow.ID)
 		}
 		return
 	}
@@ -334,16 +321,16 @@ func (a *App) processIncomingMessageFull(phoneNumberID string, msg IncomingTextM
 			}
 			if len(greetingButtons) > 0 {
 				if err := a.sendAndSaveInteractiveButtons(account, contact, settings.DefaultResponse, greetingButtons); err != nil {
-					a.Log.Error("Failed to send greeting buttons", "error", err, "contact", contact.PhoneNumber)
+					a.Log.Error("Failed to send greeting buttons", "category", diagnostics.ErrorCategory(err), "contact", contact.PhoneNumber)
 				}
 			} else {
 				if err := a.sendAndSaveTextMessage(account, contact, settings.DefaultResponse); err != nil {
-					a.Log.Error("Failed to send greeting message", "error", err, "contact", contact.PhoneNumber)
+					a.Log.Error("Failed to send greeting message", "category", diagnostics.ErrorCategory(err), "contact", contact.PhoneNumber)
 				}
 			}
 		} else {
 			if err := a.sendAndSaveTextMessage(account, contact, settings.DefaultResponse); err != nil {
-				a.Log.Error("Failed to send greeting message", "error", err, "contact", contact.PhoneNumber)
+				a.Log.Error("Failed to send greeting message", "category", diagnostics.ErrorCategory(err), "contact", contact.PhoneNumber)
 			}
 		}
 		a.logSessionMessage(session.ID, models.DirectionOutgoing, settings.DefaultResponse, "greeting")
@@ -352,16 +339,16 @@ func (a *App) processIncomingMessageFull(phoneNumberID string, msg IncomingTextM
 
 	// Handle non-transfer keyword matches (transfer was already handled above)
 	if keywordMatched && keywordResponse.ResponseType != models.ResponseTypeTransfer {
-		a.Log.Info("Keyword rule matched", "response_type", keywordResponse.ResponseType, "response", keywordResponse.Body)
+		a.Log.Info("Keyword rule matched", "response_type", keywordResponse.ResponseType, "response_bytes", len(keywordResponse.Body))
 
 		// Handle regular text response
 		if len(keywordResponse.Buttons) > 0 {
 			if err := a.sendAndSaveInteractiveButtons(account, contact, keywordResponse.Body, keywordResponse.Buttons); err != nil {
-				a.Log.Error("Failed to send interactive buttons", "error", err, "contact", contact.PhoneNumber)
+				a.Log.Error("Failed to send interactive buttons", "category", diagnostics.ErrorCategory(err), "contact", contact.PhoneNumber)
 			}
 		} else {
 			if err := a.sendAndSaveTextMessage(account, contact, keywordResponse.Body); err != nil {
-				a.Log.Error("Failed to send text message", "error", err, "contact", contact.PhoneNumber)
+				a.Log.Error("Failed to send text message", "category", diagnostics.ErrorCategory(err), "contact", contact.PhoneNumber)
 			}
 		}
 		// Log outgoing message
@@ -374,12 +361,12 @@ func (a *App) processIncomingMessageFull(phoneNumberID string, msg IncomingTextM
 		a.Log.Info("Attempting AI response", "provider", settings.AI.Provider, "model", settings.AI.Model)
 		aiResponse, err := a.generateAIResponse(settings, account.ID, session, messageText)
 		if err != nil {
-			a.Log.Error("AI response failed", "error", err, "provider", settings.AI.Provider, "model", settings.AI.Model)
+			a.Log.Error("AI response failed", "category", diagnostics.ErrorCategory(err), "provider", settings.AI.Provider, "model", settings.AI.Model)
 			// Fall through to default response
 		} else if aiResponse != "" {
 			a.Log.Info("AI response generated successfully", "response_length", len(aiResponse))
 			if err := a.sendAndSaveTextMessage(account, contact, aiResponse); err != nil {
-				a.Log.Error("Failed to send AI response", "error", err, "contact", contact.PhoneNumber)
+				a.Log.Error("Failed to send AI response", "category", diagnostics.ErrorCategory(err), "contact", contact.PhoneNumber)
 			}
 			a.logSessionMessage(session.ID, models.DirectionOutgoing, aiResponse, "ai_response")
 			return
@@ -393,7 +380,7 @@ func (a *App) processIncomingMessageFull(phoneNumberID string, msg IncomingTextM
 	// If no AI response or AI not enabled, send fallback message (for existing sessions)
 	// Greeting is already sent for new sessions above
 	if settings.FallbackMessage != "" && !isNewSession {
-		a.Log.Info("Sending fallback message", "response", settings.FallbackMessage)
+		a.Log.Info("Sending fallback message", "response_bytes", len(settings.FallbackMessage))
 		if len(settings.FallbackButtons) > 0 {
 			fallbackButtons := make([]map[string]any, 0)
 			for _, btn := range settings.FallbackButtons {
@@ -403,16 +390,16 @@ func (a *App) processIncomingMessageFull(phoneNumberID string, msg IncomingTextM
 			}
 			if len(fallbackButtons) > 0 {
 				if err := a.sendAndSaveInteractiveButtons(account, contact, settings.FallbackMessage, fallbackButtons); err != nil {
-					a.Log.Error("Failed to send fallback buttons", "error", err, "contact", contact.PhoneNumber)
+					a.Log.Error("Failed to send fallback buttons", "category", diagnostics.ErrorCategory(err), "contact", contact.PhoneNumber)
 				}
 			} else {
 				if err := a.sendAndSaveTextMessage(account, contact, settings.FallbackMessage); err != nil {
-					a.Log.Error("Failed to send fallback message", "error", err, "contact", contact.PhoneNumber)
+					a.Log.Error("Failed to send fallback message", "category", diagnostics.ErrorCategory(err), "contact", contact.PhoneNumber)
 				}
 			}
 		} else {
 			if err := a.sendAndSaveTextMessage(account, contact, settings.FallbackMessage); err != nil {
-				a.Log.Error("Failed to send fallback message", "error", err, "contact", contact.PhoneNumber)
+				a.Log.Error("Failed to send fallback message", "category", diagnostics.ErrorCategory(err), "contact", contact.PhoneNumber)
 			}
 		}
 		a.logSessionMessage(session.ID, models.DirectionOutgoing, settings.FallbackMessage, "fallback_response")
@@ -433,7 +420,7 @@ func (a *App) matchKeywordRules(orgID uuid.UUID, accountName, messageText string
 	// Use cached keyword rules (includes both account-specific and global rules)
 	rules, err := a.getKeywordRulesCached(orgID, accountName)
 	if err != nil {
-		a.Log.Error("Failed to fetch keyword rules", "error", err)
+		a.Log.Error("Failed to fetch keyword rules", "category", diagnostics.ErrorCategory(err))
 		return nil, false
 	}
 
@@ -682,7 +669,7 @@ func (a *App) getOrCreateSession(orgID, contactID uuid.UUID, accountName, phoneN
 		LastActivityAt:  now,
 	}
 	if err := a.DB.Create(&session).Error; err != nil {
-		a.Log.Error("Failed to create session", "error", err)
+		a.Log.Error("Failed to create session", "category", diagnostics.ErrorCategory(err))
 	}
 	return &session, true // new session
 }
@@ -697,7 +684,7 @@ func (a *App) logSessionMessage(sessionID uuid.UUID, direction models.Direction,
 		StepName:  stepName,
 	}
 	if err := a.DB.Create(&msg).Error; err != nil {
-		a.Log.Error("Failed to log session message", "error", err)
+		a.Log.Error("Failed to log session message", "category", diagnostics.ErrorCategory(err))
 	}
 }
 
@@ -706,7 +693,7 @@ func (a *App) matchFlowTrigger(orgID uuid.UUID, messageText string) *models.Chat
 	// Use cached flows (includes steps)
 	flows, err := a.getChatbotFlowsCached(orgID)
 	if err != nil {
-		a.Log.Error("Failed to fetch chatbot flows", "error", err)
+		a.Log.Error("Failed to fetch chatbot flows", "category", diagnostics.ErrorCategory(err))
 		return nil
 	}
 
@@ -747,7 +734,6 @@ func (a *App) executeConfiguredAPI(apiConfig models.JSONB, replaceVar func(strin
 		return nil, 0, fmt.Errorf("API URL is required")
 	}
 	apiURL = replaceVar(apiURL)
-	logURL := redactURLForLog(apiURL)
 
 	method := "GET"
 	if m, ok := apiConfig["method"].(string); ok && m != "" {
@@ -775,11 +761,11 @@ func (a *App) executeConfiguredAPI(apiConfig models.JSONB, replaceVar func(strin
 		}
 	}
 
-	a.Log.Info("Executing configured API request", "method", method, "url", logURL)
+	a.Log.Info("Executing configured API request", "method", method)
 
 	resp, err := a.HTTPClient.Do(req)
 	if err != nil {
-		a.Log.Error("Configured API request failed", "method", method, "url", logURL, "error", err)
+		a.Log.Error("Configured API request failed", "method", method, "category", diagnostics.ErrorCategory(err))
 		return nil, 0, fmt.Errorf("API request failed: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
@@ -787,7 +773,7 @@ func (a *App) executeConfiguredAPI(apiConfig models.JSONB, replaceVar func(strin
 	limitReader := io.LimitReader(resp.Body, 1024*1024)
 	body, err := io.ReadAll(limitReader)
 	if err != nil {
-		a.Log.Error("Failed to read configured API response", "method", method, "url", logURL, "status_code", resp.StatusCode, "error", err)
+		a.Log.Error("Failed to read configured API response", "method", method, "status_code", resp.StatusCode, "category", diagnostics.ErrorCategory(err))
 		return nil, 0, fmt.Errorf("failed to read response: %w", err)
 	}
 
@@ -795,14 +781,13 @@ func (a *App) executeConfiguredAPI(apiConfig models.JSONB, replaceVar func(strin
 		a.Log.Warn(
 			"Configured API request returned non-2xx",
 			"method", method,
-			"url", logURL,
 			"status_code", resp.StatusCode,
+			"response_bytes", len(body),
 		)
 	} else {
 		a.Log.Info(
 			"Configured API request completed",
 			"method", method,
-			"url", logURL,
 			"status_code", resp.StatusCode,
 			"response_bytes", len(body),
 		)
@@ -883,7 +868,7 @@ func (a *App) buildAIContext(orgID uuid.UUID, session *models.ChatbotSession, us
 			// Fetch data from external API and append
 			apiContent, err := a.fetchAPIContext(ctx.ApiConfig, session, userMessage)
 			if err != nil {
-				a.Log.Error("Failed to fetch API context", "context_name", ctx.Name, "error", err)
+				a.Log.Error("Failed to fetch API context", "context_name", ctx.Name, "category", diagnostics.ErrorCategory(err))
 				// Still use static content if API fails
 			} else if apiContent != "" {
 				if content != "" {
@@ -1280,7 +1265,7 @@ func (a *App) handleIncomingReaction(account *models.WhatsAppAccount, fromPhone,
 	a.Log.Info("Handling incoming reaction",
 		"from", fromPhone,
 		"message_wamid", messageWAMID,
-		"emoji", emoji,
+		"is_removal", emoji == "",
 	)
 
 	// Find the message being reacted to
@@ -1288,14 +1273,16 @@ func (a *App) handleIncomingReaction(account *models.WhatsAppAccount, fromPhone,
 	// has different WAMIDs from sender vs recipient perspective.
 	// We match on the suffix after "FQIA" + 4 chars (type indicator like "ERgS" or "EhgU")
 	var message models.Message
-	if err := a.DB.Where("whats_app_message_id = ?", messageWAMID).First(&message).Error; err != nil {
+	scope := a.DB.Model(&models.Message{}).Where("organization_id = ? AND whats_app_account = ? AND contact_id IN (SELECT id FROM contacts WHERE organization_id = ? AND phone_number = ? AND deleted_at IS NULL)", account.OrganizationID, account.Name, account.OrganizationID, fromPhone)
+	if err := scope.Session(&gorm.Session{}).Where("whats_app_message_id = ?", messageWAMID).First(&message).Error; err != nil {
 		// Try matching on WAMID suffix (the unique message ID part)
 		if idx := strings.Index(messageWAMID, "FQIA"); idx != -1 {
 			// Extract suffix after "FQIA" + 4 char type indicator (e.g., "ERgS", "EhgU")
 			suffixStart := idx + 8
 			if suffixStart < len(messageWAMID) {
 				suffix := messageWAMID[suffixStart:]
-				if err := a.DB.Where("whats_app_message_id LIKE ?", "%"+suffix).First(&message).Error; err != nil {
+				escaped := strings.NewReplacer("\\", "\\\\", "%", "\\%", "_", "\\_").Replace(suffix)
+				if err := scope.Session(&gorm.Session{}).Where("whats_app_message_id LIKE ?", "%"+escaped).First(&message).Error; err != nil {
 					a.Log.Warn("Message not found for reaction", "wamid", messageWAMID, "suffix", suffix)
 					return
 				}
@@ -1310,7 +1297,11 @@ func (a *App) handleIncomingReaction(account *models.WhatsAppAccount, fromPhone,
 	}
 
 	// Get or create contact
-	contact, _, _ := contactutil.GetOrCreateContact(a.DB, account.OrganizationID, fromPhone, profileName)
+	contact, _, err := contactutil.GetOrCreateContact(a.DB, account.OrganizationID, fromPhone, profileName)
+	if err != nil {
+		a.Log.Error("Failed to load reaction contact", "category", diagnostics.ErrorCategory(err))
+		return
+	}
 
 	// Parse existing reactions from Metadata
 	var metadata map[string]any
@@ -1358,7 +1349,7 @@ func (a *App) handleIncomingReaction(account *models.WhatsAppAccount, fromPhone,
 
 	// Save to database
 	if err := a.DB.Model(&message).Update("metadata", metadata).Error; err != nil {
-		a.Log.Error("Failed to update message reactions", "error", err)
+		a.Log.Error("Failed to update message reactions", "category", diagnostics.ErrorCategory(err))
 		return
 	}
 
@@ -1422,10 +1413,10 @@ func (a *App) extractMessageContent(ctx context.Context, msg IncomingTextMessage
 			if msg.Interactive.NFMReply.ResponseJSON != "" {
 				var responseData map[string]any
 				if err := json.Unmarshal([]byte(msg.Interactive.NFMReply.ResponseJSON), &responseData); err != nil {
-					a.Log.Error("Failed to parse flow response JSON", "error", err, "response_json", msg.Interactive.NFMReply.ResponseJSON)
+					a.Log.Error("Failed to parse flow response JSON", "category", diagnostics.ErrorCategory(err), "response_bytes", len(msg.Interactive.NFMReply.ResponseJSON))
 				} else {
 					extracted.FlowResponseData = responseData
-					a.Log.Info("Parsed WhatsApp Flow response", "data", extracted.FlowResponseData)
+					a.Log.Info("Parsed WhatsApp Flow response", "field_count", len(extracted.FlowResponseData))
 				}
 			}
 		}
@@ -1438,7 +1429,7 @@ func (a *App) extractMessageContent(ctx context.Context, msg IncomingTextMessage
 		// Download and save media locally
 		waAccount := a.toWhatsAppAccount(account)
 		if localPath, err := a.DownloadAndSaveMedia(ctx, msg.Image.ID, msg.Image.MimeType, waAccount); err != nil {
-			a.Log.Error("Failed to download image", "error", err, "media_id", msg.Image.ID)
+			a.Log.Error("Failed to download image", "category", diagnostics.ErrorCategory(err), "media_id", msg.Image.ID)
 		} else {
 			extracted.Media.MediaURL = localPath
 		}
@@ -1452,7 +1443,7 @@ func (a *App) extractMessageContent(ctx context.Context, msg IncomingTextMessage
 		// Download and save media locally
 		waAccount := a.toWhatsAppAccount(account)
 		if localPath, err := a.DownloadAndSaveMedia(ctx, msg.Document.ID, msg.Document.MimeType, waAccount); err != nil {
-			a.Log.Error("Failed to download document", "error", err, "media_id", msg.Document.ID)
+			a.Log.Error("Failed to download document", "category", diagnostics.ErrorCategory(err), "media_id", msg.Document.ID)
 		} else {
 			extracted.Media.MediaURL = localPath
 		}
@@ -1465,7 +1456,7 @@ func (a *App) extractMessageContent(ctx context.Context, msg IncomingTextMessage
 		// Download and save media locally
 		waAccount := a.toWhatsAppAccount(account)
 		if localPath, err := a.DownloadAndSaveMedia(ctx, msg.Video.ID, msg.Video.MimeType, waAccount); err != nil {
-			a.Log.Error("Failed to download video", "error", err, "media_id", msg.Video.ID)
+			a.Log.Error("Failed to download video", "category", diagnostics.ErrorCategory(err), "media_id", msg.Video.ID)
 		} else {
 			extracted.Media.MediaURL = localPath
 		}
@@ -1477,7 +1468,7 @@ func (a *App) extractMessageContent(ctx context.Context, msg IncomingTextMessage
 		// Download and save media locally
 		waAccount := a.toWhatsAppAccount(account)
 		if localPath, err := a.DownloadAndSaveMedia(ctx, msg.Audio.ID, msg.Audio.MimeType, waAccount); err != nil {
-			a.Log.Error("Failed to download audio", "error", err, "media_id", msg.Audio.ID)
+			a.Log.Error("Failed to download audio", "category", diagnostics.ErrorCategory(err), "media_id", msg.Audio.ID)
 		} else {
 			extracted.Media.MediaURL = localPath
 		}
@@ -1489,7 +1480,7 @@ func (a *App) extractMessageContent(ctx context.Context, msg IncomingTextMessage
 		// Download and save media locally
 		waAccount := a.toWhatsAppAccount(account)
 		if localPath, err := a.DownloadAndSaveMedia(ctx, msg.Sticker.ID, msg.Sticker.MimeType, waAccount); err != nil {
-			a.Log.Error("Failed to download sticker", "error", err, "media_id", msg.Sticker.ID)
+			a.Log.Error("Failed to download sticker", "category", diagnostics.ErrorCategory(err), "media_id", msg.Sticker.ID)
 		} else {
 			extracted.Media.MediaURL = localPath
 		}
@@ -1578,7 +1569,7 @@ func (a *App) saveIncomingMessage(account *models.WhatsAppAccount, contact *mode
 	}
 
 	if err := a.DB.Create(&message).Error; err != nil {
-		a.Log.Error("Failed to save incoming message", "error", err)
+		a.Log.Error("Failed to save incoming message", "category", diagnostics.ErrorCategory(err))
 		return nil
 	}
 
@@ -1621,7 +1612,7 @@ func (a *App) saveIncomingMessage(account *models.WhatsAppAccount, contact *mode
 		})
 	}
 
-	a.Log.Info("Saved incoming message", "message_id", message.ID, "contact_id", contact.ID, "media_url", message.MediaURL)
+	a.Log.Info("Saved incoming message", "message_id", message.ID, "contact_id", contact.ID, "has_media", message.MediaURL != "")
 
 	// Broadcast new message via WebSocket
 	a.broadcastNewMessage(account.OrganizationID, &message, contact)

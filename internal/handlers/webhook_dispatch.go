@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"github.com/shridarpatil/whatomate/internal/diagnostics"
 	"net/http"
 	"sync"
 	"time"
@@ -79,7 +80,7 @@ func (a *App) dispatchWebhookAsync(ctx context.Context, orgID uuid.UUID, eventTy
 	// Find all active webhooks for this org that subscribe to this event (use cache)
 	webhooks, err := a.getWebhooksCached(orgID)
 	if err != nil {
-		a.Log.Error("failed to fetch webhooks", "error", err)
+		a.Log.Error("failed to fetch webhooks", "category", diagnostics.ErrorCategory(err))
 		return
 	}
 
@@ -130,7 +131,7 @@ func (a *App) sendWebhook(ctx context.Context, webhook models.Webhook, eventType
 
 	jsonData, err := json.Marshal(payload)
 	if err != nil {
-		a.Log.Error("failed to marshal webhook payload", "error", err, "webhook_id", webhook.ID)
+		a.Log.Error("failed to marshal webhook payload", "category", diagnostics.ErrorCategory(err), "webhook_id", webhook.ID)
 		return
 	}
 
@@ -155,7 +156,7 @@ func (a *App) sendWebhook(ctx context.Context, webhook models.Webhook, eventType
 
 		if err := a.sendWebhookRequest(ctx, webhook, jsonData); err != nil {
 			a.Log.Warn("webhook delivery failed",
-				"error", err,
+				"category", diagnostics.ErrorCategory(err),
 				"webhook_id", webhook.ID,
 				"attempt", attempt+1,
 				"max_retries", maxRetries,
