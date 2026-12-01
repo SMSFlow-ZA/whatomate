@@ -171,6 +171,7 @@ def main():
     parser.add_argument('--source')
     parser.add_argument('--local-id')
     parser.add_argument('--expected-os', choices=('debian','alpine'), default='debian')
+    parser.add_argument('--policy',type=Path,default=Path(__file__).with_name('release-security-policy.json'))
     args=parser.parse_args();folder=args.evidence
     if args.mode=='go-db':
         collect_go_database(folder);return
@@ -184,6 +185,7 @@ def main():
     if backport.exists():
         names.append(backport.name)
     hashes={name:sha(folder/name) for name in names}
+    hashes['release-policy']=sha(args.policy)
     now=dt.datetime.now(dt.timezone.utc)
     if args.mode=='verify':
         approval=json.loads((folder/'security-approval.json').read_text())
@@ -204,7 +206,7 @@ def main():
     version=json.loads((folder/'trivy-version.json').read_text())
     if version.get('Version')!='0.76.1':raise ValueError('Wrong Trivy version')
     fresh(json.loads((folder/'trivy-db.json').read_text())['UpdatedAt'],now,72)
-    policy=json.loads(Path(__file__).with_name('release-security-policy.json').read_text())
+    policy=json.loads(args.policy.read_text())
     result=evaluate(json.loads((folder/'trivy.json').read_text()),stream_json(folder/'govulncheck.json'),policy,image,now,json.loads((folder/'govulndb.json').read_text()),
                     backport.read_text().strip() if backport.exists() else None, args.expected_os)
     approval={**result,'os':args.expected_os,'checked_utc':now.isoformat(),'source':args.source,'local_id':args.local_id,'config_id':image,'hashes':hashes}

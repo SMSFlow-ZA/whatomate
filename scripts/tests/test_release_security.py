@@ -179,7 +179,9 @@ class SecurityTests(unittest.TestCase):
             local={'Id':self.image,'Architecture':'amd64','Os':'linux','Config':json.loads(config)['config'],
                    'RootFS':{'Type':'layers','Layers':['sha256:'+'3'*64]}}
             (folder/'local-image.json').write_text(json.dumps(local))
-            args=['tool','approve','--evidence',directory,'--source','a'*40,'--local-id',self.image]
+            (folder/'fixture-policy.json').write_text(json.dumps(self.policy))
+            args=['tool','approve','--evidence',directory,'--policy',str(folder/'fixture-policy.json'),
+                  '--source','a'*40,'--local-id',self.image]
             with patch('sys.argv',args):security.main()
             args[1]='verify'
             with patch('sys.argv',args):security.main()
@@ -194,7 +196,7 @@ class SecurityTests(unittest.TestCase):
             with patch('sys.argv',args):security.main()
             args[1]='verify'
             with patch('sys.argv',args):security.main()
-            for name in ['whatomate-binary','whatomate-image.tar','govulncheck.json','govulndb.json']:
+            for name in ['whatomate-binary','whatomate-image.tar','govulncheck.json','govulndb.json','fixture-policy.json']:
                 path=folder/name;old=path.read_bytes();path.write_bytes(old+b'changed')
                 with patch('sys.argv',args),self.assertRaisesRegex(ValueError,'changed'):security.main()
                 path.write_bytes(old)
