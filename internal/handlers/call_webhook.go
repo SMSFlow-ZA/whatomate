@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/shridarpatil/whatomate/internal/diagnostics"
 	"strings"
 	"time"
 
@@ -48,19 +49,19 @@ func (a *App) processCallWebhook(phoneNumberID string, call any) {
 	var ce callEvent
 	b, _ := json.Marshal(call)
 	if err := json.Unmarshal(b, &ce); err != nil {
-		a.Log.Error("Failed to parse call event", "error", err)
+		a.Log.Error("Failed to parse call event", "category", diagnostics.ErrorCategory(err))
 		return
 	}
 
-	// Log raw payload to debug SDP and field mapping
-	a.Log.Debug("Raw call webhook payload", "payload", string(b))
+	// SDP and opaque callback data are customer content, not diagnostics.
+	a.Log.Debug("Parsed call webhook", "call_id", ce.ID, "payload_bytes", len(b))
 
 	// Surface the voice_call payload at info level so it shows up in
 	// production logs ahead of sticky-routing landing. Quiet when the
 	// caller didn't initiate via a voice_call button.
 	if ce.BizOpaqueCallbackData != "" {
 		a.Log.Info("Incoming call carries biz_opaque_callback_data",
-			"call_id", ce.ID, "payload", ce.BizOpaqueCallbackData)
+			"call_id", ce.ID, "has_callback_data", true)
 	}
 
 	// Check if this call_id belongs to an existing outgoing session
@@ -88,7 +89,7 @@ func (a *App) processCallWebhook(phoneNumberID string, call any) {
 	// Look up the WhatsApp account
 	account, err := a.getWhatsAppAccountCached(phoneNumberID)
 	if err != nil {
-		a.Log.Error("Failed to find WhatsApp account for call", "error", err, "phone_id", phoneNumberID)
+		a.Log.Error("Failed to find WhatsApp account for call", "category", diagnostics.ErrorCategory(err), "phone_id", phoneNumberID)
 		return
 	}
 
@@ -335,7 +336,7 @@ func (a *App) getOrCreateCallLog(account *models.WhatsAppAccount, contact *model
 	}
 
 	if err := a.DB.Create(&callLog).Error; err != nil {
-		a.Log.Error("Failed to create call log", "error", err)
+		a.Log.Error("Failed to create call log", "category", diagnostics.ErrorCategory(err))
 		return nil
 	}
 
@@ -427,7 +428,7 @@ type CallPermissionReplyData struct {
 func (a *App) processCallPermissionReply(phoneNumberID, fromPhone string, reply *CallPermissionReplyData) {
 	account, err := a.getWhatsAppAccountCached(phoneNumberID)
 	if err != nil {
-		a.Log.Error("Failed to find account for call permission reply", "error", err)
+		a.Log.Error("Failed to find account for call permission reply", "category", diagnostics.ErrorCategory(err))
 		return
 	}
 
@@ -449,7 +450,7 @@ func (a *App) processCallPermissionReply(phoneNumberID, fromPhone string, reply 
 		Order("created_at DESC").
 		First(&permission).Error; err != nil {
 		if !errors.Is(err, gorm.ErrRecordNotFound) {
-			a.Log.Error("Failed to load call permission for reply", "error", err, "contact_id", contact.ID)
+			a.Log.Error("Failed to load call permission for reply", "category", diagnostics.ErrorCategory(err), "contact_id", contact.ID)
 			return
 		}
 		isNewPermission = true
@@ -486,7 +487,7 @@ func (a *App) processCallPermissionReply(phoneNumberID, fromPhone string, reply 
 
 	if isNewPermission {
 		if err := a.DB.Create(&permission).Error; err != nil {
-			a.Log.Error("Failed to create call permission from reply", "error", err, "contact_id", contact.ID)
+			a.Log.Error("Failed to create call permission from reply", "category", diagnostics.ErrorCategory(err), "contact_id", contact.ID)
 			return
 		}
 	} else {
@@ -555,7 +556,7 @@ func (a *App) MarkPendingStickyCall(ctx context.Context, orgID uuid.UUID, phone 
 	if err := a.Redis.Set(ctx, stickyCallKey(orgID, phone), agentID.String(),
 		time.Duration(ttlMinutes)*time.Minute).Err(); err != nil {
 		a.Log.Warn("Failed to mark pending sticky call in Redis",
-			"error", err, "phone", phone)
+			"category", diagnostics.ErrorCategory(err), "phone", phone)
 	}
 }
 
@@ -652,7 +653,7 @@ func (a *App) stickyAgentFromSources(ctx context.Context, rawPayload string, org
 			return agentID, true
 		}
 		a.Log.Info("Sticky-route: malformed agent id in payload",
-			"payload", rawPayload, "error", err)
+			"payload_bytes", len(rawPayload), "category", diagnostics.ErrorCategory(err))
 	}
 
 	if originator := a.findStickyAgentInRedis(ctx, orgID, callerPhone); originator != nil {

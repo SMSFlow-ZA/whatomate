@@ -3,6 +3,7 @@ package whatsapp
 import (
 	"context"
 	"fmt"
+	"github.com/shridarpatil/whatomate/internal/diagnostics"
 	"sort"
 	"strconv"
 	"strings"
@@ -44,11 +45,11 @@ func (c *Client) SendTextMessage(ctx context.Context, account *Account, rcpt Rec
 	}
 
 	url := c.buildMessagesURL(account)
-	c.Log.Debug("Sending text message", "phone", rcpt.Phone, "url", url)
+	c.Log.Debug("Sending text message", "phone", rcpt.Phone)
 
 	respBody, err := c.doRequest(ctx, "POST", url, payload, account.AccessToken)
 	if err != nil {
-		c.Log.Error("Failed to send text message", "error", err, "phone", rcpt.Phone)
+		c.Log.Error("Failed to send text message", "category", diagnostics.ErrorCategory(err), "phone", rcpt.Phone)
 		return "", fmt.Errorf("failed to send text message: %w", err)
 	}
 
@@ -136,7 +137,7 @@ func (c *Client) SendInteractiveButtons(ctx context.Context, account *Account, r
 
 	respBody, err := c.doRequest(ctx, "POST", url, payload, account.AccessToken)
 	if err != nil {
-		c.Log.Error("Failed to send interactive message", "error", err, "phone", rcpt.Phone)
+		c.Log.Error("Failed to send interactive message", "category", diagnostics.ErrorCategory(err), "phone", rcpt.Phone)
 		return "", fmt.Errorf("failed to send interactive message: %w", err)
 	}
 
@@ -181,11 +182,11 @@ func (c *Client) SendCTAURLButton(ctx context.Context, account *Account, rcpt Re
 	rcpt.SetOnPayload(payload)
 
 	apiURL := c.buildMessagesURL(account)
-	c.Log.Debug("Sending CTA URL button message", "phone", rcpt.Phone, "url", url)
+	c.Log.Debug("Sending CTA URL button message", "phone", rcpt.Phone)
 
 	respBody, err := c.doRequest(ctx, "POST", apiURL, payload, account.AccessToken)
 	if err != nil {
-		c.Log.Error("Failed to send CTA URL button message", "error", err, "phone", rcpt.Phone)
+		c.Log.Error("Failed to send CTA URL button message", "category", diagnostics.ErrorCategory(err), "phone", rcpt.Phone)
 		return "", fmt.Errorf("failed to send CTA URL button message: %w", err)
 	}
 
@@ -257,7 +258,7 @@ func (c *Client) SendVoiceCallButton(ctx context.Context, account *Account, rcpt
 
 	respBody, err := c.doRequest(ctx, "POST", url, msg, account.AccessToken)
 	if err != nil {
-		c.Log.Error("Failed to send voice_call button message", "error", err, "phone", rcpt.Phone)
+		c.Log.Error("Failed to send voice_call button message", "category", diagnostics.ErrorCategory(err), "phone", rcpt.Phone)
 		return "", fmt.Errorf("failed to send voice_call button message: %w", err)
 	}
 
@@ -631,7 +632,7 @@ func (c *Client) SendFlowMessage(ctx context.Context, account *Account, rcpt Rec
 
 	respBody, err := c.doRequest(ctx, "POST", url, payload, account.AccessToken)
 	if err != nil {
-		c.Log.Error("Failed to send flow message", "error", err, "phone", rcpt.Phone, "flow_id", flowID)
+		c.Log.Error("Failed to send flow message", "category", diagnostics.ErrorCategory(err), "phone", rcpt.Phone, "flow_id", flowID)
 		return "", fmt.Errorf("failed to send flow message: %w", err)
 	}
 
@@ -668,7 +669,7 @@ func (c *Client) SendTemplateMessage(ctx context.Context, account *Account, rcpt
 
 	respBody, err := c.doRequest(ctx, "POST", url, payload, account.AccessToken)
 	if err != nil {
-		c.Log.Error("Failed to send template message", "error", err, "phone", rcpt.Phone, "template", templateName)
+		c.Log.Error("Failed to send template message", "category", diagnostics.ErrorCategory(err), "phone", rcpt.Phone, "template", templateName)
 		return "", fmt.Errorf("failed to send template message: %w", err)
 	}
 

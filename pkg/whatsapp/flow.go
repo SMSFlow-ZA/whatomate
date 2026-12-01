@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/shridarpatil/whatomate/internal/diagnostics"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -70,11 +71,11 @@ func (c *Client) CreateFlow(ctx context.Context, account *Account, name string, 
 		Categories: categories,
 	}
 
-	c.Log.Info("Creating flow in Meta", "name", name, "categories", categories, "url", url, "business_id", account.BusinessID)
+	c.Log.Info("Creating flow in Meta", "name", name, "categories", categories, "business_id", account.BusinessID)
 
 	respBody, err := c.doRequest(ctx, http.MethodPost, url, payload, account.AccessToken)
 	if err != nil {
-		c.Log.Error("Failed to create flow", "error", err, "name", name, "url", url)
+		c.Log.Error("Failed to create flow", "category", diagnostics.ErrorCategory(err), "name", name)
 		return "", err
 	}
 
@@ -179,7 +180,7 @@ func (c *Client) PublishFlow(ctx context.Context, account *Account, flowID strin
 
 	respBody, err := c.doRequest(ctx, http.MethodPost, url, nil, account.AccessToken)
 	if err != nil {
-		c.Log.Error("Failed to publish flow", "error", err, "flow_id", flowID)
+		c.Log.Error("Failed to publish flow", "category", diagnostics.ErrorCategory(err), "flow_id", flowID)
 		return err
 	}
 
@@ -204,7 +205,7 @@ func (c *Client) DeprecateFlow(ctx context.Context, account *Account, flowID str
 
 	respBody, err := c.doRequest(ctx, http.MethodPost, url, nil, account.AccessToken)
 	if err != nil {
-		c.Log.Error("Failed to deprecate flow", "error", err, "flow_id", flowID)
+		c.Log.Error("Failed to deprecate flow", "category", diagnostics.ErrorCategory(err), "flow_id", flowID)
 		return err
 	}
 
@@ -229,7 +230,7 @@ func (c *Client) DeleteFlow(ctx context.Context, account *Account, flowID string
 
 	_, err := c.doRequest(ctx, http.MethodDelete, url, nil, account.AccessToken)
 	if err != nil {
-		c.Log.Error("Failed to delete flow", "error", err, "flow_id", flowID)
+		c.Log.Error("Failed to delete flow", "category", diagnostics.ErrorCategory(err), "flow_id", flowID)
 		return err
 	}
 
@@ -243,7 +244,7 @@ func (c *Client) GetFlow(ctx context.Context, account *Account, flowID string) (
 
 	respBody, err := c.doRequest(ctx, http.MethodGet, url, nil, account.AccessToken)
 	if err != nil {
-		c.Log.Error("Failed to get flow", "error", err, "flow_id", flowID)
+		c.Log.Error("Failed to get flow", "category", diagnostics.ErrorCategory(err), "flow_id", flowID)
 		return nil, err
 	}
 
@@ -269,11 +270,11 @@ func (c *Client) GetFlowAssets(ctx context.Context, account *Account, flowID str
 	// First get the assets list to find the download URL
 	assetsURL := fmt.Sprintf("%s/%s/%s/assets", c.getBaseURL(), account.APIVersion, flowID)
 
-	c.Log.Info("Fetching flow assets", "flow_id", flowID, "url", assetsURL)
+	c.Log.Info("Fetching flow assets", "flow_id", flowID)
 
 	respBody, err := c.doRequest(ctx, http.MethodGet, assetsURL, nil, account.AccessToken)
 	if err != nil {
-		c.Log.Error("Failed to get flow assets", "error", err, "flow_id", flowID)
+		c.Log.Error("Failed to get flow assets", "category", diagnostics.ErrorCategory(err), "flow_id", flowID)
 		return nil, err
 	}
 
@@ -315,7 +316,7 @@ func (c *Client) GetFlowAssets(ctx context.Context, account *Account, flowID str
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		c.Log.Error("Failed to download flow JSON", "status", resp.StatusCode, "body", string(flowJSONBody))
+		c.Log.Error("Failed to download flow JSON", "status", resp.StatusCode, "response_bytes", len(flowJSONBody))
 		return nil, fmt.Errorf("failed to download flow JSON: status %d", resp.StatusCode)
 	}
 
@@ -334,7 +335,7 @@ func (c *Client) ListFlows(ctx context.Context, account *Account) ([]FlowGetResp
 
 	respBody, err := c.doRequest(ctx, http.MethodGet, url, nil, account.AccessToken)
 	if err != nil {
-		c.Log.Error("Failed to list flows", "error", err)
+		c.Log.Error("Failed to list flows", "category", diagnostics.ErrorCategory(err))
 		return nil, err
 	}
 

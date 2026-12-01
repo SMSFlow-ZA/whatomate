@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
+	"github.com/shridarpatil/whatomate/internal/diagnostics"
 	"strconv"
 	"strings"
 	"time"
@@ -210,7 +211,7 @@ func (a *App) ListAgentTransfers(r *fastglue.Request) error {
 	if !hasFullAccess {
 		var memberships []models.TeamMember
 		if err := a.DB.Where("user_id = ?", userID).Find(&memberships).Error; err != nil {
-			a.Log.Error("Failed to fetch team memberships", "error", err, "user_id", userID)
+			a.Log.Error("Failed to fetch team memberships", "category", diagnostics.ErrorCategory(err), "user_id", userID)
 		}
 		for _, m := range memberships {
 			userTeamIDs = append(userTeamIDs, m.TeamID)
@@ -256,7 +257,7 @@ func (a *App) ListAgentTransfers(r *fastglue.Request) error {
 
 	var transfers []agentTransferRow
 	if err := query.Scan(&transfers).Error; err != nil {
-		a.Log.Error("Failed to fetch transfers", "error", err)
+		a.Log.Error("Failed to fetch transfers", "category", diagnostics.ErrorCategory(err))
 		return r.SendErrorEnvelope(fasthttp.StatusInternalServerError, "Failed to fetch transfers", nil, "")
 	}
 
@@ -515,7 +516,7 @@ func (a *App) CreateAgentTransfer(r *fastglue.Request) error {
 	}
 
 	if err := a.DB.Create(&transfer).Error; err != nil {
-		a.Log.Error("Failed to create agent transfer", "error", err)
+		a.Log.Error("Failed to create agent transfer", "category", diagnostics.ErrorCategory(err))
 		return r.SendErrorEnvelope(fasthttp.StatusInternalServerError, "Failed to create transfer", nil, "")
 	}
 
@@ -656,7 +657,7 @@ func (a *App) ResumeFromTransfer(r *fastglue.Request) error {
 	transfer.ResumedBy = &userID
 
 	if err := a.DB.Save(transfer).Error; err != nil {
-		a.Log.Error("Failed to resume transfer", "error", err, "transfer_id", transfer.ID)
+		a.Log.Error("Failed to resume transfer", "category", diagnostics.ErrorCategory(err), "transfer_id", transfer.ID)
 		return r.SendErrorEnvelope(fasthttp.StatusInternalServerError, "Failed to resume transfer", nil, "")
 	}
 
@@ -817,7 +818,7 @@ func (a *App) AssignAgentTransfer(r *fastglue.Request) error {
 			return r.SendErrorEnvelope(fasthttp.StatusConflict, "Transfer is no longer available", nil, "")
 		}
 	} else if err := a.DB.Save(&transfer).Error; err != nil {
-		a.Log.Error("Failed to assign transfer", "error", err, "transfer_id", transfer.ID)
+		a.Log.Error("Failed to assign transfer", "category", diagnostics.ErrorCategory(err), "transfer_id", transfer.ID)
 		return r.SendErrorEnvelope(fasthttp.StatusInternalServerError, "Failed to assign transfer", nil, "")
 	}
 
@@ -891,7 +892,7 @@ func (a *App) PickNextTransfer(r *fastglue.Request) error {
 	// Check if agent queue pickup is allowed (use cache)
 	settings, err := a.getChatbotSettingsCached(orgID, "")
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-		a.Log.Error("Failed to load chatbot settings for queue pickup check", "error", err, "org_id", orgID)
+		a.Log.Error("Failed to load chatbot settings for queue pickup check", "category", diagnostics.ErrorCategory(err), "org_id", orgID)
 		return r.SendErrorEnvelope(fasthttp.StatusServiceUnavailable, "Queue settings unavailable", nil, "")
 	}
 
@@ -920,7 +921,7 @@ func (a *App) PickNextTransfer(r *fastglue.Request) error {
 	var userTeamIDs []uuid.UUID
 	var memberships []models.TeamMember
 	if err := a.DB.Where("user_id = ?", userID).Find(&memberships).Error; err != nil {
-		a.Log.Error("Failed to fetch team memberships for pick", "error", err, "user_id", userID)
+		a.Log.Error("Failed to fetch team memberships for pick", "category", diagnostics.ErrorCategory(err), "user_id", userID)
 		return r.SendErrorEnvelope(fasthttp.StatusServiceUnavailable, "Team memberships unavailable", nil, "")
 	}
 	for _, m := range memberships {
@@ -1001,7 +1002,7 @@ func (a *App) PickNextTransfer(r *fastglue.Request) error {
 	})
 	if claimed.Error != nil {
 		tx.Rollback()
-		a.Log.Error("Failed to pick transfer", "error", claimed.Error, "transfer_id", transfer.ID)
+		a.Log.Error("Failed to pick transfer", "category", diagnostics.ErrorCategory(claimed.Error), "transfer_id", transfer.ID)
 		return r.SendErrorEnvelope(fasthttp.StatusInternalServerError, "Failed to pick transfer", nil, "")
 	}
 	if claimed.RowsAffected != 1 {
@@ -1021,7 +1022,7 @@ func (a *App) PickNextTransfer(r *fastglue.Request) error {
 		if err := tx.Where("id = ?", transfer.ContactID).First(&contact).Error; err == nil && contact.AssignedUserID == nil {
 			if err := tx.Model(&models.Contact{}).Where("id = ?", transfer.ContactID).Update("assigned_user_id", userID).Error; err != nil {
 				tx.Rollback()
-				a.Log.Error("Failed to update contact assignment", "error", err, "transfer_id", transfer.ID)
+				a.Log.Error("Failed to update contact assignment", "category", diagnostics.ErrorCategory(err), "transfer_id", transfer.ID)
 				return r.SendErrorEnvelope(fasthttp.StatusInternalServerError, "Failed to update contact assignment", nil, "")
 			}
 		}
@@ -1029,7 +1030,7 @@ func (a *App) PickNextTransfer(r *fastglue.Request) error {
 
 	// Commit the transaction
 	if err := tx.Commit().Error; err != nil {
-		a.Log.Error("Failed to complete pickup", "error", err, "transfer_id", transfer.ID)
+		a.Log.Error("Failed to complete pickup", "category", diagnostics.ErrorCategory(err), "transfer_id", transfer.ID)
 		return r.SendErrorEnvelope(fasthttp.StatusInternalServerError, "Failed to complete pickup", nil, "")
 	}
 
@@ -1308,7 +1309,7 @@ func (a *App) createTransferToQueue(account *models.WhatsAppAccount, contact *mo
 	}
 
 	if err := a.saveAndFinalizeTransfer(&transfer, account, contact, settings, false); err != nil {
-		a.Log.Error("Failed to create transfer to queue", "error", err, "contact_id", contact.ID, "source", string(source))
+		a.Log.Error("Failed to create transfer to queue", "category", diagnostics.ErrorCategory(err), "contact_id", contact.ID, "source", string(source))
 		return
 	}
 
@@ -1357,7 +1358,7 @@ func (a *App) createTransferFromKeyword(account *models.WhatsAppAccount, contact
 	}
 
 	if err := a.saveAndFinalizeTransfer(&transfer, account, contact, settings, true); err != nil {
-		a.Log.Error("Failed to create keyword-triggered transfer", "error", err, "contact_id", contact.ID)
+		a.Log.Error("Failed to create keyword-triggered transfer", "category", diagnostics.ErrorCategory(err), "contact_id", contact.ID)
 		return
 	}
 
@@ -1413,7 +1414,7 @@ func (a *App) createTransferToTeam(account *models.WhatsAppAccount, contact *mod
 	}
 
 	if err := a.saveAndFinalizeTransfer(&transfer, account, contact, settings, true); err != nil {
-		a.Log.Error("Failed to create team transfer", "error", err, "contact_id", contact.ID, "team_id", teamID)
+		a.Log.Error("Failed to create team transfer", "category", diagnostics.ErrorCategory(err), "contact_id", contact.ID, "team_id", teamID)
 		return
 	}
 
@@ -1436,7 +1437,7 @@ func (a *App) ReturnAgentTransfersToQueue(userID, orgID uuid.UUID) int {
 	var transfers []models.AgentTransfer
 	if err := a.DB.Where("agent_id = ? AND organization_id = ? AND status = ?", userID, orgID, models.TransferStatusActive).
 		Preload("Contact").Find(&transfers).Error; err != nil {
-		a.Log.Error("Failed to find agent transfers for queue return", "error", err, "user_id", userID)
+		a.Log.Error("Failed to find agent transfers for queue return", "category", diagnostics.ErrorCategory(err), "user_id", userID)
 		return 0
 	}
 
@@ -1451,7 +1452,7 @@ func (a *App) ReturnAgentTransfersToQueue(userID, orgID uuid.UUID) int {
 		transfer.AgentID = nil
 
 		if err := a.DB.Save(transfer).Error; err != nil {
-			a.Log.Error("Failed to return transfer to queue", "error", err, "transfer_id", transfer.ID)
+			a.Log.Error("Failed to return transfer to queue", "category", diagnostics.ErrorCategory(err), "transfer_id", transfer.ID)
 			continue
 		}
 

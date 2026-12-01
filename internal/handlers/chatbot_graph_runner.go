@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/shridarpatil/whatomate/internal/diagnostics"
 	"maps"
 	"regexp"
 	"strconv"
@@ -122,7 +123,7 @@ func (a *App) runChatGraph(
 			matched, err := evaluateConditionExpression(expr, session.SessionData)
 			if err != nil {
 				a.Log.Warn("skip_condition failed; ignoring",
-					"node", node.ID, "session", session.ID, "expression", expr, "error", err)
+					"node", node.ID, "session", session.ID, "category", diagnostics.ErrorCategory(err))
 			} else if matched {
 				appendChatPath(session, node, "skipped")
 				next := graph.ResolveEdge(node.ID, "default")
@@ -379,7 +380,7 @@ func (a *App) execChatPrompt(node *ChatNode, ctx *chatNodeCtx) (nodeOutcome, err
 		re, err := regexp.Compile(validationRegex)
 		if err != nil {
 			a.Log.Error("prompt node has invalid regex",
-				"node", node.ID, "regex", validationRegex, "error", err)
+				"node", node.ID, "category", diagnostics.ErrorCategory(err))
 			// Skip validation rather than failing the user-facing flow.
 		} else if !re.MatchString(input) {
 			return a.handleChatPromptInvalid(node, ctx)
@@ -455,7 +456,7 @@ func (a *App) execChatAPICall(node *ChatNode, ctx *chatNodeCtx) (nodeOutcome, er
 	respBody, statusCode, err := a.executeConfiguredAPI(cfgJSONB, replaceVar)
 	if err != nil {
 		a.Log.Error("api_call node request failed",
-			"node", node.ID, "session", ctx.session.ID, "error", err)
+			"node", node.ID, "session", ctx.session.ID, "category", diagnostics.ErrorCategory(err))
 		return nodeOutcome{outcome: "http:non2xx"}, nil
 	}
 
@@ -486,7 +487,7 @@ func (a *App) execChatAPICall(node *ChatNode, ctx *chatNodeCtx) (nodeOutcome, er
 		if rendered != "" {
 			if err := a.sendBotText(node, ctx, rendered); err != nil {
 				a.Log.Error("api_call node failed to send message_template",
-					"node", node.ID, "session", ctx.session.ID, "error", err)
+					"node", node.ID, "session", ctx.session.ID, "category", diagnostics.ErrorCategory(err))
 				// Still advance via http:2xx — the data fetch succeeded.
 			} else {
 				a.logSessionMessage(ctx.session.ID, models.DirectionOutgoing, rendered, node.ID)
@@ -523,7 +524,7 @@ func (a *App) execChatCondition(node *ChatNode, ctx *chatNodeCtx) (nodeOutcome, 
 	matched, err := evaluateConditionExpression(expression, ctx.session.SessionData)
 	if err != nil {
 		a.Log.Warn("condition node expression failed",
-			"node", node.ID, "session", ctx.session.ID, "expression", expression, "error", err)
+			"node", node.ID, "session", ctx.session.ID, "category", diagnostics.ErrorCategory(err))
 		return nodeOutcome{outcome: "false"}, nil
 	}
 	if matched {
@@ -689,7 +690,7 @@ func (a *App) execChatAIResponse(node *ChatNode, ctx *chatNodeCtx) (nodeOutcome,
 	settings, err := a.getChatbotSettingsCached(ctx.account.OrganizationID, ctx.account.Name)
 	if err != nil {
 		a.Log.Error("ai_response node failed to load chatbot settings",
-			"node", node.ID, "session", ctx.session.ID, "error", err)
+			"node", node.ID, "session", ctx.session.ID, "category", diagnostics.ErrorCategory(err))
 		return nodeOutcome{outcome: "default"}, nil
 	}
 	if !settings.AI.Enabled || settings.AI.Provider == "" || settings.AI.APIKey == "" {
@@ -710,7 +711,7 @@ func (a *App) execChatAIResponse(node *ChatNode, ctx *chatNodeCtx) (nodeOutcome,
 	answer, err := a.generateAIResponse(settings, ctx.session, userMessage)
 	if err != nil {
 		a.Log.Error("ai_response node generateAIResponse failed",
-			"node", node.ID, "session", ctx.session.ID, "error", err)
+			"node", node.ID, "session", ctx.session.ID, "category", diagnostics.ErrorCategory(err))
 		return nodeOutcome{outcome: "default"}, nil
 	}
 	if answer == "" {
@@ -747,7 +748,7 @@ func (a *App) execChatTransfer(node *ChatNode, ctx *chatNodeCtx) (nodeOutcome, e
 		message := processTemplate(body, ctx.session.SessionData)
 		if err := a.sendBotText(node, ctx, message); err != nil {
 			a.Log.Error("transfer node failed to send body",
-				"node", node.ID, "session", ctx.session.ID, "error", err)
+				"node", node.ID, "session", ctx.session.ID, "category", diagnostics.ErrorCategory(err))
 		} else {
 			a.logSessionMessage(ctx.session.ID, models.DirectionOutgoing, message, node.ID)
 		}
@@ -764,7 +765,7 @@ func (a *App) execChatTransfer(node *ChatNode, ctx *chatNodeCtx) (nodeOutcome, e
 			a.createTransferToTeam(ctx.account, ctx.contact, parsed, notes, models.TransferSourceFlow)
 		} else {
 			a.Log.Warn("transfer node has invalid team_id, falling back to queue",
-				"node", node.ID, "team_id", teamIDStr, "error", err)
+				"node", node.ID, "team_id", teamIDStr, "category", diagnostics.ErrorCategory(err))
 			a.createTransferToQueue(ctx.account, ctx.contact, models.TransferSourceFlow)
 		}
 	} else {
@@ -803,7 +804,7 @@ func (a *App) execChatWebhook(node *ChatNode, ctx *chatNodeCtx) (nodeOutcome, er
 	switch {
 	case err != nil:
 		a.Log.Warn("webhook node request errored (continuing)",
-			"node", node.ID, "session", ctx.session.ID, "error", err)
+			"node", node.ID, "session", ctx.session.ID, "category", diagnostics.ErrorCategory(err))
 	case statusCode < 200 || statusCode >= 300:
 		a.Log.Warn("webhook node returned non-2xx (continuing)",
 			"node", node.ID, "session", ctx.session.ID, "status", statusCode)
@@ -837,14 +838,14 @@ func (a *App) execChatGotoFlow(node *ChatNode, ctx *chatNodeCtx) (nodeOutcome, e
 	targetID, err := uuid.Parse(targetIDStr)
 	if err != nil {
 		a.Log.Warn("goto_flow node has invalid flow_id",
-			"node", node.ID, "flow_id", targetIDStr, "error", err)
+			"node", node.ID, "flow_id", targetIDStr, "category", diagnostics.ErrorCategory(err))
 		return nodeOutcome{}, nil
 	}
 
 	target, err := a.getChatbotFlowByIDCached(ctx.account.OrganizationID, targetID)
 	if err != nil || target == nil {
 		a.Log.Warn("goto_flow target not found",
-			"node", node.ID, "flow_id", targetID, "error", err)
+			"node", node.ID, "flow_id", targetID, "category", diagnostics.ErrorCategory(err))
 		return nodeOutcome{}, nil
 	}
 	if !target.IsEnabled {
@@ -977,7 +978,7 @@ func (a *App) persistChatSession(s *models.ChatbotSession) error {
 		s.CompletedAt = &now
 	}
 	if err := a.DB.Save(s).Error; err != nil {
-		a.Log.Error("persist chat session", "session", s.ID, "error", err)
+		a.Log.Error("persist chat session", "session", s.ID, "category", diagnostics.ErrorCategory(err))
 		return err
 	}
 	return nil

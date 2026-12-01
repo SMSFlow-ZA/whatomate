@@ -75,6 +75,15 @@ time. Out-of-order delivery cannot move a newer contact clock backward, and a
 delayed callback does not open a fresh 24-hour window. Invalid or implausibly
 future timestamps remain unprocessed for reconciliation.
 
+Operational diagnostics omit message and reply text, profile names, form
+responses, raw payloads, expanded URLs and verification tokens. Reused chatbot
+and Meta-client paths log bounded error categories, identifiers and counts;
+restricted conversation/session records retain their normal product content.
+Delivery updates are scoped to the verified account. Reactions additionally
+require the participating contact; suffix matching treats wildcard characters
+literally. An ambiguous legacy status identifier is not resolved by choosing
+the first matching message.
+
 Managed account credentials, registration and deletion stay with the coordinator.
 Workspace administrators may retain their normal default-number, read-receipt
 and calling preferences without rewriting centrally installed credentials.
