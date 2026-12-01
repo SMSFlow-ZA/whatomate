@@ -1,0 +1,80 @@
+# Optional managed WhatsApp connector (experimental)
+
+This connector lets a hosting operator coordinate account setup without placing
+its shared Meta application secret in customer instances. It is disabled by
+default. Ordinary manual connections remain supported.
+
+This branch is under development. Do not enable it for customers until the
+coordinator, import processing, recovery and genuine Meta acceptance are complete.
+
+## Authentication boundary
+
+The operator enrolls an exact instance UUID and organization UUID, an HTTPS portal
+origin and a separate 32-byte random connector key encoded as lowercase hex.
+Customer credentials remain encrypted using the instance encryption key.
+
+Service routes are exact, POST-only paths:
+
+- `/api/managed-whatsapp/identity`
+- `/api/managed-whatsapp/configure`
+- `/api/managed-whatsapp/events`
+- `/api/managed-whatsapp/status`
+
+These routes do not use browser sessions or API keys. Each requires
+`X-Managed-Request-ID`, `X-Managed-Timestamp` and `X-Managed-Signature`. Sign the
+following UTF-8 text with HMAC-SHA256 and the decoded connector key:
+
+```text
+managed-whatsapp-v1
+POST
+/api/managed-whatsapp/events
+<canonical-request-uuid>
+<unix-seconds>
+<lowercase-sha256-of-exact-request-body>
+```
+
+The signature header is `v1=<lowercase-hex-hmac>`. There is no trailing newline.
+Requests must fall within five minutes of the instance clock. A stable receipt
+UUID and identical body are retained on event retries. Reusing a receipt UUID for
+a different body is rejected. Transport authentication does not replace
+organization, connection, revision or selected-phone checks.
+
+Configuration changes serialize against the organization and connection. They
+cannot replace a manually configured account or move an existing binding to a
+different organization, phone or Meta app. Repeating the same revision is valid
+only with the same payload. Number quotas remain enforced by the existing plan
+guard. Existing incoming and outgoing default selections are preserved.
+
+## Durable ingress and import boundary
+
+The coordinator verifies the original Meta signature before splitting and routing
+events. It forwards a versioned, signed envelope containing the exact destination
+instance, organization, connection revision and scoped payload bytes. The instance
+validates these again and acknowledges only after encrypted receipt persistence.
+
+Per-connection database locks serialize processing across workers and survive a
+short claim transaction. Failed or uncertain work retains its receipt identity.
+Installed managed accounts cannot be reached through the ordinary webhook route,
+including when the optional connector is later disabled.
+
+Historical imports and phone-app echoes use an archive path. They do not invoke
+incoming chatbot processing, inbox automation, SMS fallback or the WhatsApp
+service-window update path. Consent and storage limits still apply. Historical
+messages retain their original timestamp and provider identifier.
+
+## Workspace entry and recovery
+
+An account administrator can request `/api/accounts/managed-connect`. This returns
+a signed, three-minute handoff to the configured operator portal. The handoff
+does not grant portal ownership: the portal must require sign-in, independently
+verify workspace ownership and consume the nonce once.
+
+Restore the instance encryption key with its encrypted credentials and receipts.
+Keep `[managed_whatsapp].hold = true` during recovery. The coordinator must also
+hold registration, one-time synchronization and event dispatch until receipt and
+provider outcomes have been reconciled. Do not replay completed messages or
+one-time provider requests merely because a worker was restarted.
+
+The public readiness response advertises `managed_whatsapp_protocol: 1`; it never
+returns credentials or a handoff. This capability signal is not proof of a
+configured or delivered WhatsApp connection.
