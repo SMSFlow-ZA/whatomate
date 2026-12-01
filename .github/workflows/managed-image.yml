@@ -5,6 +5,18 @@ on:
     branches: [codex/plan-limits, codex/instance-branding, codex/production-hardening, codex/channels-smsflow-20261019, codex/webhook-signing-20261027, codex/release-security-20261028, codex/managed-inbox-acceptance]
   workflow_dispatch:
     inputs:
+      prebuilt_release:
+        description: Optional prerelease tag containing a locally scanned whatomate-image.tar
+        type: string
+        default: ''
+      archive_sha256:
+        description: SHA256 of the reviewed local image archive (publication-only mode)
+        type: string
+        default: ''
+      source_revision:
+        description: Exact public corresponding source commit (publication-only mode)
+        type: string
+        default: ''
       musl_runtime:
         description: Build the Alpine musl runtime for Piper and FFmpeg
         type: boolean
@@ -20,10 +32,12 @@ permissions:
 
 jobs:
   verification:
+    if: ${{ !inputs.prebuilt_release }}
     uses: ./.github/workflows/test.yml
     permissions:
       contents: read
   image:
+    if: ${{ !inputs.prebuilt_release }}
     needs: verification
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -150,3 +164,66 @@ jobs:
             evidence/govulndb.json
             evidence/security-approval.json
           retention-days: 30
+  publish-local:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.prebuilt_release != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency: whatomate-local-publication
+    env:
+      RELEASE: ${{ inputs.prebuilt_release }}
+      ARCHIVE_SHA: ${{ inputs.archive_sha256 }}
+      SOURCE_REVISION: ${{ inputs.source_revision }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Validate and download the exact locally reviewed archive
+        run: |
+          set -euo pipefail
+          [[ "$ARCHIVE_SHA" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$SOURCE_REVISION" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$RELEASE" =~ ^managed-onboarding-[a-zA-Z0-9.-]+$ ]]
+          git fetch origin "$SOURCE_REVISION"
+          git merge-base --is-ancestor "$SOURCE_REVISION" HEAD
+          test "$(gh release view "$RELEASE" --json targetCommitish --jq .targetCommitish)" = "$SOURCE_REVISION"
+          mkdir evidence
+          gh release download "$RELEASE" -p whatomate-image.tar -D evidence
+          printf '%s  evidence/whatomate-image.tar\n' "$ARCHIVE_SHA" | sha256sum --check
+          python3 - <<'PY'
+          import json,os,pathlib,sys
+          sys.path.insert(0,'scripts')
+          from release_security import archive_config
+          image,config=archive_config(pathlib.Path('evidence/whatomate-image.tar'))
+          assert config['architecture']=='amd64' and config['os']=='linux'
+          assert config['config']['Labels']['org.opencontainers.image.revision']==os.environ['SOURCE_REVISION']
+          assert config['config']['User']=='10001:10001'
+          pathlib.Path('evidence/config-id').write_text(image)
+          PY
+          docker load -i evidence/whatomate-image.tar | tee evidence/load.txt
+          python3 - <<'PY'
+          import json,pathlib,re,subprocess,sys
+          sys.path.insert(0,'scripts')
+          from release_security import archive_config,bind_candidate
+          p=pathlib.Path('evidence')
+          identities=re.findall(r'^Loaded image ID: (sha256:[a-f0-9]{64})$',(p/'load.txt').read_text(),re.M)
+          assert len(identities)==1
+          local=json.loads(subprocess.check_output(['docker','image','inspect',identities[0]]))[0]
+          image,config=archive_config(p/'whatomate-image.tar')
+          if image!=identities[0]:bind_candidate(config,local,identities[0])
+          (p/'local-id').write_text(identities[0])
+          PY
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish unchanged image without rebuilding or repeating local suites
+        run: |
+          set -euo pipefail
+          image="ghcr.io/smsflow-za/whatomate:managed-$SOURCE_REVISION"
+          docker tag "$(cat evidence/local-id)" "$image"
+          docker push "$image"
+          docker manifest inspect "$image" > evidence/manifest.json
+          python3 scripts/verify_published_image.py "$image" "$(cat evidence/config-id)"
+          printf 'Published locally tested source %s; archive SHA256 %s\n' "$SOURCE_REVISION" "$ARCHIVE_SHA" >> "$GITHUB_STEP_SUMMARY"
