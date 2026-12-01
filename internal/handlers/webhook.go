@@ -397,7 +397,15 @@ func (a *App) processIncomingMessage(phoneNumberID string, msg IncomingTextMessa
 	// Check for duplicate message - Meta sometimes sends the same message multiple times
 	if msg.ID != "" {
 		var existingMsg models.Message
-		if err := a.DB.Where("whats_app_message_id = ?", msg.ID).First(&existingMsg).Error; err == nil {
+		query := a.DB.Where("whats_app_message_id = ?", msg.ID)
+		if msg.managedTimestamp != nil {
+			account, err := a.getWhatsAppAccountCached(phoneNumberID)
+			if err != nil {
+				return
+			}
+			query = query.Where("organization_id = ? AND whats_app_account = ?", account.OrganizationID, account.Name)
+		}
+		if err := query.First(&existingMsg).Error; err == nil {
 			a.Log.Debug("Duplicate message detected, skipping", "message_id", msg.ID)
 			return
 		}

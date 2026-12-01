@@ -264,3 +264,38 @@ func TestManagedWhatsAppPartialImportsAndReceiptHealthAreTruthfulAndScoped(t *te
 	require.NoError(t, a.DB.First(&contact).Error)
 	require.Nil(t, contact.LastInboundAt)
 }
+
+func TestManagedWhatsAppDelayedLiveMessagesPreserveOriginalWindowAndOrder(t *testing.T) {
+	a, c := embeddedTestApp(t)
+	r := signedManagedRequest(t, a, "/api/managed-whatsapp/configure", uuid.New(), c)
+	require.NoError(t, a.ConfigureManagedWhatsApp(r))
+	var binding models.ManagedWhatsAppBinding
+	require.NoError(t, a.DB.First(&binding).Error)
+	body := func(id string, at time.Time) []byte {
+		return []byte(fmt.Sprintf(`{"object":"whatsapp_business_account","entry":[{"id":"222","changes":[{"field":"messages","value":{"metadata":{"phone_number_id":"333"},"messages":[{"from":"15550000002","id":"%s","timestamp":"%d","type":"text","text":{"body":"Synthetic live message"}}]}}]}]}`, id, at.Unix()))
+	}
+	old := time.Now().UTC().Add(-48 * time.Hour).Truncate(time.Second)
+	require.NoError(t, a.processManagedPayload(body("delayed-live", old), binding))
+	var contact models.Contact
+	require.NoError(t, a.DB.First(&contact).Error)
+	require.NotNil(t, contact.LastInboundAt)
+	require.True(t, contact.LastInboundAt.Equal(old))
+	require.Greater(t, time.Since(*contact.LastInboundAt), 24*time.Hour)
+	var message models.Message
+	require.NoError(t, a.DB.First(&message, "whats_app_message_id = ?", "delayed-live").Error)
+	require.True(t, message.CreatedAt.Equal(old))
+	recent := time.Now().UTC().Add(-time.Minute).Truncate(time.Second)
+	require.NoError(t, a.processManagedPayload(body("recent-live", recent), binding))
+	require.NoError(t, a.processManagedPayload(body("out-of-order-live", old.Add(time.Hour)), binding))
+	require.NoError(t, a.processManagedPayload(body("delayed-live", old), binding))
+	require.NoError(t, a.DB.First(&contact, "id = ?", contact.ID).Error)
+	require.True(t, contact.LastInboundAt.Equal(recent))
+	require.True(t, contact.LastMessageAt.Equal(recent))
+	var count int64
+	require.NoError(t, a.DB.Model(&models.Message{}).Count(&count).Error)
+	require.EqualValues(t, 3, count)
+	invalid := body("invalid-live", time.Now().Add(24*time.Hour))
+	require.Error(t, a.processManagedPayload(invalid, binding))
+	require.NoError(t, a.DB.Model(&models.Message{}).Count(&count).Error)
+	require.EqualValues(t, 3, count)
+}

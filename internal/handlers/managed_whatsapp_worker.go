@@ -162,6 +162,23 @@ func (a *App) processManagedPayload(body []byte, binding models.ManagedWhatsAppB
 	if err := json.Unmarshal(body, &payload); err != nil {
 		return err
 	}
+	for i := range payload.Entry {
+		for j := range payload.Entry[i].Changes {
+			for k := range payload.Entry[i].Changes[j].Value.Messages {
+				msg := &payload.Entry[i].Changes[j].Value.Messages[k]
+				seconds, err := strconv.ParseInt(msg.Timestamp, 10, 64)
+				now := time.Now().UTC()
+				if err != nil || seconds < 1 || seconds > now.Add(5*time.Minute).Unix() {
+					return errors.New("invalid managed message timestamp")
+				}
+				received := time.Unix(seconds, 0).UTC()
+				if received.After(now) {
+					received = now
+				}
+				msg.managedTimestamp = &received
+			}
+		}
+	}
 	a.dispatchVerifiedWebhook(payload, true)
 	// Legacy handlers log internal failures. Verify durable message materialization
 	// before completing the receipt; retries use the provider message identifier.
@@ -171,11 +188,15 @@ func (a *App) processManagedPayload(body []byte, binding models.ManagedWhatsAppB
 				if msg.ID == "" {
 					return errors.New("message identifier missing")
 				}
-				if msg.Type == "interactive" && msg.Interactive != nil && msg.Interactive.Type == "call_permission_reply" {
+				if msg.Type == "reaction" || (msg.Type == "interactive" && msg.Interactive != nil && msg.Interactive.Type == "call_permission_reply") {
 					continue
 				}
 				var count int64
-				if err := a.DB.Model(&models.Message{}).Where("organization_id = ? AND whats_app_message_id = ?", binding.OrganizationID, msg.ID).Count(&count).Error; err != nil {
+				var account models.WhatsAppAccount
+				if err := a.DB.First(&account, "id = ? AND organization_id = ?", binding.AccountID, binding.OrganizationID).Error; err != nil {
+					return err
+				}
+				if err := a.DB.Model(&models.Message{}).Where("organization_id = ? AND whats_app_account = ? AND whats_app_message_id = ?", binding.OrganizationID, account.Name, msg.ID).Count(&count).Error; err != nil {
 					return err
 				}
 				if count != 1 {
