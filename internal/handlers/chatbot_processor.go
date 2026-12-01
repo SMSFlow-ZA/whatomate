@@ -178,9 +178,13 @@ func (a *App) processIncomingMessageFull(phoneNumberID string, msg IncomingTextM
 		replyToWAMID = msg.Context.ID
 	}
 	var receivedAt []time.Time
-	if msg.managedTimestamp != nil { receivedAt = append(receivedAt, *msg.managedTimestamp) }
+	if msg.managedTimestamp != nil {
+		receivedAt = append(receivedAt, *msg.managedTimestamp)
+	}
 	message := a.saveIncomingMessage(account, contact, msg.ID, messageType, messageText, mediaInfo, replyToWAMID, receivedAt...)
-	if message != nil { a.trackInboxIncoming(account, contact, message) }
+	if message != nil {
+		a.trackInboxIncoming(account, contact, message)
+	}
 
 	// Clear chatbot tracking since client has replied
 	a.ClearContactChatbotTracking(contact.ID)

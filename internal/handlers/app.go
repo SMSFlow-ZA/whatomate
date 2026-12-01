@@ -29,17 +29,17 @@ import (
 type App struct {
 	// Startup snapshot preserves installed-binding isolation when the connector is disabled.
 	ManagedWhatsAppSchema bool
-	BuildSourceURL    string
-	Config            *config.Config
-	DB                *gorm.DB
-	Redis             *redis.Client
-	Log               logf.Logger
-	WhatsApp          *whatsapp.Client
-	WSHub             *websocket.Hub
-	Queue             queue.Queue
-	Channels          *channelapp.Service
-	AIConnections     *aiconnections.Service
-	CampaignSubCancel context.CancelFunc
+	BuildSourceURL        string
+	Config                *config.Config
+	DB                    *gorm.DB
+	Redis                 *redis.Client
+	Log                   logf.Logger
+	WhatsApp              *whatsapp.Client
+	WSHub                 *websocket.Hub
+	Queue                 queue.Queue
+	Channels              *channelapp.Service
+	AIConnections         *aiconnections.Service
+	CampaignSubCancel     context.CancelFunc
 	// HTTPClient is a shared HTTP client with connection pooling for external API calls
 	HTTPClient *http.Client
 	// Assigner provides shared team-based agent assignment (used by both chat and call transfers)
@@ -138,7 +138,7 @@ func (a *App) ReadyCheck(r *fastglue.Request) error {
 	}
 
 	return r.SendEnvelope(map[string]any{
-		"status": "ready",
+		"status":                    "ready",
 		"managed_whatsapp_protocol": 1,
 	})
 }

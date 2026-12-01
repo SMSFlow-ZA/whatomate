@@ -18,24 +18,24 @@ import (
 
 // Config holds all configuration for the application
 type Config struct {
-	App             AppConfig             `koanf:"app"`
-	Server          ServerConfig          `koanf:"server"`
-	Database        DatabaseConfig        `koanf:"database"`
-	Redis           RedisConfig           `koanf:"redis"`
-	JWT             JWTConfig             `koanf:"jwt"`
-	WhatsApp        WhatsAppConfig        `koanf:"whatsapp"`
-	AI              AIConfig              `koanf:"ai"`
-	Storage         StorageConfig         `koanf:"storage"`
-	DefaultAdmin    DefaultAdminConfig    `koanf:"default_admin"`
-	RateLimit       RateLimitConfig       `koanf:"rate_limit"`
-	Cookie          CookieConfig          `koanf:"cookie"`
-	Calling         CallingConfig         `koanf:"calling"`
-	TTS             TTSConfig             `koanf:"tts"`
-	Plan            PlanConfig            `koanf:"plan"`
-	Channels        ChannelsConfig        `koanf:"channels"`
+	App             AppConfig              `koanf:"app"`
+	Server          ServerConfig           `koanf:"server"`
+	Database        DatabaseConfig         `koanf:"database"`
+	Redis           RedisConfig            `koanf:"redis"`
+	JWT             JWTConfig              `koanf:"jwt"`
+	WhatsApp        WhatsAppConfig         `koanf:"whatsapp"`
+	AI              AIConfig               `koanf:"ai"`
+	Storage         StorageConfig          `koanf:"storage"`
+	DefaultAdmin    DefaultAdminConfig     `koanf:"default_admin"`
+	RateLimit       RateLimitConfig        `koanf:"rate_limit"`
+	Cookie          CookieConfig           `koanf:"cookie"`
+	Calling         CallingConfig          `koanf:"calling"`
+	TTS             TTSConfig              `koanf:"tts"`
+	Plan            PlanConfig             `koanf:"plan"`
+	Channels        ChannelsConfig         `koanf:"channels"`
 	ManagedWhatsApp managedwhatsapp.Config `koanf:"managed_whatsapp"`
-	InboxAutomation InboxAutomationConfig `koanf:"inbox_automation"`
-	AIConnections   AIConnectionsConfig   `koanf:"ai_connections"`
+	InboxAutomation InboxAutomationConfig  `koanf:"inbox_automation"`
+	AIConnections   AIConnectionsConfig    `koanf:"ai_connections"`
 }
 
 type InboxAutomationConfig struct {
