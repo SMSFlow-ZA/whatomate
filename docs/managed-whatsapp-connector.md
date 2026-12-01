@@ -104,3 +104,17 @@ one-time provider requests merely because a worker was restarted.
 The public readiness response advertises `managed_whatsapp_protocol: 1`; it never
 returns credentials or a handoff. This capability signal is not proof of a
 configured or delivered WhatsApp connection.
+
+The offline `whatomate capabilities` command reports only the application name,
+compiled source revision and supported connector protocol. It does not load
+configuration or connect to a service. Deployment tooling should run this probe
+without network access or instance mounts before replacing an enrolled image,
+and reject an unsupported protocol or source mismatch. The probe is a
+compatibility gate, not a substitute for migration and messaging acceptance.
+
+`docker/Dockerfile.managed-app-only` replaces only the application binary and
+embedded frontend on an explicitly supplied, digest-pinned native runtime. Build
+it with `RUNTIME_IMAGE` and the corresponding 40-character `VCS_REF`. Both the
+runtime and resulting image still require fresh security and recovery checks.
+An older binary without the connector must not receive public webhook traffic
+for an enrolled database, even when application dispatch is held.
