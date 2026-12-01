@@ -233,3 +233,19 @@ Missing, future, mismatched or substituted evidence still blocks publication.
 The receipt hashes this additional evidence alongside the reports and image.
 No advisory exception, residual-review expiry or vulnerability severity gate was
 relaxed. A newly published database during a scan requires a fresh matching scan.
+
+## Managed connector release checks
+
+Connector candidates use `scripts/bootstrap-release-security-policy.json`, with
+no high, critical or unknown-severity advisory exceptions. The release tool's
+`--policy` argument selects this stricter policy explicitly and includes its
+content hash in the approval. Changing the policy after approval invalidates
+verification. Existing receipts without that hash require a fresh approval;
+expired legacy review files are not extended automatically.
+
+The connector integration's first fresh scan rejected Pion DTLS v3.1.4 for
+[GHSA-7c2r-jhm9-43vf](https://github.com/pion/dtls/security/advisories/GHSA-7c2r-jhm9-43vf)
+([CVE-2026-135388](https://github.com/advisories/GHSA-7c2r-jhm9-43vf)). The dependency
+is pinned to the patched v3.1.13, including its required transport and test-module
+versions. This patch requires calling/application regressions and a fresh binary
+scan; an older image's security approval cannot certify the replacement.
