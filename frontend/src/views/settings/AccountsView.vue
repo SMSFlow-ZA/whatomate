@@ -37,6 +37,7 @@ const organizationsStore = useOrganizationsStore()
 const authStore = useAuthStore()
 
 interface WhatsAppAccount {
+  managed?: boolean
   id: string
   name: string
   app_id: string
@@ -410,7 +411,7 @@ async function confirmDelete() {
                       </TooltipTrigger>
                       <TooltipContent>{{ $t('common.edit') }}</TooltipContent>
                     </Tooltip>
-                    <Tooltip v-if="canDelete">
+                    <Tooltip v-if="canDelete && !account.managed">
                       <TooltipTrigger as-child>
                         <Button variant="ghost" size="icon" class="h-8 w-8" @click="openDeleteDialog(account)">
                           <Trash2 class="h-4 w-4 text-destructive" />

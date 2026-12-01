@@ -62,6 +62,17 @@ incoming chatbot processing, inbox automation, SMS fallback or the WhatsApp
 service-window update path. Consent and storage limits still apply. Historical
 messages retain their original timestamp and provider identifier.
 
+The signed status operation reports scoped receipt outcomes, pending/held counts,
+provider import progress and genuine inbound/delivery checks. A transport ACK or
+100% provider progress is not proof that every history item was imported. Items
+without a supported phone identity produce a partial checkpoint with a skipped
+count; the encrypted source receipt remains available for restricted recovery.
+Contact/history imports and app echoes are excluded from delivery acceptance.
+
+Managed account credentials, registration and deletion stay with the coordinator.
+Workspace administrators may retain their normal default-number, read-receipt
+and calling preferences without rewriting centrally installed credentials.
+
 ## Workspace entry and recovery
 
 An account administrator can request `/api/accounts/managed-connect`. This returns

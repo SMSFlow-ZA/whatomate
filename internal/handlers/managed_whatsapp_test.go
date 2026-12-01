@@ -159,3 +159,108 @@ func TestManagedWhatsAppHistoryAndEchoReplayNeverOpenWindowOrRunAutomation(t *te
 	require.NoError(t, a.DB.First(&contact).Error)
 	require.Nil(t, contact.LastInboundAt)
 }
+
+func TestManagedWhatsAppHistoryTransportPartsAndDeclinedConsent(t *testing.T) {
+	a, c := embeddedTestApp(t)
+	r := signedManagedRequest(t, a, "/api/managed-whatsapp/configure", uuid.New(), c)
+	require.NoError(t, a.ConfigureManagedWhatsApp(r))
+	var binding models.ManagedWhatsAppBinding
+	require.NoError(t, a.DB.First(&binding).Error)
+	old := fmt.Sprint(time.Now().Add(-48 * time.Hour).Unix())
+	part := func(id string) []byte {
+		return []byte(fmt.Sprintf(`{"metadata":{"display_phone_number":"15550000001"},"history":[{"metadata":{"phase":1,"chunk_order":3,"progress":95},"threads":[{"id":"15550000002","messages":[{"from":"15550000002","id":"%s","timestamp":"%s","type":"text","text":{"body":"Synthetic"},"history_context":{"status":"read"}}]}]}]}`, id, old))
+	}
+	for _, id := range []string{"part-two", "part-one", "part-two", "part-one"} {
+		require.NoError(t, a.importManagedHistory(part(id), binding))
+	}
+	var messages []models.Message
+	require.NoError(t, a.DB.Find(&messages).Error)
+	require.Len(t, messages, 2)
+	for _, msg := range messages {
+		require.Equal(t, models.MessageStatusRead, msg.Status)
+		require.Equal(t, "read", msg.Metadata["provider_history_status"])
+	}
+	require.NoError(t, a.importManagedHistory([]byte(`{"history":[{"errors":[{"code":2593109}]}]}`), binding))
+	require.NoError(t, a.importManagedHistory(part("after-consent-declined"), binding))
+	var count int64
+	require.NoError(t, a.DB.Model(&models.Message{}).Count(&count).Error)
+	require.EqualValues(t, 2, count)
+	var contact models.Contact
+	require.NoError(t, a.DB.First(&contact).Error)
+	require.Nil(t, contact.LastInboundAt)
+}
+
+func TestManagedWhatsAppCredentialsCannotBeChangedOrDeletedThroughManualAccountActions(t *testing.T) {
+	a, c := embeddedTestApp(t)
+	c.Ready = true
+	r := signedManagedRequest(t, a, "/api/managed-whatsapp/configure", uuid.New(), c)
+	require.NoError(t, a.ConfigureManagedWhatsApp(r))
+	var account models.WhatsAppAccount
+	require.NoError(t, a.DB.First(&account, "phone_id = ?", c.PhoneID).Error)
+	var owner models.User
+	require.NoError(t, a.DB.First(&owner, "email = ?", "owner@example.test").Error)
+	original := account.AccessToken
+	request := func(body any) *fastglue.Request {
+		r := testutil.NewJSONRequest(t, body)
+		testutil.SetAuthContext(r, c.OrganizationID, owner.ID)
+		r.RequestCtx.SetUserValue("id", account.ID.String())
+		return r
+	}
+	r = request(AccountRequest{Name: account.Name, AccessToken: "unauthorized-replacement"})
+	require.NoError(t, a.UpdateAccount(r))
+	require.Equal(t, 409, testutil.GetResponseStatusCode(r))
+	r = request(AccountRequest{Name: account.Name, IsDefaultIncoming: true, IsDefaultOutgoing: true})
+	require.NoError(t, a.UpdateAccount(r))
+	require.Equal(t, 200, testutil.GetResponseStatusCode(r), string(testutil.GetResponseBody(r)))
+	require.NoError(t, a.DB.First(&account, "id = ?", account.ID).Error)
+	require.Equal(t, original, account.AccessToken)
+	require.True(t, account.IsDefaultIncoming)
+	require.True(t, account.IsDefaultOutgoing)
+	for _, handler := range []func(*fastglue.Request) error{a.DeleteAccount, a.RegisterPhoneNumber, a.SubscribeApp} {
+		r = request(map[string]string{})
+		require.NoError(t, handler(r))
+		require.Equal(t, 409, testutil.GetResponseStatusCode(r))
+	}
+	r = request(AccountRequest{Name: "Duplicate managed number", PhoneID: c.PhoneID, BusinessID: c.MessagingAccountID, AccessToken: "synthetic-manual-token"})
+	require.NoError(t, a.CreateAccount(r))
+	require.Equal(t, 409, testutil.GetResponseStatusCode(r))
+	r = request(nil)
+	require.NoError(t, a.GetAccount(r))
+	require.Contains(t, string(testutil.GetResponseBody(r)), `"managed":true`)
+}
+
+func TestManagedWhatsAppPartialImportsAndReceiptHealthAreTruthfulAndScoped(t *testing.T) {
+	a, c := embeddedTestApp(t)
+	r := signedManagedRequest(t, a, "/api/managed-whatsapp/configure", uuid.New(), c)
+	require.NoError(t, a.ConfigureManagedWhatsApp(r))
+	var binding models.ManagedWhatsAppBinding
+	require.NoError(t, a.DB.First(&binding).Error)
+	// This application currently needs a usable phone identity. Preserve an
+	// unsupported identity as a partial checkpoint, never a successful import.
+	body := []byte(`{"history":[{"metadata":{"phase":2,"chunk_order":1,"progress":100},"threads":[{"id":"business-scoped-only","messages":[{"id":"unsupported-history"}]}]}]}`)
+	for i := 0; i < 2; i++ {
+		require.NoError(t, a.importManagedHistory(body, binding))
+	}
+	contacts := []byte(`{"state_sync":[{"type":"contact","action":"add","contact":{"full_name":"Synthetic","phone_number":"15550000002"}},{"type":"contact","action":"add","contact":{"full_name":"Unsupported"}}]}`)
+	for i := 0; i < 2; i++ {
+		require.NoError(t, a.importManagedContacts(contacts, binding))
+	}
+	var checkpoints []models.ManagedWhatsAppImport
+	require.NoError(t, a.DB.Find(&checkpoints).Error)
+	require.Len(t, checkpoints, 2)
+	for _, checkpoint := range checkpoints {
+		require.Equal(t, 1, checkpoint.SkippedItems)
+	}
+	foreign := models.ManagedWhatsAppReceipt{ID: uuid.New(), ConnectionID: uuid.New(), BodyDigest: "synthetic", PayloadEncrypted: "synthetic", State: "completed"}
+	require.NoError(t, a.DB.Create(&foreign).Error)
+	r = signedManagedRequest(t, a, "/api/managed-whatsapp/status", uuid.New(), map[string]any{"instance_id": c.InstanceID, "connection_id": c.ConnectionID, "receipt_ids": []uuid.UUID{foreign.ID}})
+	require.NoError(t, a.ManagedWhatsAppStatus(r))
+	require.Equal(t, 200, testutil.GetResponseStatusCode(r), string(testutil.GetResponseBody(r)))
+	response := string(testutil.GetResponseBody(r))
+	for _, expected := range []string{`"history_state":"partial"`, `"contacts_state":"partial"`, `"skipped_import_items":2`, `"state":"unknown"`, `"last_inbound_utc":null`, `"last_delivered_utc":null`} {
+		require.Contains(t, response, expected)
+	}
+	var contact models.Contact
+	require.NoError(t, a.DB.First(&contact).Error)
+	require.Nil(t, contact.LastInboundAt)
+}

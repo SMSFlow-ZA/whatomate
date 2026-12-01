@@ -41,6 +41,9 @@ func truncateLogValue(value string, maxLen int) string {
 
 // IncomingTextMessage represents a text, interactive, or media message from the webhook
 type IncomingTextMessage struct {
+	HistoryContext *struct {
+		Status string `json:"status"`
+	} `json:"history_context,omitempty"`
 	From       string `json:"from"`
 	FromUserID string `json:"from_user_id,omitempty"` // BSUID
 	To         string `json:"to,omitempty"`
