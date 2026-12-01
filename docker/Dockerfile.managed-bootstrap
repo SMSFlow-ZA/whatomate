@@ -1,4 +1,4 @@
-# Keep the accepted customer runtime and baseline; replace only the application.
+# Retain the customer application baseline on the accepted native runtime.
 FROM node:22-alpine AS frontend-builder
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
@@ -18,12 +18,12 @@ ARG VCS_REF
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -trimpath -ldflags "-X main.Version=0.1.1-beta-0.17-managed-${VCS_REF} -X main.SourceRevision=${VCS_REF}" -o /whatomate ./cmd/whatomate
 
-FROM ghcr.io/smsflow-za/whatomate@sha256:71562687600648d72aa37326f30ebeb84be875ffc927aa822f9bee23dd47ffa2
+FROM ghcr.io/smsflow-za/whatomate@sha256:064843fddba2376b2dfc9971383dc84585c629fdbd46fcfcbc1624e98d6941ce
 ARG VCS_REF
 LABEL org.opencontainers.image.source="https://github.com/SMSFlow-ZA/whatomate" \
       org.opencontainers.image.revision="${VCS_REF}" \
       org.opencontainers.image.base.name="ghcr.io/smsflow-za/whatomate" \
-      org.opencontainers.image.base.digest="sha256:71562687600648d72aa37326f30ebeb84be875ffc927aa822f9bee23dd47ffa2"
+      org.opencontainers.image.base.digest="sha256:064843fddba2376b2dfc9971383dc84585c629fdbd46fcfcbc1624e98d6941ce"
 COPY --from=builder --chmod=0755 /whatomate /app/whatomate
 USER 10001:10001
 WORKDIR /app

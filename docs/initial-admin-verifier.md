@@ -27,3 +27,13 @@ Release checks cover valid/invalid imports, incorrect passwords, long UTF-8
 passwords, bounded KDF parameters, native login, initial creation and preservation
 of a changed password after application recreation. No billing or messaging
 behaviour is changed.
+
+The customer-baseline build uses `docker/Dockerfile.managed-bootstrap`. It keeps
+the accepted application baseline and reuses the separately accepted native
+runtime. Security updates pin DTLS v3.1.13 (GHSA-7c2r-jhm9-43vf), x/net v0.62.0,
+and the first x/crypto revision removing the unmaintained OpenPGP packages listed
+in GO-2026-5932. Run `scripts/test_bootstrap_runtime.sh` inside the built image,
+alongside fresh image/Go scans and the PostgreSQL/Redis regression suite.
+Use `scripts/bootstrap-release-security-policy.json` for this image: it has no
+high, critical or unknown advisory exceptions. It does not extend the historical
+Debian runtime's expired residual-risk review.
