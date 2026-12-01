@@ -49,6 +49,10 @@ func main() {
 		runWorker(os.Args[2:])
 	case "version":
 		fmt.Printf("Whatomate %s (built %s)\n", Version, BuildTime)
+	case "capabilities":
+		if err := writeCapabilities(os.Stdout, SourceRevision); err != nil {
+			os.Exit(1)
+		}
 	case "help", "-h", "--help":
 		printUsage()
 	default:
@@ -68,6 +72,7 @@ Commands:
   server    Start the API server (with optional embedded workers)
   worker    Start background workers only (no API server)
   version   Show version information
+  capabilities  Print offline release capabilities as JSON
   help      Show this help message
 
 Server Options:
