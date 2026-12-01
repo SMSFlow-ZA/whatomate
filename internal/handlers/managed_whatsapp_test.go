@@ -106,6 +106,14 @@ func TestManagedWhatsAppIngressRejectsTamperingAndManualBypass(t *testing.T) {
 	r = signedManagedRequest(t, a, "/api/managed-whatsapp/events", uuid.New(), event)
 	require.NoError(t, a.AcceptManagedWhatsAppEvent(r))
 	require.Equal(t, 503, testutil.GetResponseStatusCode(r))
+	// Disabling the optional connector cannot expose its installed accounts
+	// through the ordinary webhook. Older databases remain compatible separately.
+	a.Config.ManagedWhatsApp.Enabled = false
+	a.ManagedWhatsAppSchema = a.DB.Migrator().HasTable(a.DB.NamingStrategy.TableName("ManagedWhatsAppBinding"))
+	require.True(t, a.ManagedWhatsAppSchema)
+	r = testutil.NewJSONRequest(t, raw)
+	require.NoError(t, a.WebhookHandler(r))
+	require.Equal(t, 403, testutil.GetResponseStatusCode(r))
 }
 
 func TestManagedWhatsAppHistoryAndEchoReplayNeverOpenWindowOrRunAutomation(t *testing.T) {

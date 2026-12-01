@@ -25,16 +25,19 @@ import (
 
 // App holds all dependencies for handlers
 type App struct {
-	BuildSourceURL    string
-	Config            *config.Config
-	DB                *gorm.DB
-	Redis             *redis.Client
-	Log               logf.Logger
-	WhatsApp          *whatsapp.Client
-	WSHub             *websocket.Hub
-	Queue             queue.Queue
-	Channels          *channelapp.Service
-	CampaignSubCancel context.CancelFunc
+	// Set once at startup. Older/manual-only databases need no connector table,
+	// while disabling the connector must not reopen its ordinary webhook path.
+	ManagedWhatsAppSchema bool
+	BuildSourceURL        string
+	Config                *config.Config
+	DB                    *gorm.DB
+	Redis                 *redis.Client
+	Log                   logf.Logger
+	WhatsApp              *whatsapp.Client
+	WSHub                 *websocket.Hub
+	Queue                 queue.Queue
+	Channels              *channelapp.Service
+	CampaignSubCancel     context.CancelFunc
 	// HTTPClient is a shared HTTP client with connection pooling for external API calls
 	HTTPClient *http.Client
 	// Assigner provides shared team-based agent assignment (used by both chat and call transfers)
