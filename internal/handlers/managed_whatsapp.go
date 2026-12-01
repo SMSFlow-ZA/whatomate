@@ -86,6 +86,11 @@ func (a *App) ConfigureManagedWhatsApp(r *fastglue.Request) error {
 	digest := managedDigest(r.RequestCtx.PostBody())
 	err := a.DB.Transaction(func(tx *gorm.DB) error {
 		if tx.Dialector.Name() == "postgres" {
+			if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", "managed-phone:"+req.PhoneID).Error; err != nil {
+				return err
+			}
+		}
+		if tx.Dialector.Name() == "postgres" {
 			if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", req.ConnectionID.String()).Error; err != nil {
 				return err
 			}
@@ -209,6 +214,17 @@ func (a *App) AcceptManagedWhatsAppEvent(r *fastglue.Request) error {
 		}
 		now := time.Now().UTC()
 		row := models.ManagedWhatsAppReceipt{ID: id, ConnectionID: req.ConnectionID, BodyDigest: digest, PayloadEncrypted: encrypted, State: "queued", AvailableAt: now, CreatedAt: now}
+		var meta struct {
+			Entry []struct {
+				Changes []struct {
+					Field string `json:"field"`
+				} `json:"changes"`
+			} `json:"entry"`
+		}
+		if err := json.Unmarshal(req.Payload, &meta); err != nil {
+			return err
+		}
+		row.EventField = meta.Entry[0].Changes[0].Field
 		// A concurrent replay is accepted only if its stored digest also matches.
 		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&row).Error; err != nil {
 			return err
@@ -289,10 +305,11 @@ func (a *App) ManagedWhatsAppStatus(r *fastglue.Request) error {
 		return nil
 	}
 	var req struct {
-		InstanceID   uuid.UUID `json:"instance_id"`
-		ConnectionID uuid.UUID `json:"connection_id"`
+		InstanceID   uuid.UUID   `json:"instance_id"`
+		ConnectionID uuid.UUID   `json:"connection_id"`
+		ReceiptIDs   []uuid.UUID `json:"receipt_ids"`
 	}
-	if json.Unmarshal(r.RequestCtx.PostBody(), &req) != nil || req.InstanceID.String() != a.Config.ManagedWhatsApp.InstanceID {
+	if json.Unmarshal(r.RequestCtx.PostBody(), &req) != nil || req.InstanceID.String() != a.Config.ManagedWhatsApp.InstanceID || len(req.ReceiptIDs) > 100 {
 		return r.SendErrorEnvelope(400, "Invalid status request", nil, "")
 	}
 	var binding models.ManagedWhatsAppBinding
@@ -304,5 +321,82 @@ func (a *App) ManagedWhatsAppStatus(r *fastglue.Request) error {
 		a.DB.Model(&models.ManagedWhatsAppReceipt{}).Where("connection_id = ? AND state IN ?", req.ConnectionID, []string{"failed", "held"}).Count(&failed).Error != nil {
 		return r.SendErrorEnvelope(503, "Connection health is unavailable", nil, "")
 	}
-	return r.SendEnvelope(map[string]any{"connection_id": binding.ConnectionID, "revision": binding.Revision, "disabled": binding.Disabled, "pending_events": pending, "failed_events": failed, "ingress_held": a.Config.ManagedWhatsApp.Hold, "protocol": fmt.Sprint(mw.Version)})
+
+	var summary struct {
+		Progress        int
+		Batches         int
+		Declined        int
+		Contacts        int
+		Partial         int
+		ContactsPartial int
+		Skipped         int
+	}
+	if err := a.DB.Model(&models.ManagedWhatsAppImport{}).Select("COALESCE(max(progress),0) AS progress, count(CASE WHEN state IN ('completed','partial') THEN 1 END) AS batches, count(CASE WHEN state = 'declined' THEN 1 END) AS declined, count(CASE WHEN state = 'contacts_received' THEN 1 END) AS contacts, count(CASE WHEN state = 'partial' THEN 1 END) AS partial, count(CASE WHEN state = 'contacts_partial' THEN 1 END) AS contacts_partial, COALESCE(sum(skipped_items),0) AS skipped").Where("connection_id = ?", binding.ConnectionID).Scan(&summary).Error; err != nil {
+		return r.SendErrorEnvelope(503, "Import health is unavailable", nil, "")
+	}
+	var pendingImports, failedImports int64
+	query := a.DB.Model(&models.ManagedWhatsAppReceipt{}).Where("connection_id = ? AND event_field IN ?", binding.ConnectionID, []string{"history", "smb_app_state_sync"})
+	if query.Session(&gorm.Session{}).Where("state IN ?", []string{"queued", "leased"}).Count(&pendingImports).Error != nil || query.Session(&gorm.Session{}).Where("state IN ?", []string{"held", "failed"}).Count(&failedImports).Error != nil {
+		return r.SendErrorEnvelope(503, "Import health is unavailable", nil, "")
+	}
+	historyState := "requested"
+	contactsState := "requested"
+	progress := summary.Progress
+	batches := summary.Batches
+	if !binding.ImportHistory {
+		historyState = "declined"
+		contactsState = "declined"
+	} else {
+		if summary.ContactsPartial > 0 {
+			contactsState = "partial"
+		} else if summary.Contacts > 0 {
+			contactsState = "received"
+		}
+		if summary.Declined > 0 {
+			historyState = "declined"
+		} else if failedImports > 0 {
+			historyState = "paused"
+		} else if summary.Partial > 0 {
+			historyState = "partial"
+		} else if progress >= 100 && pendingImports == 0 {
+			historyState = "received"
+		} else if batches > 0 {
+			historyState = "partial"
+		}
+	}
+	type ReceiptStatus struct {
+		ID        uuid.UUID `json:"id"`
+		State     string    `json:"state"`
+		ErrorCode string    `json:"error_code,omitempty"`
+	}
+	var receipts []models.ManagedWhatsAppReceipt
+	if len(req.ReceiptIDs) > 0 {
+		if err := a.DB.Select("id", "state", "error_code").Where("connection_id = ? AND id IN ?", binding.ConnectionID, req.ReceiptIDs).Find(&receipts).Error; err != nil {
+			return r.SendErrorEnvelope(503, "Receipt health is unavailable", nil, "")
+		}
+	}
+	statuses := make([]ReceiptStatus, 0, len(req.ReceiptIDs))
+	for _, id := range req.ReceiptIDs {
+		item := ReceiptStatus{ID: id, State: "unknown"}
+		for _, receipt := range receipts {
+			if receipt.ID == id {
+				item.State = receipt.State
+				item.ErrorCode = receipt.ErrorCode
+				break
+			}
+		}
+		statuses = append(statuses, item)
+	}
+	var account models.WhatsAppAccount
+	if err := a.DB.First(&account, "id = ? AND organization_id = ?", binding.AccountID, binding.OrganizationID).Error; err != nil {
+		return r.SendErrorEnvelope(503, "Account health is unavailable", nil, "")
+	}
+	var signal struct {
+		Inbound   *time.Time
+		Delivered *time.Time
+	}
+	if err := a.DB.Model(&models.Message{}).Select("max(CASE WHEN direction = 'incoming' THEN created_at END) AS inbound, max(CASE WHEN direction = 'outgoing' AND status IN ('delivered','read') THEN updated_at END) AS delivered").Where("organization_id = ? AND whats_app_account = ? AND COALESCE(metadata->>'origin','') NOT IN ('history_import','phone_app_echo')", binding.OrganizationID, account.Name).Scan(&signal).Error; err != nil {
+		return r.SendErrorEnvelope(503, "Delivery checks are unavailable", nil, "")
+	}
+	return r.SendEnvelope(map[string]any{"connection_id": binding.ConnectionID, "revision": binding.Revision, "disabled": binding.Disabled, "pending_events": pending, "failed_events": failed, "ingress_held": a.Config.ManagedWhatsApp.Hold, "protocol": fmt.Sprint(mw.Version), "history_state": historyState, "contacts_state": contactsState, "history_progress": progress, "processed_history_batches": batches, "skipped_import_items": summary.Skipped, "receipts": statuses, "last_inbound_utc": signal.Inbound, "last_delivered_utc": signal.Delivered})
 }

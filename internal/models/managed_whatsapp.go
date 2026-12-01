@@ -21,6 +21,7 @@ type ManagedWhatsAppBinding struct {
 }
 
 type ManagedWhatsAppReceipt struct {
+	EventField       string     `gorm:"size:48;not null;default:''" json:"-"`
 	ID               uuid.UUID  `gorm:"type:uuid;primaryKey" json:"id"`
 	ConnectionID     uuid.UUID  `gorm:"type:uuid;not null;index:idx_managed_receipt_connection_state" json:"-"`
 	BodyDigest       string     `gorm:"size:64;not null" json:"-"`
@@ -43,5 +44,6 @@ type ManagedWhatsAppImport struct {
 	Progress         int       `json:"progress"`
 	State            string    `gorm:"size:24;not null" json:"state"`
 	ImportedMessages int       `json:"imported_messages"`
+	SkippedItems     int       `gorm:"not null;default:0" json:"skipped_items"`
 	UpdatedAt        time.Time `json:"updated_at"`
 }

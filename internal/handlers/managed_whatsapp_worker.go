@@ -205,6 +205,7 @@ func (a *App) importManagedContacts(body []byte, binding models.ManagedWhatsAppB
 	if err := json.Unmarshal(body, &value); err != nil {
 		return err
 	}
+	skipped := 0
 	for _, entry := range value.StateSync {
 		// Removing a phone-app address book entry must not erase CRM history or consent.
 		if entry.Type != "contact" || entry.Action == "remove" {
@@ -212,6 +213,7 @@ func (a *App) importManagedContacts(body []byte, binding models.ManagedWhatsAppB
 		}
 		phone := strings.TrimPrefix(entry.Contact.Phone, "+")
 		if !validManagedPhone(phone) {
+			skipped++
 			continue
 		}
 		name := entry.Contact.FullName
@@ -222,7 +224,12 @@ func (a *App) importManagedContacts(body []byte, binding models.ManagedWhatsAppB
 			return err
 		}
 	}
-	return nil
+	record := models.ManagedWhatsAppImport{ID: binding.ConnectionID.String() + ":contacts:" + managedDigest(body)[:16], ConnectionID: binding.ConnectionID, State: "contacts_received", UpdatedAt: time.Now().UTC()}
+	record.SkippedItems = skipped
+	if skipped > 0 {
+		record.State = "contacts_partial"
+	}
+	return a.DB.Clauses(clause.OnConflict{UpdateAll: true}).Create(&record).Error
 }
 
 func (a *App) importManagedHistory(body []byte, binding models.ManagedWhatsAppBinding) error {
@@ -231,6 +238,9 @@ func (a *App) importManagedHistory(body []byte, binding models.ManagedWhatsAppBi
 	} // Customer did not authorize history use.
 	var value struct {
 		History []struct {
+			Errors []struct {
+				Code int `json:"code"`
+			} `json:"errors"`
 			Metadata struct {
 				Phase    int `json:"phase"`
 				Chunk    int `json:"chunk_order"`
@@ -250,16 +260,37 @@ func (a *App) importManagedHistory(body []byte, binding models.ManagedWhatsAppBi
 		return err
 	}
 	for _, chunk := range value.History {
-		key := fmt.Sprintf("%s:%d:%d", binding.ConnectionID, chunk.Metadata.Phase, chunk.Metadata.Chunk)
+		for _, failure := range chunk.Errors {
+			if failure.Code == 2593109 {
+				record := models.ManagedWhatsAppImport{ID: binding.ConnectionID.String() + ":consent", ConnectionID: binding.ConnectionID, State: "declined", UpdatedAt: time.Now().UTC()}
+				return a.DB.Clauses(clause.OnConflict{UpdateAll: true}).Create(&record).Error
+			}
+			return errors.New("provider history import error")
+		}
+		var declined int64
+		if err := a.DB.Model(&models.ManagedWhatsAppImport{}).Where("connection_id = ? AND state = ?", binding.ConnectionID, "declined").Count(&declined).Error; err != nil {
+			return err
+		}
+		if declined > 0 {
+			return nil
+		}
+		if chunk.Metadata.Phase < 0 || chunk.Metadata.Phase > 2 || chunk.Metadata.Chunk < 0 || chunk.Metadata.Progress < 0 || chunk.Metadata.Progress > 100 {
+			return errors.New("invalid history progress")
+		}
+		// Transport parts retain the provider chunk number. A content digest keeps
+		// their independent checkpoints without skipping later parts of that chunk.
+		key := fmt.Sprintf("%s:%d:%d:%s", binding.ConnectionID, chunk.Metadata.Phase, chunk.Metadata.Chunk, managedDigest(body)[:16])
 		var prior models.ManagedWhatsAppImport
-		if err := a.DB.First(&prior, "id = ?", key).Error; err == nil && prior.State == "completed" {
+		if err := a.DB.First(&prior, "id = ?", key).Error; err == nil && (prior.State == "completed" || prior.State == "partial") {
 			continue
 		} else if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 			return err
 		}
 		imported := 0
+		skipped := 0
 		for _, thread := range chunk.Threads {
 			if !validManagedPhone(thread.ID) {
+				skipped += len(thread.Messages)
 				continue
 			}
 			for _, msg := range thread.Messages {
@@ -273,6 +304,10 @@ func (a *App) importManagedHistory(body []byte, binding models.ManagedWhatsAppBi
 			}
 		}
 		record := models.ManagedWhatsAppImport{ID: key, ConnectionID: binding.ConnectionID, Phase: chunk.Metadata.Phase, Chunk: chunk.Metadata.Chunk, Progress: chunk.Metadata.Progress, State: "completed", ImportedMessages: imported, UpdatedAt: time.Now().UTC()}
+		record.SkippedItems = skipped
+		if skipped > 0 {
+			record.State = "partial"
+		}
 		if err := a.DB.Clauses(clause.OnConflict{UpdateAll: true}).Create(&record).Error; err != nil {
 			return err
 		}
@@ -281,7 +316,11 @@ func (a *App) importManagedHistory(body []byte, binding models.ManagedWhatsAppBi
 	// create a fresh incoming event or open a messaging window.
 	for _, msg := range value.Messages {
 		var stored models.Message
-		if err := a.DB.Where("organization_id = ? AND whats_app_message_id = ?", binding.OrganizationID, msg.ID).First(&stored).Error; err != nil {
+		var account models.WhatsAppAccount
+		if err := a.DB.First(&account, "id = ? AND organization_id = ?", binding.AccountID, binding.OrganizationID).Error; err != nil {
+			return err
+		}
+		if err := a.DB.Where("organization_id = ? AND whats_app_account = ? AND whats_app_message_id = ?", binding.OrganizationID, account.Name, msg.ID).First(&stored).Error; err != nil {
 			return err
 		}
 		if stored.Metadata["origin"] != "history_import" {
@@ -326,7 +365,7 @@ func (a *App) storeManagedArchiveMessage(binding models.ManagedWhatsAppBinding, 
 	}
 	a.decryptAccountSecrets(&account)
 	var existing models.Message
-	lookup := a.DB.Where("organization_id = ? AND whats_app_message_id = ?", binding.OrganizationID, msg.ID).First(&existing).Error
+	lookup := a.DB.Where("organization_id = ? AND whats_app_account = ? AND whats_app_message_id = ?", binding.OrganizationID, account.Name, msg.ID).First(&existing).Error
 	if lookup == nil && (existing.WhatsAppAccount != account.Name || existing.Metadata["origin"] != origin || existing.MessageType != "media_placeholder") {
 		return nil
 	}
@@ -346,6 +385,19 @@ func (a *App) storeManagedArchiveMessage(binding models.ManagedWhatsAppBinding, 
 		message.Direction = models.DirectionIncoming
 		message.Status = models.MessageStatusDelivered
 	}
+	if origin == "history_import" && msg.HistoryContext != nil {
+		message.Metadata["provider_history_status"] = msg.HistoryContext.Status
+		switch msg.HistoryContext.Status {
+		case "sent":
+			message.Status = models.MessageStatusSent
+		case "delivered":
+			message.Status = models.MessageStatusDelivered
+		case "read", "played":
+			message.Status = models.MessageStatusRead
+		case "failed":
+			message.Status = models.MessageStatusFailed
+		}
+	}
 	if msg.Type != "text" && msg.Type != "media_placeholder" {
 		extracted := a.extractMessageContent(context.Background(), msg, &account)
 		message.Content = extracted.Text
@@ -355,7 +407,7 @@ func (a *App) storeManagedArchiveMessage(binding models.ManagedWhatsAppBinding, 
 			message.MediaFilename = extracted.Media.MediaFilename
 			message.MediaMimeType = extracted.Media.MediaMimeType
 		}
-		if message.MediaURL == "" {
+		if message.MediaURL == "" && (msg.Type == "image" || msg.Type == "video" || msg.Type == "audio" || msg.Type == "document" || msg.Type == "sticker") {
 			return errors.New("archive media pending or quota blocked")
 		}
 	}
