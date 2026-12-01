@@ -27,6 +27,8 @@ import (
 
 // App holds all dependencies for handlers
 type App struct {
+	// Startup snapshot preserves installed-binding isolation when the connector is disabled.
+	ManagedWhatsAppSchema bool
 	BuildSourceURL    string
 	Config            *config.Config
 	DB                *gorm.DB

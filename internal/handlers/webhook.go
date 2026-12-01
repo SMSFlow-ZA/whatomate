@@ -175,18 +175,20 @@ func (a *App) WebhookHandler(r *fastglue.Request) error {
 		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, "Invalid payload", nil, "")
 	}
 
-	for _, entry := range payload.Entry {
-		for _, change := range entry.Changes {
-			var count int64
-			query := a.DB.Model(&models.ManagedWhatsAppBinding{}).Where("messaging_account_id = ?", entry.ID)
-			if phone := change.Value.Metadata.PhoneNumberID; phone != "" {
-				query = query.Where("phone_id = ?", phone)
-			}
-			if query.Count(&count).Error != nil {
-				return r.SendErrorEnvelope(503, "Webhook verification unavailable", nil, "")
-			}
-			if count != 0 {
-				return r.SendErrorEnvelope(403, "Managed account requires authenticated ingress", nil, "")
+	if a.ManagedWhatsAppSchema || a.Config.ManagedWhatsApp.Enabled {
+		for _, entry := range payload.Entry {
+			for _, change := range entry.Changes {
+				var count int64
+				query := a.DB.Model(&models.ManagedWhatsAppBinding{}).Where("messaging_account_id = ?", entry.ID)
+				if phone := change.Value.Metadata.PhoneNumberID; phone != "" {
+					query = query.Where("phone_id = ?", phone)
+				}
+				if query.Count(&count).Error != nil {
+					return r.SendErrorEnvelope(503, "Webhook verification unavailable", nil, "")
+				}
+				if count != 0 {
+					return r.SendErrorEnvelope(403, "Managed account requires authenticated ingress", nil, "")
+				}
 			}
 		}
 	}

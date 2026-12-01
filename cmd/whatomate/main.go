@@ -212,15 +212,16 @@ func runServer(args []string) {
 	}
 
 	app := &handlers.App{
-		Config:         cfg,
-		BuildSourceURL: buildSourceURL(),
-		DB:             db,
-		Redis:          rdb,
-		Log:            lo,
-		WhatsApp:       waClient,
-		WSHub:          wsHub,
-		Queue:          jobQueue,
-		HTTPClient:     httpClient,
+		ManagedWhatsAppSchema: db.Migrator().HasTable(db.NamingStrategy.TableName("ManagedWhatsAppBinding")),
+		Config:                cfg,
+		BuildSourceURL:        buildSourceURL(),
+		DB:                    db,
+		Redis:                 rdb,
+		Log:                   lo,
+		WhatsApp:              waClient,
+		WSHub:                 wsHub,
+		Queue:                 jobQueue,
+		HTTPClient:            httpClient,
 	}
 
 	// Initialize S3 client for call recordings (optional)
