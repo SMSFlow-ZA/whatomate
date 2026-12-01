@@ -175,6 +175,22 @@ func (a *App) WebhookHandler(r *fastglue.Request) error {
 		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, "Invalid payload", nil, "")
 	}
 
+	for _, entry := range payload.Entry {
+		for _, change := range entry.Changes {
+			var count int64
+			query := a.DB.Model(&models.ManagedWhatsAppBinding{}).Where("messaging_account_id = ?", entry.ID)
+			if phone := change.Value.Metadata.PhoneNumberID; phone != "" {
+				query = query.Where("phone_id = ?", phone)
+			}
+			if query.Count(&count).Error != nil {
+				return r.SendErrorEnvelope(503, "Webhook verification unavailable", nil, "")
+			}
+			if count != 0 {
+				return r.SendErrorEnvelope(403, "Managed account requires authenticated ingress", nil, "")
+			}
+		}
+	}
+
 	// Verify webhook signature before processing any fields.
 	// Find a phoneNumberID from any change to look up the account's AppSecret.
 	if len(signature) > 0 {
@@ -198,6 +214,19 @@ func (a *App) WebhookHandler(r *fastglue.Request) error {
 		}
 	}
 
+	a.dispatchVerifiedWebhook(payload, false)
+	return r.SendEnvelope(map[string]string{"status": "ok"})
+}
+
+// dispatchVerifiedWebhook must only be called after transport authentication.
+func (a *App) dispatchVerifiedWebhook(payload WebhookPayload, synchronous bool) {
+	dispatch := func(fn func()) {
+		if synchronous {
+			fn()
+		} else {
+			go fn()
+		}
+	}
 	// Process each entry
 	for _, entry := range payload.Entry {
 		for _, change := range entry.Changes {
@@ -209,7 +238,9 @@ func (a *App) WebhookHandler(r *fastglue.Request) error {
 					"template_language", change.Value.MessageTemplateLanguage,
 					"waba_id", entry.ID,
 				)
-				go a.processTemplateStatusUpdate(entry.ID, change.Value.Event, change.Value.MessageTemplateName, change.Value.MessageTemplateLanguage, change.Value.Reason)
+				dispatch(func() {
+					a.processTemplateStatusUpdate(entry.ID, change.Value.Event, change.Value.MessageTemplateName, change.Value.MessageTemplateLanguage, change.Value.Reason)
+				})
 				continue
 			}
 
@@ -217,7 +248,9 @@ func (a *App) WebhookHandler(r *fastglue.Request) error {
 			if change.Field == "user_preferences" {
 				for _, pref := range change.Value.UserPreferences {
 					if pref.Category == "marketing_messages" {
-						go a.processMarketingPreference(change.Value.Metadata.PhoneNumberID, pref.WaID, pref.UserID, pref.Value)
+						dispatch(func() {
+							a.processMarketingPreference(change.Value.Metadata.PhoneNumberID, pref.WaID, pref.UserID, pref.Value)
+						})
 					}
 				}
 				continue
@@ -263,7 +296,9 @@ func (a *App) WebhookHandler(r *fastglue.Request) error {
 					"contact_phone_number", change.Value.ContactPhoneNumber,
 					"contact_name", change.Value.ContactName,
 				)
-				go a.processContactSync(phoneNumberID, change.Value.ContactPhoneNumber, change.Value.ContactName, change.Value.Action)
+				dispatch(func() {
+					a.processContactSync(phoneNumberID, change.Value.ContactPhoneNumber, change.Value.ContactName, change.Value.Action)
+				})
 				continue
 			}
 
@@ -276,7 +311,7 @@ func (a *App) WebhookHandler(r *fastglue.Request) error {
 						"type", echo.Type,
 						"phone_number_id", phoneNumberID,
 					)
-					go a.processMessageEcho(phoneNumberID, echo)
+					dispatch(func() { a.processMessageEcho(phoneNumberID, echo) })
 				}
 				continue
 			}
@@ -305,11 +340,13 @@ func (a *App) WebhookHandler(r *fastglue.Request) error {
 						a.Log.Error("Failed to parse call permission expiration timestamp", "error", err, "from", msg.From)
 						continue
 					}
-					go a.processCallPermissionReply(phoneNumberID, msg.From, &CallPermissionReplyData{
-						Response:            cpr.Response,
-						IsPermanent:         cpr.IsPermanent,
-						ExpirationTimestamp: expTS,
-						ResponseSource:      cpr.ResponseSource,
+					dispatch(func() {
+						a.processCallPermissionReply(phoneNumberID, msg.From, &CallPermissionReplyData{
+							Response:            cpr.Response,
+							IsPermanent:         cpr.IsPermanent,
+							ExpirationTimestamp: expTS,
+							ResponseSource:      cpr.ResponseSource,
+						})
 					})
 					continue
 				}
@@ -331,7 +368,7 @@ func (a *App) WebhookHandler(r *fastglue.Request) error {
 				}
 
 				// Process message asynchronously
-				go a.processIncomingMessage(phoneNumberID, msg, profileName)
+				dispatch(func() { a.processIncomingMessage(phoneNumberID, msg, profileName) })
 			}
 
 			// Process status updates
@@ -341,13 +378,11 @@ func (a *App) WebhookHandler(r *fastglue.Request) error {
 					"status", status.Status,
 				)
 
-				go a.processStatusUpdate(phoneNumberID, status)
+				dispatch(func() { a.processStatusUpdate(phoneNumberID, status) })
 			}
 		}
 	}
 
-	// Always respond with 200 to acknowledge receipt
-	return r.SendEnvelope(map[string]string{"status": "ok"})
 }
 
 func (a *App) processIncomingMessage(phoneNumberID string, msg IncomingTextMessage, profileName string) {

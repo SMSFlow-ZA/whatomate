@@ -135,8 +135,9 @@ func (a *App) ReadyCheck(r *fastglue.Request) error {
 		return r.SendErrorEnvelope(500, "Redis connection error", nil, "")
 	}
 
-	return r.SendEnvelope(map[string]string{
+	return r.SendEnvelope(map[string]any{
 		"status": "ready",
+		"managed_whatsapp_protocol": 1,
 	})
 }
 
@@ -145,6 +146,9 @@ func (a *App) GetEmbeddedSignupConfig(r *fastglue.Request) error {
 	orgID, err := a.getOrgID(r)
 	if err != nil {
 		return r.SendErrorEnvelope(fasthttp.StatusUnauthorized, "Unauthorized", nil, "")
+	}
+	if a.Config.ManagedWhatsApp.Enabled && a.Config.ManagedWhatsApp.Validate() == nil && a.Config.ManagedWhatsApp.OrganizationID == orgID.String() {
+		return r.SendEnvelope(map[string]any{"managed_onboarding": true})
 	}
 
 	appID, _, configID, err := a.resolveMetaAppCreds(orgID)
