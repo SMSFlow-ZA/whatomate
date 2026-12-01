@@ -158,6 +158,8 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Validate and download the exact locally reviewed archive
         run: |
           set -euo pipefail
