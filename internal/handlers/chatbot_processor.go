@@ -41,7 +41,10 @@ func truncateLogValue(value string, maxLen int) string {
 
 // IncomingTextMessage represents a text, interactive, or media message from the webhook
 type IncomingTextMessage struct {
-	HistoryContext *struct {
+	// Set only by authenticated managed ingress after timestamp validation. It
+	// cannot be supplied through JSON or change the legacy manual webhook path.
+	managedTimestamp *time.Time
+	HistoryContext   *struct {
 		Status string `json:"status"`
 	} `json:"history_context,omitempty"`
 	From       string `json:"from"`
@@ -194,7 +197,11 @@ func (a *App) processIncomingMessageFull(phoneNumberID string, msg IncomingTextM
 	if msg.Context != nil && msg.Context.ID != "" {
 		replyToWAMID = msg.Context.ID
 	}
-	a.saveIncomingMessage(account, contact, msg.ID, messageType, messageText, mediaInfo, replyToWAMID)
+	var receivedAt []time.Time
+	if msg.managedTimestamp != nil {
+		receivedAt = append(receivedAt, *msg.managedTimestamp)
+	}
+	a.saveIncomingMessage(account, contact, msg.ID, messageType, messageText, mediaInfo, replyToWAMID, receivedAt...)
 
 	// Clear chatbot tracking since client has replied
 	a.ClearContactChatbotTracking(contact.ID)
@@ -1544,7 +1551,7 @@ type MediaInfo struct {
 }
 
 // saveIncomingMessage saves an incoming message to the messages table
-func (a *App) saveIncomingMessage(account *models.WhatsAppAccount, contact *models.Contact, whatsappMsgID, msgType, content string, mediaInfo *MediaInfo, replyToWAMID string) {
+func (a *App) saveIncomingMessage(account *models.WhatsAppAccount, contact *models.Contact, whatsappMsgID, msgType, content string, mediaInfo *MediaInfo, replyToWAMID string, receivedAt ...time.Time) {
 	now := time.Now()
 
 	message := models.Message{
@@ -1558,11 +1565,15 @@ func (a *App) saveIncomingMessage(account *models.WhatsAppAccount, contact *mode
 		Content:           content,
 		Status:            models.MessageStatusReceived,
 	}
+	if len(receivedAt) > 0 {
+		message.CreatedAt = receivedAt[0]
+		message.UpdatedAt = now
+	}
 
 	// Handle reply context - look up the original message by WhatsApp message ID
 	if replyToWAMID != "" {
 		var replyToMsg models.Message
-		if err := a.DB.Where("whats_app_message_id = ?", replyToWAMID).First(&replyToMsg).Error; err == nil {
+		if err := a.DB.Where("organization_id = ? AND whats_app_account = ? AND whats_app_message_id = ?", account.OrganizationID, account.Name, replyToWAMID).First(&replyToMsg).Error; err == nil {
 			message.IsReply = true
 			message.ReplyToMessageID = &replyToMsg.ID
 		} else {
@@ -1601,13 +1612,25 @@ func (a *App) saveIncomingMessage(account *models.WhatsAppAccount, contact *mode
 		preview = "[" + msgType + "]"
 	}
 
-	a.DB.Model(contact).Updates(map[string]any{
-		"last_message_at":      now,
-		"last_message_preview": preview,
-		"is_read":              false,
-		"whats_app_account":    account.Name,
-		"last_inbound_at":      now,
-	})
+	if len(receivedAt) > 0 {
+		// Receipt time is not customer-message time. Late or out-of-order webhooks
+		// must neither extend a closed reply window nor move a newer clock back.
+		a.DB.Model(&models.Contact{}).Where("id = ? AND (last_inbound_at IS NULL OR last_inbound_at < ?)", contact.ID, receivedAt[0]).Update("last_inbound_at", receivedAt[0])
+		a.DB.Model(&models.Contact{}).Where("id = ? AND (last_message_at IS NULL OR last_message_at < ?)", contact.ID, receivedAt[0]).Updates(map[string]any{"last_message_at": receivedAt[0], "last_message_preview": preview, "whats_app_account": account.Name})
+		a.DB.Model(&models.Contact{}).Where("id = ?", contact.ID).Update("is_read", false)
+		if err := a.DB.First(contact, "id = ?", contact.ID).Error; err != nil {
+			a.Log.Error("Failed to refresh inbound contact clock", "contact_id", contact.ID)
+			return
+		}
+	} else {
+		a.DB.Model(contact).Updates(map[string]any{
+			"last_message_at":      now,
+			"last_message_preview": preview,
+			"is_read":              false,
+			"whats_app_account":    account.Name,
+			"last_inbound_at":      now,
+		})
+	}
 
 	a.Log.Info("Saved incoming message", "message_id", message.ID, "contact_id", contact.ID, "media_url", message.MediaURL)
 

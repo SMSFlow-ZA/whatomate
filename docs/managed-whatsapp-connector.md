@@ -69,6 +69,12 @@ without a supported phone identity produce a partial checkpoint with a skipped
 count; the encrypted source receipt remains available for restricted recovery.
 Contact/history imports and app echoes are excluded from delivery acceptance.
 
+Live managed messages validate Meta's original timestamp before dispatch. Their
+stored message time and reply-window clock use that time, not the later receipt
+time. Out-of-order delivery cannot move a newer contact clock backward, and a
+delayed callback does not open a fresh 24-hour window. Invalid or implausibly
+future timestamps remain unprocessed for reconciliation.
+
 Managed account credentials, registration and deletion stay with the coordinator.
 Workspace administrators may retain their normal default-number, read-receipt
 and calling preferences without rewriting centrally installed credentials.
