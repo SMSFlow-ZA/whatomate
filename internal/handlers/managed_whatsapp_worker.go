@@ -280,20 +280,26 @@ func (a *App) importManagedHistory(body []byte, binding models.ManagedWhatsAppBi
 	if err := json.Unmarshal(body, &value); err != nil {
 		return err
 	}
+	// A refusal applies to the entire callback and later supplemental media, not
+	// just chunks after its position in the envelope. Inspect it before any write.
 	for _, chunk := range value.History {
 		for _, failure := range chunk.Errors {
 			if failure.Code == 2593109 {
 				record := models.ManagedWhatsAppImport{ID: binding.ConnectionID.String() + ":consent", ConnectionID: binding.ConnectionID, State: "declined", UpdatedAt: time.Now().UTC()}
 				return a.DB.Clauses(clause.OnConflict{UpdateAll: true}).Create(&record).Error
 			}
+		}
+	}
+	var declined int64
+	if err := a.DB.Model(&models.ManagedWhatsAppImport{}).Where("connection_id = ? AND state = ?", binding.ConnectionID, "declined").Count(&declined).Error; err != nil {
+		return err
+	}
+	if declined > 0 {
+		return nil
+	}
+	for _, chunk := range value.History {
+		if len(chunk.Errors) > 0 {
 			return errors.New("provider history import error")
-		}
-		var declined int64
-		if err := a.DB.Model(&models.ManagedWhatsAppImport{}).Where("connection_id = ? AND state = ?", binding.ConnectionID, "declined").Count(&declined).Error; err != nil {
-			return err
-		}
-		if declined > 0 {
-			return nil
 		}
 		if chunk.Metadata.Phase < 0 || chunk.Metadata.Phase > 2 || chunk.Metadata.Chunk < 0 || chunk.Metadata.Progress < 0 || chunk.Metadata.Progress > 100 {
 			return errors.New("invalid history progress")
@@ -415,8 +421,10 @@ func (a *App) storeManagedArchiveMessage(binding models.ManagedWhatsAppBinding, 
 			message.Status = models.MessageStatusDelivered
 		case "read", "played":
 			message.Status = models.MessageStatusRead
-		case "failed":
+		case "error", "failed":
 			message.Status = models.MessageStatusFailed
+		case "pending":
+			message.Status = models.MessageStatusPending
 		}
 	}
 	if msg.Type != "text" && msg.Type != "media_placeholder" {
@@ -435,6 +443,14 @@ func (a *App) storeManagedArchiveMessage(binding models.ManagedWhatsAppBinding, 
 	if lookup == nil {
 		message.ID = existing.ID
 		message.CreatedAt = existing.CreatedAt
+		// Separate asset callbacks need not repeat history_context. Filling the
+		// placeholder must not invent a new delivery result or discard that evidence.
+		if msg.HistoryContext == nil {
+			message.Status = existing.Status
+			if status, ok := existing.Metadata["provider_history_status"]; ok {
+				message.Metadata["provider_history_status"] = status
+			}
+		}
 	}
 	if err := a.DB.Save(&message).Error; err != nil {
 		return err

@@ -85,6 +85,16 @@ incoming chatbot processing, inbox automation, SMS fallback or the WhatsApp
 service-window update path. Consent and storage limits still apply. Historical
 messages retain their original timestamp and provider identifier.
 
+A history-sharing refusal is checked before any chunk or supplemental media is
+written. Later asset callbacks cannot bypass the recorded refusal. A media
+callback received before its placeholder remains queued for reconciliation;
+storage exhaustion also retains the receipt and placeholder for safe retry.
+Filling a placeholder preserves the original delivery evidence when the asset
+callback omits it, including pending/error states. Duplicate callbacks do not
+download or store a second asset. Credential replacement uses the same scoped
+binding; disconnect holds accepted work without erasing message history, and
+reconnect does not silently release held receipts.
+
 The signed status operation reports scoped receipt outcomes, pending/held counts,
 provider import progress and genuine inbound/delivery checks. A transport ACK or
 100% provider progress is not proof that every history item was imported. Items
