@@ -3,14 +3,7 @@ import { inboxTextEntry } from '@/lib/inboxInteraction'
 import InboxLiveStatus from '@/components/shared/InboxLiveStatus.vue'
 import { useInboxLive } from '@/composables/useInboxLive'
 import { Button } from '@/components/ui/button'
-import {
-  Check,
-  Flag,
-  Clock3,
-  History,
-  RotateCcw,
-  HelpCircle,
-} from 'lucide-vue-next'
+import { Check, History, RotateCcw, HelpCircle } from 'lucide-vue-next'
 import '@/assets/inbox.css'
 import InboxFieldPanel from './InboxFieldPanel.vue'
 import InboxIntakeSummary from './InboxIntakeSummary.vue'
@@ -22,8 +15,15 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
+import { PopoverAnchor } from 'reka-ui'
+import InboxResponsivePanel from '@/components/shared/InboxResponsivePanel.vue'
+import InboxCaseControlFields from './InboxCaseControlFields.vue'
+import InboxCaseBadge from './InboxCaseBadge.vue'
+import InboxCaseTimeline from './InboxCaseTimeline.vue'
+import InboxSnoozeForm from './InboxSnoozeForm.vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import InboxNextTarget from './InboxNextTarget.vue'
 import { toast } from 'vue-sonner'
 import { isAxiosError } from 'axios'
@@ -42,29 +42,31 @@ const props = defineProps<{
   summary?: InboxCase
   history?: boolean
 }>()
+defineOptions({ inheritAttrs: false })
 const emit = defineEmits<{
   changed: [value: InboxCase]
   'needs-fields': []
   details: []
   'access-lost': [value: { accountId: string; contactId: string }]
   context: [
-    value: { readOnly: boolean; caseId?: string; currentCaseId?: string },
+    value: {
+      readOnly: boolean
+      caseId?: string
+      currentCaseId?: string
+      state?: 'ready' | 'loading' | 'failed' | 'historical'
+    },
   ]
 }>()
 const { t, locale } = useI18n()
 const route = useRoute()
-const activityGroups = computed(() => {
-  const groups = new Map<string, CaseActivity[]>()
-  for (const item of activity.value) {
-    groups.set(item.case_id, [...(groups.get(item.case_id) ?? []), item])
-  }
-  return [...groups.entries()]
-})
+const router = useRouter()
 const current = ref<InboxCase | null>(null)
 const activity = ref<CaseActivity[]>([])
 const readOnly = ref(false)
 const currentCaseId = ref('')
-const editable = computed(() => props.canWrite && !readOnly.value)
+const editable = computed(
+  () => props.canWrite && !readOnly.value && !failed.value && ready.value,
+)
 const fieldPanel = ref<InstanceType<typeof InboxFieldPanel>>()
 const activityCursor = ref('')
 const olderBusy = ref(false),
@@ -120,6 +122,11 @@ const loading = ref(false)
 const failed = ref(false)
 const busy = ref(false)
 const snoozing = ref(false)
+const mobile = useMediaQuery('(max-width: 639px)')
+const mobileControlsOpen = ref(false)
+watch(mobileControlsOpen, (open) => {
+  if (!open) snoozing.value = false
+})
 const resolving = ref(false)
 const snoozeUntil = ref('')
 const snoozeOptions = computed(() => {
@@ -154,17 +161,6 @@ function refreshTargets() {
     void load(false, true)
 }
 
-const priorities: CasePriority[] = ['low', 'normal', 'high', 'urgent']
-const activeStatuses: CaseStatus[] = [
-  'open',
-  'pending',
-  'waiting_customer',
-  'snoozed',
-  'resolved',
-]
-const statuses = computed<CaseStatus[]>(() =>
-  current.value?.status === 'resolved' ? ['resolved', 'open'] : activeStatuses,
-)
 const format = (value: string) =>
   new Intl.DateTimeFormat(locale.value, {
     dateStyle: 'medium',
@@ -187,6 +183,8 @@ async function load(reset = false, background = false) {
     ready.value = false
     snoozing.value = false
     snoozeUntil.value = ''
+    mobileControlsOpen.value = false
+    if (!props.history) emit('context', { readOnly: true, state: 'loading' })
   }
   try {
     const { data } = await inboxService.conversation(
@@ -211,11 +209,13 @@ async function load(reset = false, background = false) {
     current.value = data.data.case
     readOnly.value = !!data.data.read_only
     currentCaseId.value = data.data.current_case_id ?? current.value?.id ?? ''
-    emit('context', {
-      readOnly: readOnly.value,
-      caseId: current.value?.id,
-      currentCaseId: currentCaseId.value,
-    })
+    if (!props.history)
+      emit('context', {
+        readOnly: readOnly.value,
+        caseId: current.value?.id,
+        currentCaseId: currentCaseId.value,
+        state: readOnly.value ? 'historical' : 'ready',
+      })
     const incoming = data.data.activity ?? []
     if (!olderLoaded) {
       activity.value = incoming
@@ -231,10 +231,10 @@ async function load(reset = false, background = false) {
       activityGap.value = true
     } else activity.value = mergeActivity(incoming, activity.value)
     ready.value = true
-  } catch {
+  } catch (error) {
     if (request === sequence) {
       failed.value = true
-      emit('context', { readOnly: true })
+      if (!props.history) emit('context', { readOnly: true, state: 'failed' })
     }
   } finally {
     if (request === sequence) loading.value = false
@@ -276,6 +276,9 @@ async function update(input: {
   }
   const accountId = props.accountId
   const contactId = props.contactId
+  const startingNewCase =
+    current.value?.status === 'resolved' && input.status === 'open'
+  const previousCaseId = current.value?.id
   busy.value = true
   try {
     const { data } = await inboxService.update(accountId, contactId, {
@@ -287,6 +290,17 @@ async function update(input: {
     emit('changed', data.data.case)
     current.value = data.data.case
     snoozing.value = false
+    mobileControlsOpen.value = false
+    if (
+      startingNewCase &&
+      route.query.case_id === previousCaseId &&
+      data.data.case.id !== previousCaseId
+    ) {
+      await router.replace({
+        query: { ...route.query, case_id: data.data.case.id },
+      })
+      return
+    }
     await load()
   } catch (error) {
     if (props.accountId !== accountId || props.contactId !== contactId) return
@@ -304,21 +318,20 @@ async function update(input: {
   }
 }
 
-function selectStatus(event: Event) {
-  const control = event.target as HTMLSelectElement
-  const status = control.value as CaseStatus
-  control.value = current.value?.status ?? 'open'
+function selectStatus(status: CaseStatus) {
   if (status === 'snoozed') {
     snoozing.value = true
+    if (mobile.value) mobileControlsOpen.value = true
     return
   }
   void update({ status })
 }
+function openMobileDetails() {
+  mobileControlsOpen.value = false
+  emit('details')
+}
 
-function selectPriority(event: Event) {
-  const control = event.target as HTMLSelectElement
-  const priority = control.value as CasePriority
-  control.value = current.value?.priority ?? 'normal'
+function selectPriority(priority: CasePriority) {
   void update({ priority })
 }
 
@@ -344,7 +357,9 @@ function shortcut(event: KeyboardEvent) {
     return
   if (
     inboxTextEntry(event) ||
-    document.querySelector('[role="dialog"][data-state="open"]')
+    document.querySelector(
+      '[role="dialog"][data-state="open"], [role="listbox"]',
+    )
   )
     return
   const actions: Record<string, CaseStatus> = {
@@ -362,8 +377,10 @@ function shortcut(event: KeyboardEvent) {
   )
     return
   event.preventDefault()
-  if (status === 'snoozed') snoozing.value = true
-  else void update({ status })
+  if (status === 'snoozed') {
+    snoozing.value = true
+    if (mobile.value) mobileControlsOpen.value = true
+  } else void update({ status })
 }
 onMounted(() => {
   window.addEventListener('keydown', shortcut)
@@ -396,7 +413,7 @@ function clearPrivateCase() {
   failed.value = true
   readOnly.value = true
   snoozing.value = resolving.value = false
-  emit('context', { readOnly: true })
+  if (!props.history) emit('context', { readOnly: true, state: 'failed' })
 }
 const live = useInboxLive(
   () =>
@@ -432,7 +449,10 @@ const live = useInboxLive(
 
 <template>
   <div v-if="failed" role="alert" class="inbox-ui inbox-notice">
-    {{ t('inboxQuality.caseLoadError') }}
+    <div>
+      <strong>{{ t('inboxRefinement.caseLoadTitle') }}</strong>
+      <p class="inbox-caption mt-1">{{ t('inboxRefinement.caseLoadHelp') }}</p>
+    </div>
     <Button type="button" size="sm" variant="outline" @click="load()">{{
       t('common.retry')
     }}</Button>
@@ -442,6 +462,7 @@ const live = useInboxLive(
   </p>
   <section
     v-if="ready"
+    v-bind="$attrs"
     class="inbox-ui"
     :class="history ? 'inbox-case-details' : 'inbox-case-toolbar'"
     :aria-label="t('inboxWorkflow.title')"
@@ -485,69 +506,11 @@ const live = useInboxLive(
             t('inboxWorkflow.activity')
           }}
         </summary>
-        <div v-if="activity.length">
-          <section
-            v-for="[caseId, entries] in activityGroups"
-            :key="caseId"
-            :id="'case-' + caseId"
-          >
-            <RouterLink
-              class="inbox-caption mt-3 block underline"
-              :to="{ query: { ...route.query, case_id: caseId } }"
-              >{{ t('inboxQuality.caseLabel') }}
-              {{ caseId.slice(0, 8) }}</RouterLink
-            >
-            <ol>
-              <li v-for="item in entries" :key="item.id">
-                <time :datetime="item.created_at" class="inbox-caption">{{
-                  format(item.created_at)
-                }}</time>
-                <p>
-                  {{
-                    item.actor_name ||
-                    t(
-                      item.actor_id
-                        ? 'inboxQuality.formerUser'
-                        : 'inboxQuality.systemActor',
-                    )
-                  }}
-                  · {{ t('inboxWorkflow.event.' + item.kind)
-                  }}<span v-if="item.detail"> / {{ item.detail }}</span
-                  ><span
-                    v-if="item.to_status && item.to_status !== item.from_status"
-                  >
-                    /
-                    {{
-                      item.from_status
-                        ? t('inboxWorkflow.status.' + item.from_status) + ' → '
-                        : ''
-                    }}{{ t('inboxWorkflow.status.' + item.to_status) }}</span
-                  ><span
-                    v-if="
-                      item.to_priority &&
-                      item.to_priority !== item.from_priority
-                    "
-                  >
-                    /
-                    {{
-                      item.from_priority
-                        ? t('inboxWorkflow.priority.' + item.from_priority) +
-                          ' → '
-                        : ''
-                    }}{{
-                      t('inboxWorkflow.priority.' + item.to_priority)
-                    }}</span
-                  >
-                  <span v-if="item.assignee_name || item.team_name">
-                    / {{ item.team_name
-                    }}{{ item.team_name && item.assignee_name ? ' · ' : ''
-                    }}{{ item.assignee_name }}</span
-                  >
-                </p>
-              </li>
-            </ol>
-          </section>
-        </div>
+        <InboxCaseTimeline
+          v-if="activity.length"
+          :activity="activity"
+          :current-case-id="currentCaseId"
+        />
         <p v-else class="inbox-caption py-3">
           {{ t('inboxUX.caseHistoryEmpty') }}
         </p>
@@ -596,44 +559,103 @@ const live = useInboxLive(
     </template>
     <template v-else-if="current">
       <div class="inbox-case-controls">
-        <template v-if="editable"
-          ><label class="inbox-case-select"
-            ><Clock3 class="h-3.5 w-3.5" aria-hidden="true" /><select
-              :aria-label="t('inboxWorkflow.caseStatus')"
-              :value="current.status"
-              :disabled="busy"
-              @change="selectStatus"
+        <template v-if="editable">
+          <Popover
+            v-if="!mobile"
+            :open="snoozing"
+            @update:open="snoozing = $event"
+          >
+            <PopoverAnchor as-child
+              ><div>
+                <InboxCaseControlFields
+                  :status="current.status"
+                  :priority="current.priority"
+                  :disabled="busy"
+                  @status="selectStatus"
+                  @priority="selectPriority"
+                /></div
+            ></PopoverAnchor>
+            <PopoverContent
+              class="inbox-ui inbox-responsive-popover"
+              align="start"
+              :aria-label="t('inboxRefinement.snoozeCase')"
             >
-              <option v-for="status in statuses" :key="status" :value="status">
-                {{
-                  t(
-                    status === 'open' && current.status === 'resolved'
-                      ? 'inboxWorkflow.reopen'
-                      : 'inboxWorkflow.status.' + status,
-                  )
-                }}
-              </option>
-            </select></label
-          ><label v-if="current.status !== 'resolved'" class="inbox-case-select"
-            ><Flag class="h-3.5 w-3.5" aria-hidden="true" /><select
-              :aria-label="t('inboxWorkflow.casePriority')"
-              :value="current.priority"
+              <h3 class="mb-4 font-medium">
+                {{ t('inboxRefinement.snoozeCase') }}
+              </h3>
+              <InboxSnoozeForm
+                v-model="snoozeUntil"
+                :options="snoozeOptions"
+                :disabled="busy"
+                @suggestion="chooseSnooze"
+                @submit="saveSnooze"
+                @cancel="snoozing = false"
+              />
+            </PopoverContent>
+          </Popover>
+          <InboxResponsivePanel
+            v-else
+            v-model:open="mobileControlsOpen"
+            :title="
+              t(
+                snoozing
+                  ? 'inboxRefinement.snoozeCase'
+                  : 'inboxRefinement.caseControls',
+              )
+            "
+          >
+            <template #trigger
+              ><Button
+                variant="outline"
+                :disabled="busy"
+                :aria-label="t('inboxRefinement.caseControls')"
+                ><InboxCaseBadge :status="current.status" /><InboxCaseBadge
+                  v-if="current.status !== 'resolved'"
+                  :priority="current.priority" /></Button
+            ></template>
+            <InboxSnoozeForm
+              v-if="snoozing"
+              v-model="snoozeUntil"
+              :options="snoozeOptions"
               :disabled="busy"
-              @change="selectPriority"
-            >
-              <option
-                v-for="priority in priorities"
-                :key="priority"
-                :value="priority"
-              >
-                {{ t('inboxWorkflow.priority.' + priority) }}
-              </option>
-            </select></label
-          ></template
-        >
-        <span v-else class="inbox-badge">{{
-          t('inboxWorkflow.status.' + current.status)
-        }}</span>
+              @suggestion="chooseSnooze"
+              @submit="saveSnooze"
+              @cancel="snoozing = false"
+            />
+            <div v-else class="grid gap-4">
+              <InboxCaseControlFields
+                :status="current.status"
+                :priority="current.priority"
+                :disabled="busy"
+                @status="selectStatus"
+                @priority="selectPriority"
+              />
+              <Button variant="outline" @click="openMobileDetails">{{
+                t('inboxFollowup.caseDetails')
+              }}</Button>
+              <details>
+                <summary class="min-h-11 cursor-pointer py-2">
+                  {{ t('inboxQuality.statusHelpTitle') }}
+                </summary>
+                <p
+                  v-for="state in ['pending', 'waiting_customer', 'snoozed']"
+                  :key="state"
+                  class="inbox-caption py-2"
+                >
+                  <strong class="block font-medium">{{
+                    t('inboxWorkflow.status.' + state)
+                  }}</strong
+                  >{{ t('inboxQuality.statusHelp.' + state) }}
+                </p>
+                <p class="inbox-caption">{{ t('inboxQuality.shortcuts') }}</p>
+              </details>
+              <Button variant="outline" @click="mobileControlsOpen = false">{{
+                t('common.close')
+              }}</Button>
+            </div>
+          </InboxResponsivePanel>
+        </template>
+        <InboxCaseBadge v-else :status="current.status" />
         <Button
           v-if="editable"
           type="button"
@@ -654,17 +676,23 @@ const live = useInboxLive(
           /><Check v-else class="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />{{
             t(
               current.status === 'resolved'
-                ? 'inboxWorkflow.reopen'
+                ? 'inboxRefinement.startNewCase'
                 : 'inboxQueue.resolve',
             )
           }}</Button
         >
       </div>
+      <p
+        v-if="current.status === 'resolved' && !readOnly"
+        class="inbox-caption mt-2"
+      >
+        {{ t('inboxRefinement.resolvedHelp') }}
+      </p>
       <InboxNextTarget
         v-if="!readOnly && current.sla && current.status !== 'resolved'"
         :sla="current.sla"
       />
-      <div class="inbox-case-secondary">
+      <div class="inbox-case-secondary" :class="{ 'hidden sm:flex': mobile }">
         <Button type="button" variant="ghost" size="sm" @click="emit('details')"
           ><History class="mr-1.5 h-4 w-4" aria-hidden="true" />{{
             t('inboxFollowup.caseDetails')
@@ -722,42 +750,6 @@ const live = useInboxLive(
       @click="update({ status: 'open' })"
       >{{ t('inboxWorkflow.startCase') }}</Button
     >
-    <form v-if="snoozing" class="mt-3 grid gap-3" @submit.prevent="saveSnooze">
-      <div class="flex flex-wrap gap-2">
-        <Button
-          v-for="option in snoozeOptions"
-          :key="option.key"
-          type="button"
-          variant="outline"
-          size="sm"
-          :disabled="busy"
-          @click="chooseSnooze(option.until)"
-          >{{ t('inboxReview.snooze.' + option.key) }}</Button
-        >
-      </div>
-      <p class="inbox-caption">{{ t('inboxReview.snoozeHelp') }}</p>
-      <label class="inbox-label"
-        >{{ t('inboxWorkflow.snoozeUntil')
-        }}<input
-          v-model="snoozeUntil"
-          type="datetime-local"
-          required
-          :disabled="busy"
-      /></label>
-      <div class="flex gap-2">
-        <Button type="submit" size="sm" :disabled="busy">{{
-          t('common.save')
-        }}</Button
-        ><Button
-          type="button"
-          size="sm"
-          variant="outline"
-          :disabled="busy"
-          @click="snoozing = false"
-          >{{ t('common.cancel') }}</Button
-        >
-      </div>
-    </form>
     <InboxResolutionDialog
       v-if="!history"
       v-model="resolving"

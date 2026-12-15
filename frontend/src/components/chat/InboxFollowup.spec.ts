@@ -22,6 +22,7 @@ vi.mock('@/services/inboxIntake', () => ({
   },
 }))
 vi.mock('vue-router', () => ({
+  useRouter: () => ({ replace: vi.fn() }),
   useRoute: () => route,
   onBeforeRouteLeave: vi.fn(),
   onBeforeRouteUpdate: vi.fn(),

@@ -127,6 +127,7 @@ function add() {
       {{ t('inboxQuality.conditionsTitle') }}
     </legend>
     <p class="inbox-caption">{{ help || t('inboxQuality.conditionsHelp') }}</p>
+    <p class="inbox-caption">{{ t('inboxRefinement.typedFilterHelp') }}</p>
     <p v-if="failed" role="alert" class="inbox-notice">
       {{ t('inboxFields.loadError') }}
       <Button type="button" size="sm" variant="outline" @click="load">{{

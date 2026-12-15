@@ -75,7 +75,7 @@
     white-space: normal;
   }
 }
-.inbox-tabs button[aria-selected="true"] {
+.inbox-tabs button[aria-selected='true'] {
   color: hsl(var(--foreground));
   border-bottom-color: hsl(var(--primary));
 }
@@ -126,7 +126,7 @@
   font-weight: 500;
   white-space: nowrap;
 }
-.inbox-badge[data-state="active"] {
+.inbox-badge[data-state='active'] {
   color: hsl(var(--primary));
   background: hsl(var(--primary) / 0.1);
 }
@@ -188,7 +188,7 @@
 }
 .inbox-control,
 .inbox-ui .inbox-input,
-.inbox-label > input:not([type="checkbox"]),
+.inbox-label > input:not([type='checkbox']),
 .inbox-label > select,
 .inbox-label > textarea {
   display: block;
@@ -210,10 +210,10 @@
 .light .inbox-label > input,
 .light .inbox-label > select,
 .light .inbox-label > textarea,
-.inbox-ui .inbox-input[type="date"] {
+.inbox-ui .inbox-input[type='date'] {
   color-scheme: light;
 }
-.dark .inbox-ui .inbox-input[type="date"] {
+.dark .inbox-ui .inbox-input[type='date'] {
   color-scheme: dark;
 }
 .inbox-label > textarea,
@@ -473,7 +473,7 @@
 .inbox-macro-option:hover {
   background: hsl(var(--muted) / 0.5);
 }
-.inbox-macro-option[aria-pressed="true"] {
+.inbox-macro-option[aria-pressed='true'] {
   background: hsl(var(--primary) / 0.1);
   box-shadow: inset 0 0 0 1px hsl(var(--primary) / 0.4);
 }
@@ -583,7 +583,7 @@
 .inbox-queue-shortcuts button:hover {
   background: hsl(var(--muted));
 }
-.inbox-queue-shortcuts button[aria-pressed="true"] {
+.inbox-queue-shortcuts button[aria-pressed='true'] {
   background: hsl(var(--primary) / 0.12);
   color: hsl(var(--foreground));
   box-shadow: inset 0 0 0 1px hsl(var(--primary) / 0.35);
@@ -723,7 +723,7 @@
   display: list-item;
   min-height: 2rem;
 }
-.inbox-ui .inbox-next-target[data-state="breached"] {
+.inbox-ui .inbox-next-target[data-state='breached'] {
   color: hsl(var(--destructive));
 }
 .inbox-composer-tools {
@@ -781,10 +781,10 @@
   flex-shrink: 0;
 }
 .inbox-variable-option:hover,
-.inbox-variable-option[aria-selected="true"] {
+.inbox-variable-option[aria-selected='true'] {
   background: hsl(var(--accent));
 }
-.inbox-variable-option[aria-selected="true"] {
+.inbox-variable-option[aria-selected='true'] {
   box-shadow: inset 0 0 0 1px hsl(var(--border));
 }
 @media (max-width: 640px), (pointer: coarse) {
@@ -839,7 +839,7 @@
 .inbox-tabs {
   padding-block: 0.25rem;
 }
-.inbox-tabs button[aria-selected="true"] {
+.inbox-tabs button[aria-selected='true'] {
   font-weight: 600;
 }
 
@@ -848,7 +848,7 @@
   .inbox-ui button,
   .inbox-ui summary,
   .inbox-ui select,
-  .inbox-ui input:not([type="checkbox"]):not([type="radio"]) {
+  .inbox-ui input:not([type='checkbox']):not([type='radio']) {
     min-height: 44px;
   }
   .inbox-ui button {
@@ -884,4 +884,265 @@
 .inbox-ui .text-muted-foreground,
 .inbox-ui .inbox-queue-shortcuts button {
   color: var(--inbox-muted);
+}
+
+/* Focused inbox interactions share the platform's type, surfaces and controls. */
+.inbox-ui.inbox-responsive-popover {
+  width: 22rem;
+  max-width: calc(100vw - 1.5rem);
+  max-height: min(80dvh, var(--reka-popper-available-height, 80dvh));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.inbox-ui.inbox-mobile-sheet {
+  inset: auto 0 0;
+  transform: none;
+  width: 100%;
+  max-width: none;
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 1.25rem 1rem max(1rem, env(safe-area-inset-bottom));
+  border-radius: 1rem 1rem 0 0;
+  animation: none;
+}
+.inbox-responsive-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.inbox-control-fields {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.inbox-control-fields > .inbox-label:first-child {
+  min-width: 12rem;
+}
+.inbox-control-fields > .inbox-label {
+  gap: 0.375rem;
+  font-size: 0.875rem;
+}
+.inbox-control-fields button {
+  min-height: 2.5rem;
+}
+.inbox-status-menu {
+  max-width: min(24rem, calc(100vw - 2rem));
+}
+.inbox-status-menu [role='option'] {
+  padding-block: 0.625rem;
+}
+.inbox-panel-footer {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.inbox-date-actions {
+  position: sticky;
+  bottom: 0;
+  background: hsl(var(--popover));
+  padding-block: 0.75rem;
+}
+.inbox-identity-summary {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: 0.5rem;
+  background: hsl(var(--muted) / 0.5);
+}
+.inbox-identity-summary > div {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  gap: 0.75rem;
+  font-size: 0.875rem;
+}
+.inbox-identity-summary dt {
+  color: var(--inbox-muted);
+}
+.inbox-identity-summary dd {
+  overflow-wrap: anywhere;
+}
+.inbox-case-timeline {
+  max-height: 28rem;
+  overflow-y: auto;
+}
+.inbox-timeline-group + .inbox-timeline-group {
+  margin-top: 1.5rem;
+}
+.inbox-timeline-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.inbox-history .inbox-timeline-entries {
+  margin: 0 0 0 0.375rem;
+  max-height: none;
+  overflow: visible;
+  border-left: 1px solid hsl(var(--border));
+}
+.inbox-history li.inbox-timeline-entry {
+  position: relative;
+  border-top: 0;
+  padding: 0 0 1.25rem 1.25rem;
+  font-size: 0.875rem;
+}
+.inbox-timeline-marker {
+  position: absolute;
+  left: -0.375rem;
+  top: 0.25rem;
+  background: hsl(var(--background));
+  color: hsl(var(--muted-foreground));
+}
+.inbox-active-filters {
+  margin-top: 0.375rem;
+  font-size: 0.875rem;
+}
+.inbox-active-filters > summary {
+  font-weight: 500;
+}
+.inbox-active-view {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 100%;
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+  color: var(--inbox-muted);
+  min-height: 2.25rem;
+  text-align: start;
+}
+.inbox-ui.inbox-bulk-dialog {
+  max-width: min(40rem, calc(100vw - 1.5rem));
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+}
+.inbox-bulk-identities {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.inbox-bulk-identities > li {
+  padding: 0.875rem 0;
+}
+.inbox-bulk-identities > li + li {
+  border-top: 1px solid hsl(var(--border));
+}
+.inbox-queue-bulk {
+  flex-wrap: wrap;
+}
+.inbox-queue-refresh {
+  background: hsl(var(--primary) / 0.04);
+}
+.inbox-queue-shortcuts button[aria-pressed='true'] .inbox-queue-count {
+  color: hsl(var(--foreground));
+  background: hsl(var(--primary) / 0.16);
+}
+.inbox-status-badge[data-status='open'] {
+  color: #075985;
+  background: #e0f2fe;
+}
+.inbox-status-badge[data-status='pending'] {
+  color: #854d0e;
+  background: #fef9c3;
+}
+.inbox-status-badge[data-status='waiting_customer'] {
+  color: #6b21a8;
+  background: #faf5ff;
+}
+.inbox-status-badge[data-status='snoozed'] {
+  color: #334155;
+  background: #f1f5f9;
+}
+.inbox-status-badge[data-status='resolved'] {
+  color: #166534;
+  background: #dcfce7;
+}
+.inbox-priority-badge[data-priority='urgent'] {
+  color: #991b1b;
+  background: #fee2e2;
+}
+.inbox-priority-badge[data-priority='high'] {
+  color: #9a3412;
+  background: #ffedd5;
+}
+.dark .inbox-status-badge[data-status='open'] {
+  color: #bae6fd;
+  background: #0c4a6e;
+}
+.dark .inbox-status-badge[data-status='pending'] {
+  color: #fef08a;
+  background: #713f12;
+}
+.dark .inbox-status-badge[data-status='waiting_customer'] {
+  color: #e9d5ff;
+  background: #581c87;
+}
+.dark .inbox-status-badge[data-status='snoozed'] {
+  color: #e2e8f0;
+  background: #334155;
+}
+.dark .inbox-status-badge[data-status='resolved'] {
+  color: #bbf7d0;
+  background: #14532d;
+}
+.dark .inbox-priority-badge[data-priority='urgent'] {
+  color: #fecaca;
+  background: #7f1d1d;
+}
+.dark .inbox-priority-badge[data-priority='high'] {
+  color: #fed7aa;
+  background: #7c2d12;
+}
+@media (max-width: 639px) {
+  .inbox-control-fields {
+    display: grid;
+    grid-template-columns: 1fr;
+    width: 100%;
+  }
+  .inbox-case-secondary {
+    display: none;
+  }
+  .inbox-control-fields > .inbox-label:first-child {
+    min-width: 0;
+  }
+  .inbox-mobile-sheet input:not([type='checkbox']),
+  .inbox-mobile-sheet select {
+    font-size: 1rem;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .inbox-case-controls {
+    flex-wrap: nowrap;
+  }
+  .inbox-case-controls > button {
+    flex-shrink: 0;
+  }
+  .inbox-case-controls > button:first-child {
+    min-width: 0;
+    flex-shrink: 1;
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 44px;
+  }
+  .inbox-mobile-sheet > button,
+  .inbox-bulk-dialog > button {
+    min-width: 44px;
+    min-height: 44px;
+    display: grid;
+    place-items: center;
+    top: 0.5rem;
+    right: 0.5rem;
+  }
+  .inbox-identity-summary > div {
+    grid-template-columns: 1fr;
+    gap: 0.125rem;
+  }
 }

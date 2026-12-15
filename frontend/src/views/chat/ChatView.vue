@@ -201,10 +201,11 @@ async function sendPersonalisedReply(reply: PersonalisedReply) {
   } finally { isSending.value = false }
 }
 const inboxReadOnly=ref(false)
+const inboxCaseState=ref<'ready'|'loading'|'failed'|'historical'>('ready')
 const caseDetails=ref<InstanceType<typeof InboxCaseActions>>()
 function closeInfoPanel(){if(caseDetails.value)caseDetails.value.requestLeave(()=>{isInfoPanelOpen.value=false});else isInfoPanelOpen.value=false}
 function toggleInfoPanel(){if(isInfoPanelOpen.value)closeInfoPanel();else isInfoPanelOpen.value=true}
-function receiveInboxContext(value:{readOnly:boolean}){inboxReadOnly.value=value.readOnly}
+function receiveInboxContext(value:{readOnly:boolean;state?:'ready'|'loading'|'failed'|'historical'}){inboxReadOnly.value=value.readOnly;inboxCaseState.value=value.state ?? (value.readOnly?'historical':'ready')}
 async function loseInboxAccess(value: { accountId: string; contactId: string }) {
   if (value.accountId !== inboxAccountId.value || value.contactId !== contactsStore.currentContact?.id) return
   contactSelectionGeneration++
@@ -227,8 +228,8 @@ async function loseInboxAccess(value: { accountId: string; contactId: string }) 
   await nextTick()
   await router.replace({ path: '/chat', query })
 }
-watch(inboxEnabled,enabled=>{inboxReadOnly.value=enabled&&typeof route.query.case_id==='string'})
-watch(()=>[route.query.case_id,route.params.contactId,route.query.inbox_account_id],()=>{inboxReadOnly.value=inboxEnabled.value&&typeof route.query.case_id==='string';isAssignDialogOpen.value=false;templateDialogOpen.value=false},{immediate:false})
+watch(inboxEnabled,enabled=>{inboxReadOnly.value=enabled;inboxCaseState.value=enabled?'loading':'ready'})
+watch(()=>[route.query.case_id,route.params.contactId,route.query.inbox_account_id],()=>{inboxReadOnly.value=inboxEnabled.value;inboxCaseState.value=inboxEnabled.value?'loading':'ready';isAssignDialogOpen.value=false;templateDialogOpen.value=false},{immediate:false})
 const inboxSettingsFailed = ref(false)
 const showInboxQueues = ref(true)
 const queueAccountId = computed(() => typeof route.query.inbox_account_id === 'string' ? route.query.inbox_account_id : undefined)
@@ -267,7 +268,9 @@ function inboxSummaryFor(contact: { id: string; whatsapp_account?: string }) {
 
 function updateInboxSummary(value: InboxCase) {
   inboxSummaries.value[inboxCaseKey(value.contact_id, value.account_id)] = value
+  lastInboxCaseUpdate.value=value
 }
+const lastInboxCaseUpdate=ref<InboxCase>()
 
 let inboxSettingsRequest = 0
 let inboxSummaryRequest = 0
@@ -1944,6 +1947,7 @@ async function sendMediaMessage() {
         :selected-contact="contactsStore.currentContact?.id"
         :selected-account="inboxAccountId || undefined"
         :selected-case="typeof route.query.case_id==='string'?route.query.case_id:undefined"
+        :case-update="lastInboxCaseUpdate"
         @open="row => router.push({ name: 'chat-conversation', params: { contactId: row.contact_id }, query: { inbox_account: row.account_name, inbox_account_id: row.account_id, case_id: row.id } })"
         @changed="refreshInboxSummaries"
       />
@@ -2742,7 +2746,7 @@ async function sendMediaMessage() {
           </button>
         </div>
 
-        <p v-if="inboxReadOnly" class="inbox-ui inbox-notice m-3" role="status">{{t('inboxFollowup.historyReadOnly')}}</p>
+        <p v-if="inboxReadOnly" class="inbox-ui inbox-notice m-3" role="status">{{t(inboxCaseState==='failed'?'inboxRefinement.messagingUnavailable':inboxCaseState==='loading'?'inboxRefinement.messagingLoading':'inboxFollowup.historyReadOnly')}}</p>
         <!-- Message Input -->
         <div v-if="!inboxReadOnly" class="p-4 border-t border-white/[0.08] light:border-gray-200 bg-[#0f0f10] light:bg-white">
           <ChannelOptions v-model="deliveryOptions" :text="messageInput" :show-setup-hint="false" />

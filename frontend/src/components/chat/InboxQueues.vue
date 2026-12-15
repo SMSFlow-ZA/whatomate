@@ -9,12 +9,38 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import { Bell, Filter, Bookmark, Inbox, RotateCw, Info } from 'lucide-vue-next'
+import {
+  Bell,
+  Filter,
+  Bookmark,
+  Inbox,
+  RotateCw,
+  Info,
+  X,
+} from 'lucide-vue-next'
 import '@/assets/inbox.css'
 import InboxFieldMatchers from './InboxFieldMatchers.vue'
 import InboxConditionBuilder from './InboxConditionBuilder.vue'
 import InboxSLAIndicators from './InboxSLAIndicators.vue'
 import InboxQueueDates from './InboxQueueDates.vue'
+import InboxResponsivePanel from '@/components/shared/InboxResponsivePanel.vue'
+import InboxCaseBadge from './InboxCaseBadge.vue'
+import { reflectCaseUpdate } from '@/lib/inboxPresentation'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { useInboxDialogFocus } from '@/composables/useInboxDialogFocus'
 import {
   inboxDateKeys,
   inboxQueueOrders,
@@ -43,10 +69,12 @@ import {
   type QueueCase,
   type SavedInboxView,
   type InboxQueueDiscovery,
+  type InboxCase,
 } from '@/services/inbox'
 import { useAuthStore } from '@/stores/auth'
 import { useTeamsStore } from '@/stores/teams'
 import { toast } from 'vue-sonner'
+import { isAxiosError } from 'axios'
 
 const props = defineProps<{
   contextKey?: string
@@ -54,6 +82,7 @@ const props = defineProps<{
   selectedContact?: string
   selectedAccount?: string
   selectedCase?: string
+  caseUpdate?: InboxCase
 }>()
 const teamsStore = useTeamsStore()
 const lookupFailed = ref(false)
@@ -73,7 +102,7 @@ const teams = ref<{ id: string; name: string }[]>([])
 const agents = ref<{ id: string; full_name: string }[]>([])
 const tags = ref<{ name: string }[]>([])
 const selected = ref<string[]>([])
-const results = ref<Record<string, BulkInboxResult>>({})
+const results = ref<Record<string, BulkInboxResult | 'unconfirmed'>>({})
 const resultContacts = ref<Record<string, string>>({})
 const resultRows = ref<Record<string, QueueCase>>({})
 const editingView = ref(false)
@@ -144,6 +173,65 @@ const action = ref<BulkInboxAction>('resolve')
 const actionValue = ref('')
 const overrideReason = ref('')
 const reviewing = ref(false)
+const resultsOpen = ref(false)
+const filtersOpen = ref(false)
+const viewsOpen = ref(false)
+const bulkMenuOpen = ref(false)
+const caseUpdates = ref<Record<string, InboxCase>>({})
+const restoreBulkFocus = useInboxDialogFocus(reviewing)
+const restoreResultsFocus = useInboxDialogFocus(resultsOpen)
+const displayRows = computed(() =>
+  rows.value.map((row) => reflectCaseUpdate(row, caseUpdates.value[row.id])),
+)
+const updatedCount = computed(
+  () =>
+    Object.values(results.value).filter((value) => value === 'updated').length,
+)
+const resultCount = computed(() => Object.keys(results.value).length)
+const viewVisibility = computed({
+  get: () => (viewTeam.value ? 'team' : 'personal'),
+  set: (value) => {
+    viewTeam.value = value === 'team' ? (publishTeams.value[0]?.id ?? '') : ''
+  },
+})
+function newView() {
+  editingView.value = false
+  viewName.value = ''
+  viewTeam.value = ''
+}
+function reviewBulk(value: BulkInboxAction) {
+  if (
+    !canEdit.value ||
+    saving.value ||
+    !selectedCases.value.length ||
+    pager.changed.value ||
+    pager.denied.value ||
+    (value !== 'resolve' && (!canAssignOrTag.value || lookupFailed.value))
+  )
+    return
+  resetBulkReview()
+  bulkMenuOpen.value = false
+  action.value = value
+  reviewing.value = true
+}
+function openResultCase(id: string) {
+  const row = resultRows.value[id]
+  if (!row) return
+  resultsOpen.value = false
+  emit('open', row)
+}
+watch(
+  () => props.caseUpdate,
+  (value) => {
+    if (!value) return
+    const row = rows.value.find((row) => row.id === value.id)
+    if (!row || reflectCaseUpdate(row, value) === row) return
+    const previous = caseUpdates.value[value.id]
+    if (previous && previous.version > value.version) return
+    caseUpdates.value = { ...caseUpdates.value, [value.id]: value }
+    pager.changed.value = true
+  },
+)
 function resetBulkReview() {
   actionValue.value = ''
   reviewing.value = false
@@ -180,8 +268,60 @@ const filterCount = computed(
     (filters.value.predicates?.length ?? 0) +
     dateCount.value,
 )
+type RemovableFilter = {
+  key:
+    | 'account_id'
+    | 'team_id'
+    | 'assignee_id'
+    | 'status'
+    | 'priority'
+    | 'search'
+    | 'tags'
+  label: string
+  value: string
+}
+const removableFilters = computed(() => {
+  const entries: RemovableFilter[] = []
+  for (const key of [
+    'account_id',
+    'team_id',
+    'assignee_id',
+    'status',
+    'priority',
+    'search',
+  ] as const) {
+    const value = filters.value[key]
+    if (!value) continue
+    const label =
+      key === 'account_id'
+        ? accounts.value.find((a) => a.id === value)?.name
+        : key === 'team_id'
+          ? teams.value.find((a) => a.id === value)?.name
+          : key === 'assignee_id'
+            ? agents.value.find((a) => a.id === value)?.full_name
+            : key === 'status' || key === 'priority'
+              ? t('inboxWorkflow.' + key + '.' + value)
+              : value
+    entries.push({
+      key,
+      value,
+      label: label || t('inboxReview.unavailableScope'),
+    })
+  }
+  for (const tag of filters.value.tags ?? [])
+    entries.push({ key: 'tags', value: tag, label: tag })
+  return entries
+})
+function removeFilter(entry: RemovableFilter) {
+  activeView.value = ''
+  if (entry.key === 'tags')
+    filters.value.tags = (filters.value.tags ?? []).filter(
+      (tag) => tag !== entry.value,
+    )
+  else filters.value[entry.key] = undefined
+}
 const selectable = computed(() =>
-  rows.value.filter((row) => row.status !== 'resolved'),
+  displayRows.value.filter((row) => row.status !== 'resolved'),
 )
 const pageSelected = computed(
   () =>
@@ -232,10 +372,15 @@ function waitingAge(row: QueueCase) {
   })
 }
 const selectedCases = computed(() =>
-  rows.value.filter((row) => selected.value.includes(row.id)),
+  displayRows.value.filter(
+    (row) => row.status !== 'resolved' && selected.value.includes(row.id),
+  ),
 )
 const actionReady = computed(
   () =>
+    canEdit.value &&
+    (action.value === 'resolve' ||
+      (canAssignOrTag.value && !lookupFailed.value)) &&
     selectedCases.value.length > 0 &&
     !pager.changed.value &&
     !pager.denied.value &&
@@ -317,6 +462,9 @@ const live = useInboxLive(
     },
     clear: () => {
       pager.reset()
+      caseUpdates.value = {}
+      resultsOpen.value = false
+      bulkMenuOpen.value = false
       selected.value = []
       results.value = {}
       resultContacts.value = {}
@@ -366,9 +514,11 @@ watch(
         /* Storage can be disabled by the browser. */
       }
     selected.value = []
+    resultsOpen.value = false
+    reviewing.value = false
     results.value = {}
-    resultContacts.value = {}
     resultRows.value = {}
+    resultContacts.value = {}
     mutationGeneration++
     saving.value = false
     reviewing.value = false
@@ -453,6 +603,8 @@ watch(
 watch(
   () => props.contextKey,
   () => {
+    caseUpdates.value = {}
+    bulkMenuOpen.value = false
     pager.reset()
     viewGeneration++
     lookupGeneration++
@@ -463,6 +615,16 @@ watch(
     agents.value = []
     tags.value = []
     selected.value = []
+    reviewing.value =
+      resultsOpen.value =
+      filtersOpen.value =
+      viewsOpen.value =
+        false
+    results.value = {}
+    resultRows.value = {}
+    resultContacts.value = {}
+    mutationGeneration++
+    saving.value = false
     lookupsLoaded = false
     restoreNavigation()
     if (props.active && document.visibilityState === 'visible') {
@@ -481,6 +643,7 @@ watch(pager.denied, (denied) => {
   resultContacts.value = {}
   resultRows.value = {}
   reviewing.value = false
+  resultsOpen.value = false
   views.value = []
   publishTeams.value = []
   accounts.value = []
@@ -512,7 +675,7 @@ onUnmounted(() => {
 })
 
 function chooseView() {
-  editingView.value = false
+  newView()
   const view = views.value.find((view) => view.id === activeView.value)
   const loaded = readInboxDiscovery(view?.discovery)
   discovery.value = loaded ?? { order: 'priority_waiting' }
@@ -534,6 +697,9 @@ function changeTeam() {
 function pageBy(delta: number) {
   selected.value = []
   results.value = {}
+  resultsOpen.value = false
+  resultRows.value = {}
+  resultContacts.value = {}
   if (delta > 0) void pager.older()
   else void pager.newer()
 }
@@ -630,8 +796,8 @@ async function applyBulk() {
   saving.value = true
   const request = ++mutationGeneration,
     context = queueContext()
+  const snapshot = [...selectedCases.value]
   try {
-    const snapshot = [...selectedCases.value]
     resultRows.value = Object.fromEntries(snapshot.map((row) => [row.id, row]))
     const selection = snapshot.map((row) => ({
       id: row.id,
@@ -646,8 +812,11 @@ async function applyBulk() {
         : undefined,
     )
     if (request !== mutationGeneration || context !== queueContext()) return
-    results.value = Object.fromEntries(
+    const returned = new Map(
       data.data.results.map((item) => [item.id, item.result]),
+    )
+    results.value = Object.fromEntries(
+      snapshot.map((row) => [row.id, returned.get(row.id) ?? 'unconfirmed']),
     )
     resultContacts.value = Object.fromEntries(
       snapshot.map((row) => [
@@ -658,11 +827,35 @@ async function applyBulk() {
     reviewing.value = false
     overrideReason.value = ''
     selected.value = []
+    resultsOpen.value = true
     emit('changed')
     await refresh()
-  } catch {
-    if (request === mutationGeneration && context === queueContext())
+  } catch (error) {
+    if (request === mutationGeneration && context === queueContext()) {
+      if (
+        isAxiosError(error) &&
+        [401, 403].includes(error.response?.status ?? 0)
+      ) {
+        pager.reset()
+        pager.denied.value = true
+        selected.value = []
+        results.value = {}
+        resultRows.value = {}
+        resultContacts.value = {}
+        reviewing.value = resultsOpen.value = false
+        return
+      }
       toast.error(t('inboxQueue.bulkError'))
+      resultRows.value = Object.fromEntries(
+        snapshot.map((row) => [row.id, row]),
+      )
+      results.value = Object.fromEntries(
+        snapshot.map((row) => [row.id, 'unconfirmed']),
+      )
+      selected.value = []
+      reviewing.value = false
+      resultsOpen.value = true
+    }
   } finally {
     if (request === mutationGeneration) saving.value = false
   }
@@ -712,128 +905,128 @@ async function applyBulk() {
         </button>
       </nav>
       <div class="inbox-queue-actions">
-        <Popover
-          ><PopoverTrigger as-child
+        <InboxResponsivePanel
+          v-model:open="filtersOpen"
+          :title="t('inboxUX.queueFilters')"
+        >
+          <template #trigger
             ><Button variant="outline" size="sm"
               ><Filter class="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />{{
                 t('inboxQueue.filters') +
                 (filterCount ? ' (' + filterCount + ')' : '')
               }}</Button
-            ></PopoverTrigger
-          ><PopoverContent
-            class="inbox-ui w-80 overflow-auto"
-            style="
-              max-height: min(
-                75dvh,
-                var(--reka-popper-available-height, 75dvh)
-              );
-            "
-            :collision-padding="12"
-            align="start"
-            ><h2 class="inbox-section-heading mb-4">
-              {{ t('inboxUX.queueFilters') }}
-            </h2>
-            <div class="grid gap-3">
+            ></template
+          >
+          <h2 class="inbox-section-heading mb-4 hidden sm:block">
+            {{ t('inboxUX.queueFilters') }}
+          </h2>
+          <div class="grid gap-3">
+            <label class="inbox-label"
+              >{{ t('inboxQueue.account')
+              }}<select v-model="filters.account_id">
+                <option :value="undefined">
+                  {{ t('inboxQueue.allAccounts') }}
+                </option>
+                <option
+                  v-for="item in accounts"
+                  :key="item.id"
+                  :value="item.id"
+                >
+                  {{ item.name }}
+                </option>
+              </select></label
+            >
+            <label class="inbox-label"
+              >{{ t('inboxQueue.team')
+              }}<select v-model="filters.team_id" @change="changeTeam">
+                <option :value="undefined">
+                  {{ t('inboxQueue.allTeams') }}
+                </option>
+                <option v-for="item in teams" :key="item.id" :value="item.id">
+                  {{ item.name }}
+                </option>
+              </select></label
+            >
+            <InboxAgentSelect
+              v-model="filters.assignee_id"
+              :users="agents"
+              :label="t('inboxQueue.assignee')"
+              :empty-label="t('inboxQueue.allAssignees')"
+            />
+            <div class="inbox-grid">
               <label class="inbox-label"
-                >{{ t('inboxQueue.account')
-                }}<select v-model="filters.account_id">
+                >{{ t('inboxWorkflow.caseStatus')
+                }}<select v-model="filters.status">
                   <option :value="undefined">
-                    {{ t('inboxQueue.allAccounts') }}
+                    {{ t('inboxQueue.allStatuses') }}
                   </option>
                   <option
-                    v-for="item in accounts"
-                    :key="item.id"
-                    :value="item.id"
+                    v-for="status in statuses"
+                    :key="status"
+                    :value="status"
                   >
-                    {{ item.name }}
+                    {{ t('inboxWorkflow.status.' + status) }}
                   </option>
                 </select></label
-              >
-              <label class="inbox-label"
-                >{{ t('inboxQueue.team')
-                }}<select v-model="filters.team_id" @change="changeTeam">
+              ><label class="inbox-label"
+                >{{ t('inboxWorkflow.casePriority')
+                }}<select v-model="filters.priority">
                   <option :value="undefined">
-                    {{ t('inboxQueue.allTeams') }}
+                    {{ t('inboxQueue.allPriorities') }}
                   </option>
-                  <option v-for="item in teams" :key="item.id" :value="item.id">
-                    {{ item.name }}
+                  <option
+                    v-for="priority in priorities"
+                    :key="priority"
+                    :value="priority"
+                  >
+                    {{ t('inboxWorkflow.priority.' + priority) }}
                   </option>
                 </select></label
               >
-              <InboxAgentSelect
-                v-model="filters.assignee_id"
-                :users="agents"
-                :label="t('inboxQueue.assignee')"
-                :empty-label="t('inboxQueue.allAssignees')"
-              />
-              <div class="inbox-grid">
-                <label class="inbox-label"
-                  >{{ t('inboxWorkflow.caseStatus')
-                  }}<select v-model="filters.status">
-                    <option :value="undefined">
-                      {{ t('inboxQueue.allStatuses') }}
-                    </option>
-                    <option
-                      v-for="status in statuses"
-                      :key="status"
-                      :value="status"
-                    >
-                      {{ t('inboxWorkflow.status.' + status) }}
-                    </option>
-                  </select></label
-                ><label class="inbox-label"
-                  >{{ t('inboxWorkflow.casePriority')
-                  }}<select v-model="filters.priority">
-                    <option :value="undefined">
-                      {{ t('inboxQueue.allPriorities') }}
-                    </option>
-                    <option
-                      v-for="priority in priorities"
-                      :key="priority"
-                      :value="priority"
-                    >
-                      {{ t('inboxWorkflow.priority.' + priority) }}
-                    </option>
-                  </select></label
+            </div>
+            <fieldset v-if="tags.length">
+              <legend class="mb-2 text-xs font-medium">
+                {{ t('contacts.tags') }}
+              </legend>
+              <div class="flex flex-wrap gap-3">
+                <label v-for="tag in tags" :key="tag.name" class="inbox-check"
+                  ><input
+                    v-model="filters.tags"
+                    type="checkbox"
+                    :value="tag.name"
+                  />{{ tag.name }}</label
                 >
               </div>
-              <fieldset v-if="tags.length">
-                <legend class="mb-2 text-xs font-medium">
-                  {{ t('contacts.tags') }}
-                </legend>
-                <div class="flex flex-wrap gap-3">
-                  <label v-for="tag in tags" :key="tag.name" class="inbox-check"
-                    ><input
-                      v-model="filters.tags"
-                      type="checkbox"
-                      :value="tag.name"
-                    />{{ tag.name }}</label
-                  >
-                </div>
-              </fieldset>
-              <details
-                :open="!!(filters.fields?.length || filters.predicates?.length)"
-              >
-                <summary class="min-h-10 cursor-pointer py-2">
-                  {{ t('inboxReview.advancedConditions') }}
-                </summary>
-                <div class="grid gap-3 py-3">
-                  <InboxFieldMatchers
-                    :predicate-count="filters.predicates?.length ?? 0"
-                    :model-value="filters.fields ?? []"
-                    @update:model-value="filters.fields = $event"
-                  /><InboxConditionBuilder v-model="filters" />
-                </div>
-              </details>
-              <InboxQueueDates v-model="discovery" :disabled="saving" />
-              <Button variant="outline" size="sm" @click="clearFilters">{{
-                t('inboxUX.resetFilters')
-              }}</Button>
-            </div></PopoverContent
-          ></Popover
+            </fieldset>
+            <details
+              :open="!!(filters.fields?.length || filters.predicates?.length)"
+            >
+              <summary class="min-h-10 cursor-pointer py-2">
+                {{ t('inboxReview.advancedConditions') }}
+              </summary>
+              <div class="grid gap-3 py-3">
+                <InboxFieldMatchers
+                  :predicate-count="filters.predicates?.length ?? 0"
+                  :model-value="filters.fields ?? []"
+                  @update:model-value="filters.fields = $event"
+                /><InboxConditionBuilder v-model="filters" />
+              </div>
+            </details>
+            <InboxQueueDates
+              v-model="discovery"
+              :disabled="saving"
+              @close="filtersOpen = false"
+            />
+            <Button variant="outline" size="sm" @click="clearFilters">{{
+              t('inboxUX.resetFilters')
+            }}</Button>
+          </div>
+        </InboxResponsivePanel>
+        <InboxResponsivePanel
+          v-model:open="viewsOpen"
+          :title="t('inboxQueue.savedViews')"
         >
-        <Popover
-          ><PopoverTrigger as-child
+          <template #trigger
             ><Button
               variant="ghost"
               size="sm"
@@ -842,68 +1035,99 @@ async function applyBulk() {
               ><Bookmark class="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />{{
                 t('inboxVisual.views')
               }}</Button
-            ></PopoverTrigger
-          ><PopoverContent
-            class="inbox-ui w-80 overflow-auto"
-            style="
-              max-height: min(
-                75dvh,
-                var(--reka-popper-available-height, 75dvh)
-              );
-            "
-            :collision-padding="12"
-            align="start"
-            ><h2 class="inbox-section-heading mb-3">
-              {{ t('inboxQueue.savedViews') }}
-            </h2>
-            <label class="inbox-label"
-              >{{ t('inboxQueue.chooseView')
-              }}<select v-model="activeView" @change="chooseView">
-                <option value="">{{ t('inboxQueue.chooseView') }}</option>
-                <optgroup
-                  v-for="group in ['personal', 'team']"
-                  :key="group"
-                  :label="t('inboxQueue.' + group)"
+            ></template
+          >
+          <h2 class="inbox-section-heading mb-3 hidden sm:block">
+            {{ t('inboxQueue.savedViews') }}
+          </h2>
+          <label class="inbox-label"
+            >{{ t('inboxQueue.chooseView')
+            }}<select v-model="activeView" @change="chooseView">
+              <option value="">{{ t('inboxQueue.chooseView') }}</option>
+              <optgroup
+                v-for="group in ['personal', 'team']"
+                :key="group"
+                :label="t('inboxQueue.' + group)"
+              >
+                <option
+                  v-for="view in views.filter((view) =>
+                    group === 'team' ? !!view.team_id : !view.team_id,
+                  )"
+                  :key="view.id"
+                  :value="view.id"
                 >
-                  <option
-                    v-for="view in views.filter((view) =>
-                      group === 'team' ? !!view.team_id : !view.team_id,
-                    )"
-                    :key="view.id"
-                    :value="view.id"
-                  >
-                    {{ view.name }}
-                  </option>
-                </optgroup>
-              </select></label
-            ><Button
-              v-if="currentView?.capabilities?.remove"
-              class="mt-2 text-destructive"
-              variant="ghost"
-              size="sm"
-              @click="removeView"
-              >{{ t('inboxQueue.deleteView') }}</Button
+                  {{ view.name }}
+                </option>
+              </optgroup>
+            </select></label
+          ><Button
+            v-if="currentView?.capabilities?.remove"
+            class="mt-2 text-destructive"
+            variant="ghost"
+            size="sm"
+            @click="removeView"
+            >{{ t('inboxQueue.deleteView') }}</Button
+          >
+          <Button
+            v-if="currentView?.capabilities?.edit"
+            variant="outline"
+            size="sm"
+            class="mt-2"
+            @click="editView"
+            >{{ t('common.edit') }}</Button
+          >
+          <h3 class="mt-4 border-t border-border pt-4 font-medium">
+            {{
+              t(
+                editingView
+                  ? 'inboxRefinement.editSavedView'
+                  : 'inboxRefinement.saveCurrentView',
+              )
+            }}
+          </h3>
+          <Button
+            v-if="editingView"
+            type="button"
+            variant="ghost"
+            size="sm"
+            :disabled="saving"
+            @click="newView"
+            >{{ t('inboxRefinement.newView') }}</Button
+          >
+          <form
+            class="mt-3 grid gap-3"
+            @submit.prevent="editingView ? updateView() : saveView()"
+          >
+            <p class="inbox-caption">
+              {{ t('inboxRefinement.savedViewHelp') }}
+            </p>
+            <label class="inbox-label"
+              >{{ t('inboxQueue.viewName')
+              }}<input v-model="viewName" maxlength="100" required /></label
+            ><template
+              v-if="
+                publishTeams.length &&
+                (!editingView || currentView?.capabilities?.share)
+              "
             >
-            <Button
-              v-if="currentView?.capabilities?.edit"
-              variant="outline"
-              size="sm"
-              class="mt-2"
-              @click="editView"
-              >{{ t('common.edit') }}</Button
-            >
-            <form
-              class="mt-4 grid gap-3 border-t border-border pt-4"
-              @submit.prevent="editingView ? updateView() : saveView()"
-            >
-              <p class="inbox-caption">{{ t('inboxUX.viewSaveHelp') }}</p>
               <label class="inbox-label"
-                >{{ t('inboxQueue.viewName')
-                }}<input v-model="viewName" maxlength="100" required /></label
-              ><label v-if="publishTeams.length" class="inbox-label"
-                >{{ t('inboxQueue.visibility')
-                }}<select v-model="viewTeam">
-                  <option value="">{{ t('inboxQueue.personal') }}</option>
+                >{{ t('inboxRefinement.visibilityLabel')
+                }}<select
+                  v-model="viewVisibility"
+                  :disabled="saving"
+                  :aria-describedby="queueID + '-view-visibility-help'"
+                >
+                  <option value="personal">
+                    {{ t('inboxQueue.personal') }}
+                  </option>
+                  <option value="team">
+                    {{ t('inboxRefinement.teamVisibility') }}
+                  </option>
+                </select></label
+              >
+              <label v-if="viewVisibility === 'team'" class="inbox-label"
+                >{{ t('inboxQueue.team')
+                }}<select v-model="viewTeam" :disabled="saving">
                   <option
                     v-for="entry in publishTeams"
                     :key="entry.id"
@@ -912,17 +1136,37 @@ async function applyBulk() {
                     {{ entry.name }}
                   </option>
                 </select></label
-              ><Button
-                type="submit"
-                size="sm"
-                :disabled="saving || !viewName.trim()"
-                >{{
-                  t(editingView ? 'common.save' : 'inboxQueue.saveView')
-                }}</Button
               >
-            </form></PopoverContent
-          ></Popover
-        >
+              <p :id="queueID + '-view-visibility-help'" class="inbox-caption">
+                {{
+                  t(
+                    viewVisibility === 'team'
+                      ? 'inboxRefinement.teamHelp'
+                      : 'inboxRefinement.personalHelp',
+                  )
+                }}
+              </p>
+            </template>
+            <p v-else class="inbox-caption">
+              {{ t('inboxRefinement.visibilityLabel') }}:
+              {{
+                t(
+                  viewTeam
+                    ? 'inboxRefinement.teamVisibility'
+                    : 'inboxQueue.personal',
+                )
+              }}
+            </p>
+            <Button
+              type="submit"
+              size="sm"
+              :disabled="saving || !viewName.trim()"
+              >{{
+                t(editingView ? 'common.save' : 'inboxQueue.saveView')
+              }}</Button
+            >
+          </form>
+        </InboxResponsivePanel>
         <RouterLink
           :to="{ name: 'inbox-notices' }"
           class="inbox-queue-alert-link inline-flex items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -980,9 +1224,6 @@ async function applyBulk() {
           ></Popover
         >
       </div>
-      <p v-if="dateCount" class="inbox-caption mt-2">
-        {{ t('inboxDiscovery.appliedDates', { timezone: discovery.timezone }) }}
-      </p>
       <p v-if="navigationReset" role="status" class="inbox-caption mt-2">
         {{ t('inboxDiscovery.navigationReset') }}
         <button
@@ -993,21 +1234,52 @@ async function applyBulk() {
           {{ t('inboxDiscovery.dismiss') }}
         </button>
       </p>
-      <div v-if="filterCount" class="mt-2 grid gap-1">
-        <InboxFilterSummary
-          :filters="filters"
-          :accounts="accounts"
-          :teams="teams"
-          :users="agents"
-        /><Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          class="justify-self-start"
-          @click="clearFilters"
-          >{{ t('inboxUX.resetFilters') }}</Button
+      <details v-if="filterCount" class="inbox-active-filters">
+        <summary
+          class="flex min-h-10 cursor-pointer items-center justify-between gap-2"
         >
-      </div>
+          <span>{{
+            t(
+              'inboxRefinement.activeFilters',
+              { count: filterCount },
+              filterCount,
+            )
+          }}</span>
+        </summary>
+        <div class="grid gap-2 pb-2">
+          <InboxFilterSummary
+            :filters="filters"
+            :accounts="accounts"
+            :teams="teams"
+            :users="agents"
+          />
+          <p v-if="dateCount" class="inbox-caption">
+            {{
+              t('inboxRefinement.dateSummary', { timezone: discovery.timezone })
+            }}
+          </p>
+          <div class="flex flex-wrap gap-1.5">
+            <Button
+              v-for="entry in removableFilters"
+              :key="entry.key + ':' + entry.value"
+              variant="outline"
+              size="sm"
+              :aria-label="
+                t('inboxRefinement.removeFilter', { filter: entry.label })
+              "
+              @click="removeFilter(entry)"
+              >{{ entry.label }}<X class="ml-1.5 h-3 w-3" aria-hidden="true"
+            /></Button>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            class="justify-self-start"
+            @click="clearFilters"
+            >{{ t('inboxRefinement.clearFilters') }}</Button
+          >
+        </div>
+      </details>
       <div class="inbox-queue-meta">
         <label v-if="canEdit && selectable.length" class="inbox-check"
           ><input
@@ -1033,9 +1305,21 @@ async function applyBulk() {
           t('inboxQuality.lastUpdated', { time: updatedAt })
         }}</span>
       </div>
-      <p v-if="activeView" class="inbox-caption mt-2">
-        {{ views.find((v) => v.id === activeView)?.name }}
-      </p>
+      <button
+        v-if="activeView"
+        type="button"
+        class="inbox-active-view"
+        :title="currentView?.name"
+        :aria-label="
+          t('inboxQueue.savedViews') + ': ' + (currentView?.name ?? '')
+        "
+        @click="viewsOpen = true"
+      >
+        <Bookmark class="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span
+          class="truncate"
+          >{{ currentView?.name }}</span
+        >
+      </button>
       <p v-if="lookupFailed" role="alert" class="mt-2 text-xs text-destructive">
         {{ t('inboxQueue.loadFiltersError') }}
         <button type="button" class="underline" @click="loadLookups">
@@ -1047,14 +1331,14 @@ async function applyBulk() {
       v-if="pager.changed.value"
       role="status"
       data-queue-refresh-notice
-      class="border-y border-border p-3"
+      class="inbox-queue-refresh border-y border-border p-3"
     >
-      <p class="text-sm">
+      <p class="text-sm font-medium">
         {{
           t(
             pager.invalid.value
               ? 'inboxDiscovery.invalidPage'
-              : 'inboxDiscovery.changed',
+              : 'inboxRefinement.queueChanges',
           )
         }}
       </p>
@@ -1067,7 +1351,7 @@ async function applyBulk() {
         class="mt-2"
         :disabled="loading"
         @click="refreshFromStart"
-        >{{ t('inboxDiscovery.refreshStart') }}</Button
+        >{{ t('inboxRefinement.returnsFirstPage') }}</Button
       >
       <Button
         v-if="pager.invalid.value"
@@ -1093,110 +1377,217 @@ async function applyBulk() {
         >{{ t('common.retry') }}</Button
       >
     </div>
-    <div v-if="canEdit && selectedCases.length" class="inbox-queue-bulk">
-      <p class="mb-2 text-sm font-medium">
-        {{
-          t(
-            'inboxQueue.confirmCount',
-            { count: selectedCases.length },
-            selectedCases.length,
-          )
-        }}
-      </p>
-      <div class="flex gap-2">
-        <select
-          v-model="action"
-          class="inbox-control"
-          :aria-label="t('inboxQueue.bulkAction')"
-          @change="resetBulkReview"
-        >
-          <option value="resolve">{{ t('inboxQueue.resolve') }}</option>
-          <option v-if="canAssignOrTag" value="assign">
-            {{ t('inboxQueue.assign') }}
-          </option>
-          <option v-if="canAssignOrTag" value="tag">
-            {{ t('inboxQueue.addTag') }}
-          </option></select
-        ><Button
-          v-if="!reviewing"
-          variant="outline"
-          size="sm"
-          :disabled="!actionReady"
-          @click="reviewing = true"
-          >{{ t('inboxQueue.review') }}</Button
-        >
-      </div>
-      <InboxAgentSelect
-        v-if="action === 'assign'"
-        :model-value="actionValue"
-        @update:model-value="actionValue = $event ?? ''"
-        :users="agents"
-        :label="t('inboxQueue.chooseAgent')"
-        :empty-label="t('inboxQueue.chooseAgent')"
+    <div
+      v-if="canEdit && selectedCases.length"
+      class="inbox-queue-bulk flex items-center gap-2"
+      role="toolbar"
+      :aria-label="t('inboxRefinement.bulkActions')"
+    >
+      <strong class="mr-auto text-sm">{{
+        t(
+          'inboxRefinement.selectedCases',
+          { count: selectedCases.length },
+          selectedCases.length,
+        )
+      }}</strong>
+      <Button
+        variant="ghost"
+        size="sm"
         :disabled="saving"
-      /><select
-        v-if="action === 'tag'"
-        v-model="actionValue"
-        class="inbox-control mt-2"
-        :aria-label="t('inboxQueue.chooseTag')"
+        @click="selected = []"
+        >{{ t('inboxRefinement.clearSelection') }}</Button
       >
-        <option value="">{{ t('inboxQueue.chooseTag') }}</option>
-        <option v-for="entry in tags" :key="entry.name" :value="entry.name">
-          {{ entry.name }}
-        </option>
-      </select>
-      <template v-if="reviewing"
-        ><ul class="inbox-caption my-2 max-h-28 overflow-auto">
-          <li v-for="row in selectedCases" :key="row.id">
-            {{ row.contact_name || t('inboxQueue.unnamed') }} ({{
-              row.account_name
-            }})
-          </li>
-        </ul>
-        <label
-          v-if="action === 'assign' && auth.hasPermission('teams', 'write')"
-          class="inbox-label my-2"
-          >{{ t('inboxCapacity.override')
-          }}<input v-model="overrideReason" maxlength="500"
-        /></label>
-        <div class="flex gap-2">
-          <Button
-            size="sm"
-            :disabled="saving || !actionReady"
-            @click="applyBulk"
-            >{{ t('inboxQueue.apply') }}</Button
-          ><Button size="sm" variant="outline" @click="reviewing = false">{{
-            t('common.cancel')
-          }}</Button>
-        </div></template
+      <DropdownMenu v-model:open="bulkMenuOpen"
+        ><DropdownMenuTrigger as-child
+          ><Button variant="outline" size="sm" :disabled="saving">{{
+            t('inboxRefinement.bulkActions')
+          }}</Button></DropdownMenuTrigger
+        ><DropdownMenuContent align="end">
+          <DropdownMenuItem
+            v-if="canAssignOrTag"
+            @select="reviewBulk('assign')"
+            >{{ t('inboxQueue.assign') }}</DropdownMenuItem
+          >
+          <DropdownMenuItem v-if="canAssignOrTag" @select="reviewBulk('tag')">{{
+            t('inboxQueue.addTag')
+          }}</DropdownMenuItem>
+          <DropdownMenuItem @select="reviewBulk('resolve')">{{
+            t('inboxQueue.resolve')
+          }}</DropdownMenuItem>
+        </DropdownMenuContent></DropdownMenu
       >
     </div>
-    <div class="inbox-queue-feed">
-      <details v-if="Object.keys(results).length" class="p-3">
-        <summary role="status">
-          {{
-            t('inboxQueue.bulkSummary', {
-              updated: Object.values(results).filter((v) => v === 'updated')
-                .length,
-              total: Object.keys(results).length,
+    <Dialog
+      :open="reviewing"
+      @update:open="
+        (value) => {
+          if (!saving) reviewing = value
+        }
+      "
+    >
+      <DialogContent
+        class="inbox-ui inbox-bulk-dialog"
+        @close-auto-focus="restoreBulkFocus"
+        @interact-outside="saving && $event.preventDefault()"
+      >
+        <DialogHeader
+          ><DialogTitle>{{
+            t(
+              'inboxRefinement.bulkReviewTitle',
+              { count: selectedCases.length },
+              selectedCases.length,
+            )
+          }}</DialogTitle
+          ><DialogDescription>{{
+            t('inboxRefinement.bulkReviewHelp')
+          }}</DialogDescription></DialogHeader
+        >
+        <p class="inbox-caption">
+          {{ t('inboxRefinement.noCustomerMessage') }}
+        </p>
+        <div class="inbox-responsive-body grid gap-4">
+          <InboxAgentSelect
+            v-if="action === 'assign'"
+            :model-value="actionValue"
+            @update:model-value="actionValue = $event ?? ''"
+            :users="agents"
+            :label="t('inboxQueue.chooseAgent')"
+            :empty-label="t('inboxQueue.chooseAgent')"
+            :disabled="saving"
+          />
+          <label v-if="action === 'tag'" class="inbox-label"
+            >{{ t('inboxQueue.chooseTag')
+            }}<select v-model="actionValue" :disabled="saving">
+              <option value="">{{ t('inboxQueue.chooseTag') }}</option>
+              <option
+                v-for="entry in tags"
+                :key="entry.name"
+                :value="entry.name"
+              >
+                {{ entry.name }}
+              </option>
+            </select></label
+          >
+          <ul class="inbox-bulk-identities">
+            <li v-for="row in selectedCases" :key="row.id">
+              <strong>{{ row.contact_name || t('inboxQueue.unnamed') }}</strong
+              ><span class="inbox-caption block">{{ row.account_name }}</span
+              ><span class="inbox-caption block break-all"
+                >{{ t('inboxQuality.caseLabel') }} {{ row.id }}</span
+              >
+            </li>
+          </ul>
+          <label
+            v-if="action === 'assign' && auth.hasPermission('teams', 'write')"
+            class="inbox-label"
+            >{{ t('inboxCapacity.override')
+            }}<input
+              v-model="overrideReason"
+              maxlength="500"
+              :disabled="saving"
+          /></label>
+          <p v-if="pager.changed.value" role="alert" class="inbox-caption">
+            {{ t('inboxDiscovery.selectionRefresh') }}
+          </p>
+        </div>
+        <DialogFooter
+          ><Button
+            variant="outline"
+            :disabled="saving"
+            @click="reviewing = false"
+            >{{ t('common.cancel') }}</Button
+          ><Button :disabled="saving || !actionReady" @click="applyBulk">{{
+            saving
+              ? t('common.loading')
+              : t(
+                  'inboxRefinement.' + action + 'Count',
+                  { count: selectedCases.length },
+                  selectedCases.length,
+                )
+          }}</Button></DialogFooter
+        >
+      </DialogContent>
+    </Dialog>
+    <Dialog v-model:open="resultsOpen"
+      ><DialogContent
+        class="inbox-ui inbox-bulk-dialog"
+        @close-auto-focus="restoreResultsFocus"
+        ><DialogHeader
+          ><DialogTitle>{{ t('inboxRefinement.bulkResults') }}</DialogTitle
+          ><DialogDescription>{{
+            t('inboxRefinement.bulkResultCounts', {
+              selected: resultCount,
+              updated: updatedCount,
+              attention: resultCount - updatedCount,
             })
-          }}
-        </summary>
-        <ul class="mt-2 text-xs">
-          <li v-for="(result, id) in results" :key="id">
-            <button
-              v-if="resultRows[id]"
-              type="button"
-              class="min-h-10 text-left underline"
-              @click="emit('open', resultRows[id]!)"
-            >
-              {{ resultContacts[id] }} · {{ resultRows[id]!.account_name }} ·
-              {{ id.slice(0, 8) }}</button
-            ><span v-else>{{ resultContacts[id] }}</span
-            >: {{ t('inboxQueue.result.' + result) }}
-          </li>
-        </ul>
-      </details>
+          }}</DialogDescription></DialogHeader
+        >
+        <div class="inbox-responsive-body">
+          <p class="mb-3 font-medium" role="status">
+            {{
+              t(
+                updatedCount === resultCount
+                  ? 'inboxRefinement.bulkComplete'
+                  : updatedCount
+                    ? 'inboxRefinement.bulkPartial'
+                    : 'inboxRefinement.bulkNone',
+              )
+            }}
+          </p>
+          <ul class="inbox-bulk-identities">
+            <li v-for="(result, id) in results" :key="id">
+              <strong>{{
+                resultRows[id]?.contact_name || t('inboxQueue.unnamed')
+              }}</strong
+              ><span class="inbox-caption block">{{
+                resultRows[id]?.account_name
+              }}</span
+              ><span class="inbox-caption block break-all"
+                >{{ t('inboxQuality.caseLabel') }} {{ id }}</span
+              >
+              <p
+                class="mt-2 text-sm"
+                :class="
+                  result === 'updated' ? 'text-foreground' : 'text-destructive'
+                "
+              >
+                {{
+                  t(
+                    result === 'unconfirmed'
+                      ? 'inboxRefinement.unconfirmedResult'
+                      : 'inboxQueue.result.' + result,
+                  )
+                }}
+              </p>
+              <Button
+                v-if="resultRows[id]"
+                variant="ghost"
+                size="sm"
+                class="mt-1"
+                @click="openResultCase(id)"
+                >{{ t('inboxRefinement.openCase') }}</Button
+              >
+            </li>
+          </ul>
+        </div>
+        <p class="inbox-caption">{{ t('inboxRefinement.bulkResultHelp') }}</p>
+        <DialogFooter
+          ><Button variant="outline" @click="resultsOpen = false">{{
+            t('common.close')
+          }}</Button></DialogFooter
+        >
+      </DialogContent></Dialog
+    >
+    <div class="inbox-queue-feed">
+      <Button
+        v-if="resultCount"
+        type="button"
+        variant="ghost"
+        size="sm"
+        class="m-2"
+        @click="resultsOpen = true"
+        >{{ t('inboxRefinement.bulkResults') }}</Button
+      >
       <p v-if="failed" role="alert" class="p-3 text-sm text-destructive">
         {{ t('inboxQueue.loadError') }}
         <button type="button" class="underline" @click="refresh">
@@ -1222,7 +1613,7 @@ async function applyBulk() {
       </div>
       <ul v-else class="inbox-list">
         <li
-          v-for="row in rows"
+          v-for="row in displayRows"
           :key="row.id"
           class="inbox-queue-row"
           :class="{
@@ -1275,14 +1666,8 @@ async function applyBulk() {
                 {{ new Date(row.last_inbound_at).toLocaleString() }}</span
               ></span
             ><span class="mt-2 flex flex-wrap gap-1.5"
-              ><span class="inbox-badge">{{
-                t('inboxWorkflow.status.' + row.status)
-              }}</span
-              ><span
-                class="inbox-badge"
-                :class="{ 'text-destructive': row.priority === 'urgent' }"
-                >{{ t('inboxWorkflow.priority.' + row.priority) }}</span
-              ></span
+              ><InboxCaseBadge :status="row.status" /><InboxCaseBadge
+                :priority="row.priority" /></span
             ><small
               v-if="!row.assignee_id && row.routing_reason"
               class="inbox-caption mt-2 block"

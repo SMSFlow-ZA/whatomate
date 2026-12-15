@@ -14,8 +14,27 @@ and type roles live in `frontend/src/assets/inbox.css`.
   Exact inbound timestamps remain available as row descriptions. Legacy target
   provenance is inside the expandable target details rather than repeated above
   every row.
-- The case toolbar groups status, priority and Resolve/Reopen. Deadline details,
+- The case toolbar labels Status and Priority and keeps Resolve separate. Resolved
+  cases offer Start new case, which creates a new case while retaining history.
+  Short explanations accompany each active status choice. Deadline details,
   activity and field editing remain separate from the message thread.
+- On small screens, the combined status/priority control opens a bottom sheet.
+  Snooze uses that same sheet; on desktop it is anchored to the case controls.
+  The selected local deadline and timezone remain visible before confirmation.
+- Activity is grouped by case, with actor, timestamp, changed values and a stable
+  case link. Resolution review identifies the customer, account and case and
+  states that resolving does not send a customer message.
+- Filters and saved views open as a sheet on mobile. Personal is the default for
+  a new saved view; team sharing requires an explicitly chosen authorised team.
+  Existing-view management is separate from saving the current filters and sort.
+- Bulk actions appear only after selecting cases. Select all covers eligible
+  cases on the current page. Review lists each case identity; results distinguish
+  updated, rejected and unconfirmed cases. Inspect unconfirmed cases before
+  trying another action; there is no automatic replay of a batch.
+- A saved case update changes its matching row without moving the queue page or
+  applying new membership/order. Refresh explicitly returns to page one. A case
+  load failure retains readable message history but holds actions and messaging
+  until Retry successfully reloads the case; retrying never replays an action.
 - A healthy update connection can use a compact, named indicator. Recovering,
   denied and pending-update states retain visible explanatory text. Connection
   status is not a guarantee that every record is current.

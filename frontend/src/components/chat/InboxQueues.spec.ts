@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   fields: vi.fn(),
   accounts: vi.fn().mockResolvedValue({ data: { data: { accounts: [] } } }),
   saveView: vi.fn(),
+  bulk: vi.fn(),
   permission: vi.fn(() => true),
   users: vi.fn().mockResolvedValue({ data: { data: { users: [] } } }),
   tags: vi.fn().mockResolvedValue({ data: { data: { tags: [] } } }),
@@ -27,6 +28,7 @@ vi.mock('@/services/inbox', () => ({
     views: mocks.views,
     fieldDefinitions: mocks.fields,
     saveView: mocks.saveView,
+    bulk: mocks.bulk,
   },
 }))
 
@@ -103,8 +105,12 @@ vi.mock('@/stores/auth', () => ({
 }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock('vue-sonner', () => ({ toast: { error: vi.fn() } }))
-vi.mock('./InboxFieldMatchers.vue', () => ({ default: { render: () => null } }))
-vi.mock('./InboxSLAIndicators.vue', () => ({ default: { render: () => null } }))
+vi.mock('./InboxFieldMatchers.vue', () => ({
+  default: { render: () => null },
+}))
+vi.mock('./InboxSLAIndicators.vue', () => ({
+  default: { render: () => null },
+}))
 
 afterEach(() => {
   for (const cleanup of discoveryCleanups.splice(0)) cleanup()
@@ -147,6 +153,22 @@ type DiscoveryQueueState = {
   refreshFromStart: () => Promise<void>
   saveView: () => Promise<void>
   pager: ReturnType<typeof useInboxQueuePage>
+  reviewing: boolean
+  resultsOpen: boolean
+  results: Record<string, string>
+  resultRows: Record<string, QueueCase>
+  displayRows: QueueCase[]
+  action: 'resolve' | 'assign' | 'tag'
+  actionValue: string
+  viewTeam: string
+  viewVisibility: string
+  editingView: boolean
+  editView: () => void
+  newView: () => void
+  selectPage: () => void
+  applyBulk: () => Promise<void>
+  reviewBulk: (action: 'resolve' | 'assign' | 'tag') => void
+  removeFilter: (entry: { key: 'status'; value: string; label: string }) => void
 }
 async function settleDiscovery() {
   for (let i = 0; i < 16; i++) {
@@ -154,11 +176,19 @@ async function settleDiscovery() {
     await nextTick()
   }
 }
-async function discoveryHarness(context = ref('discovery-user:org-a')) {
+async function discoveryHarness(
+  context = ref('discovery-user:org-a'),
+  caseUpdate = ref<QueueCase>(),
+) {
   const root = document.createElement('div')
   document.body.append(root)
   const app = createApp({
-    render: () => h(InboxQueues, { active: true, contextKey: context.value }),
+    render: () =>
+      h(InboxQueues, {
+        active: true,
+        contextKey: context.value,
+        caseUpdate: caseUpdate.value,
+      }),
   })
   const vm = app.mount(root)
   const state = (
@@ -598,4 +628,256 @@ it('restores saved queue filters only within the same user and organization cont
     localStorage.removeItem(key)
     localStorage.removeItem('inbox-navigation:quality-user:org-b')
   }
+})
+
+function reviewRow(id: string, account_id = 'account-a'): QueueCase {
+  return {
+    id,
+    account_id,
+    account_name: 'Synthetic inbox',
+    contact_id: 'contact-' + id,
+    contact_name: 'Synthetic ' + id,
+    status: 'open',
+    priority: 'normal',
+    version: 1,
+  }
+}
+function reviewDefaults(rows = [reviewRow('a'), reviewRow('b')]) {
+  discoveryDefaults()
+  mocks.bulk.mockReset()
+  mocks.queue.mockResolvedValue({
+    data: {
+      data: {
+        cases: rows,
+        has_more: true,
+        next_cursor: 'next-page',
+        queue_revision: 'revision-a',
+      },
+    },
+  })
+}
+it('reflects a saved status for the matching case without repaging or touching another account', async () => {
+  const first = reviewRow('a'),
+    second = { ...reviewRow('b', 'account-b'), contact_id: first.contact_id }
+  reviewDefaults([first, second])
+  const update = ref<QueueCase>(),
+    f = await discoveryHarness(undefined, update)
+  update.value = { ...first, status: 'resolved', version: 2 }
+  await settleDiscovery()
+  expect(f.state.displayRows.map((row) => row.status)).toEqual([
+    'resolved',
+    'open',
+  ])
+  expect(f.state.rows[0].status).toBe('open')
+  expect(f.state.pager.position.value).toBe(0)
+  expect(f.state.pager.changed.value).toBe(true)
+})
+it('retains resolved row facts after another case starts without moving the page', async () => {
+  const row = reviewRow('a')
+  reviewDefaults([row])
+  const update = ref<QueueCase>(),
+    f = await discoveryHarness(undefined, update)
+  update.value = { ...row, status: 'resolved', version: 2 }
+  await settleDiscovery()
+  update.value = { ...row, id: 'new-case', status: 'open', version: 1 }
+  await settleDiscovery()
+  expect(f.state.displayRows[0].status).toBe('resolved')
+  expect(f.state.displayRows[0].id).toBe('a')
+  f.state.selectPage()
+  await settleDiscovery()
+  expect(f.state.selected).toEqual([])
+  expect(f.state.rows[0].status).toBe('open')
+  expect(f.state.pager.position.value).toBe(0)
+  update.value = { ...row, status: 'pending', version: 1 }
+  await settleDiscovery()
+  expect(f.state.displayRows[0].status).toBe('resolved')
+})
+it('selects eligible cases on this page only and shows individual partial-success outcomes', async () => {
+  reviewDefaults([
+    reviewRow('a'),
+    reviewRow('b'),
+    { ...reviewRow('closed'), status: 'resolved' },
+  ])
+  const f = await discoveryHarness()
+  f.state.selectPage()
+  await settleDiscovery()
+  expect(f.state.selected).toEqual(['a', 'b'])
+  f.state.reviewBulk('resolve')
+  await settleDiscovery()
+  expect(f.state.reviewing).toBe(true)
+  mocks.bulk.mockResolvedValue({
+    data: {
+      data: {
+        results: [
+          { id: 'a', result: 'updated' },
+          { id: 'b', result: 'required_fields' },
+        ],
+      },
+    },
+  })
+  await f.state.applyBulk()
+  await settleDiscovery()
+  expect(mocks.bulk).toHaveBeenCalledExactlyOnceWith(
+    'resolve',
+    [
+      { id: 'a', version: 1 },
+      { id: 'b', version: 1 },
+    ],
+    '',
+    undefined,
+  )
+  expect(f.state.results).toEqual({ a: 'updated', b: 'required_fields' })
+  expect(f.state.resultsOpen).toBe(true)
+  expect(f.state.selected).toEqual([])
+  const dialog = document.querySelector('[role=dialog]')!
+  expect(dialog.textContent).toContain('inboxRefinement.bulkPartial')
+  expect(dialog.textContent).toContain('inboxQueue.result.required_fields')
+  expect(
+    [...dialog.querySelectorAll('button')].some((button) =>
+      /retry all/i.test(button.textContent ?? ''),
+    ),
+  ).toBe(false)
+  await f.state.applyBulk()
+  expect(mocks.bulk).toHaveBeenCalledTimes(1)
+})
+it('treats omitted results as unconfirmed instead of claiming full success', async () => {
+  reviewDefaults()
+  const f = await discoveryHarness()
+  f.state.selectPage()
+  await settleDiscovery()
+  mocks.bulk.mockResolvedValue({
+    data: { data: { results: [{ id: 'a', result: 'updated' }] } },
+  })
+  await f.state.applyBulk()
+  await settleDiscovery()
+  expect(f.state.results).toEqual({ a: 'updated', b: 'unconfirmed' })
+  expect(document.querySelector('[role=dialog]')?.textContent).toContain(
+    'inboxRefinement.unconfirmedResult',
+  )
+})
+it('opens the bulk menu with the keyboard and requires a separate action review', async () => {
+  reviewDefaults()
+  const f = await discoveryHarness()
+  f.state.selectPage()
+  await settleDiscovery()
+  const trigger = [
+    ...f.root.querySelectorAll<HTMLButtonElement>('button'),
+  ].find((button) =>
+    button.textContent?.includes('inboxRefinement.bulkActions'),
+  )!
+  trigger.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+  )
+  await settleDiscovery()
+  expect(document.querySelector('[role=menu]')).not.toBeNull()
+  expect(mocks.bulk).not.toHaveBeenCalled()
+})
+it('holds uncertain network outcomes for case review and does not replay the batch', async () => {
+  reviewDefaults()
+  const f = await discoveryHarness()
+  f.state.selectPage()
+  await settleDiscovery()
+  mocks.bulk.mockRejectedValue(new Error('synthetic connection loss'))
+  await f.state.applyBulk()
+  await settleDiscovery()
+  expect(f.state.results).toEqual({ a: 'unconfirmed', b: 'unconfirmed' })
+  expect(f.state.resultsOpen).toBe(true)
+  expect(f.state.selected).toEqual([])
+  await f.state.applyBulk()
+  expect(mocks.bulk).toHaveBeenCalledTimes(1)
+})
+it('erases private batch metadata when bulk access is revoked', async () => {
+  reviewDefaults()
+  const f = await discoveryHarness()
+  f.state.selectPage()
+  await settleDiscovery()
+  mocks.bulk.mockRejectedValue({
+    isAxiosError: true,
+    response: { status: 403 },
+  })
+  await f.state.applyBulk()
+  await settleDiscovery()
+  expect(f.state.rows).toEqual([])
+  expect(f.state.resultRows).toEqual({})
+  expect(f.state.resultsOpen).toBe(false)
+  expect(f.root.textContent).not.toContain('Synthetic a')
+})
+it('rejects a completed bulk response from a previous workspace context', async () => {
+  reviewDefaults()
+  const f = await discoveryHarness()
+  f.state.selectPage()
+  await settleDiscovery()
+  let finish!: (value: unknown) => void
+  mocks.bulk.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+  )
+  const pending = f.state.applyBulk()
+  f.context.value = 'discovery-user:org-b'
+  await settleDiscovery()
+  finish({ data: { data: { results: [{ id: 'a', result: 'updated' }] } } })
+  await pending
+  await settleDiscovery()
+  expect(f.state.resultRows).toEqual({})
+  expect(f.state.resultsOpen).toBe(false)
+})
+it('defaults new views to Personal and preserves the team when editing an existing view', async () => {
+  reviewDefaults()
+  const f = await discoveryHarness()
+  expect(f.state.viewVisibility).toBe('personal')
+  f.state.views = [
+    {
+      id: 'team-view',
+      owner_id: 'viewer',
+      name: 'Shared scope',
+      team_id: 'team-a',
+      filters: { queue: 'mine' },
+      capabilities: { edit: true, remove: false, share: false },
+    },
+  ]
+  f.state.activeView = 'team-view'
+  f.state.chooseView()
+  f.state.editView()
+  expect(f.state.viewTeam).toBe('team-a')
+  expect(f.state.editingView).toBe(true)
+  f.state.newView()
+  expect(f.state.viewTeam).toBe('')
+  expect(f.state.viewVisibility).toBe('personal')
+  expect(f.state.editingView).toBe(false)
+})
+it('removes a quick filter without weakening fixed scopes or changing Any predicates', async () => {
+  reviewDefaults()
+  const f = await discoveryHarness()
+  const predicates: NonNullable<InboxFilters['predicates']> = [
+    { field: 'priority', operator: 'eq', value: 'high' },
+    { field: 'status', operator: 'eq', value: 'pending' },
+  ]
+  f.state.filters = {
+    queue: 'mine',
+    account_id: 'account-a',
+    team_id: 'team-a',
+    status: 'open',
+    match: 'any',
+    predicates,
+  }
+  await settleDiscovery()
+  f.state.removeFilter({ key: 'status', value: 'open', label: 'Open' })
+  expect(f.state.filters).toMatchObject({
+    account_id: 'account-a',
+    team_id: 'team-a',
+    match: 'any',
+    predicates,
+  })
+  expect(f.state.filters.status).toBeUndefined()
+})
+it('prevents programmatic bulk execution for a read-only agent', async () => {
+  reviewDefaults()
+  mocks.permission.mockImplementation(() => false)
+  const f = await discoveryHarness()
+  f.state.selected = ['a']
+  await settleDiscovery()
+  await f.state.applyBulk()
+  expect(mocks.bulk).not.toHaveBeenCalled()
 })

@@ -202,17 +202,21 @@ const restoreDialogFocus = useInboxDialogFocus(open)
           )
         }}</DialogDescription></DialogHeader
       >
-      <p v-if="!loading && caseId" class="inbox-caption">
-        {{
-          [
-            context.contact,
-            context.account,
-            t('inboxQuality.caseLabel') + ' ' + caseId.slice(0, 8),
-          ]
-            .filter(Boolean)
-            .join(' · ')
-        }}
-      </p>
+      <dl v-if="!loading && caseId" class="inbox-identity-summary">
+        <div>
+          <dt>{{ t('inboxRefinement.customer') }}</dt>
+          <dd>{{ context.contact || t('inboxQueue.unnamed') }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('inboxQueue.account') }}</dt>
+          <dd>{{ context.account }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('inboxQuality.caseLabel') }}</dt>
+          <dd class="break-all">{{ caseId }}</dd>
+        </div>
+      </dl>
+      <p class="inbox-caption">{{ t('inboxRefinement.noCustomerMessage') }}</p>
       <p v-if="loading" role="status">{{ t('common.loading') }}</p>
       <div v-if="error" role="alert" class="inbox-notice">
         <p>{{ error }}</p>
@@ -297,7 +301,7 @@ const restoreDialogFocus = useInboxDialogFocus(open)
             t(
               missing.length
                 ? 'inboxQuality.saveResolve'
-                : 'inboxQueue.resolve',
+                : 'inboxRefinement.resolveCase',
             )
           }}</Button
         ></DialogFooter

@@ -15,6 +15,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   'update:modelValue': [value: InboxQueueDiscovery]
+  close: []
 }>()
 const { t } = useI18n()
 const id = useId(),
@@ -29,12 +30,16 @@ const zones = [
     Intl as typeof Intl & { supportedValuesOf?: (key: string) => string[] }
   ).supportedValuesOf?.('timeZone') ?? ['Africa/Johannesburg']),
 ]
-function cancel() {
+function resetDraft() {
   draft.value = { ...initial.value.draft }
   exact.value = initial.value.exact
   error.value = ''
 }
-watch(() => props.modelValue, cancel, { deep: true })
+watch(() => props.modelValue, resetDraft, { deep: true })
+function cancel() {
+  resetDraft()
+  emit('close')
+}
 function replaceExact() {
   draft.value = emptyInboxDates(draft.value.timezone)
   exact.value = false
@@ -46,6 +51,7 @@ function apply() {
   try {
     emit('update:modelValue', applyInboxDates(draft.value, props.modelValue))
     error.value = ''
+    emit('close')
   } catch (cause) {
     error.value = ['timezone', 'range', 'skippedDay'].includes(
       (cause as Error).message,
@@ -174,7 +180,7 @@ function reset() {
       >
         {{ t('inboxDiscovery.error.' + error) }}
       </p>
-      <div class="flex flex-wrap gap-2">
+      <div class="inbox-date-actions flex flex-wrap gap-2">
         <Button type="submit" size="sm" :disabled="disabled">{{
           t('inboxDiscovery.applyDates')
         }}</Button

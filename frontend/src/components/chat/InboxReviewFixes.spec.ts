@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   report: vi.fn(),
   workload: vi.fn(),
   conversation: vi.fn(),
+  updateCase: vi.fn(),
   createField: vi.fn(),
   accounts: vi.fn(),
   teams: vi.fn(),
@@ -26,6 +27,8 @@ const mocks = vi.hoisted(() => ({
   capacity: vi.fn(),
   setCapacity: vi.fn(),
   history: vi.fn(),
+  routeQuery: {} as Record<string, string>,
+  routerReplace: vi.fn(),
 }))
 vi.mock('@/services/inbox', () => ({
   inboxService: {
@@ -33,6 +36,7 @@ vi.mock('@/services/inbox', () => ({
     slaReport: mocks.report,
     workload: mocks.workload,
     conversation: mocks.conversation,
+    update: mocks.updateCase,
     createFieldDefinition: mocks.createField,
     fieldDefinitions: mocks.fields,
     capacityPresets: mocks.presets,
@@ -47,7 +51,9 @@ vi.mock('@/services/inbox', () => ({
 vi.mock('@/components/settings/InboxRoutingPolicies.vue', () => ({
   default: { template: '<div />' },
 }))
-vi.mock('@/services/api', () => ({ accountsService: { list: mocks.accounts } }))
+vi.mock('@/services/api', () => ({
+  accountsService: { list: mocks.accounts },
+}))
 vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({ hasPermission: () => true }),
 }))
@@ -62,7 +68,8 @@ vi.mock('vue-i18n', () => ({
 }))
 vi.mock('vue-router', async (original) => ({
   ...(await original<object>()),
-  useRoute: () => ({ query: {} }),
+  useRoute: () => ({ query: mocks.routeQuery }),
+  useRouter: () => ({ replace: mocks.routerReplace }),
   onBeforeRouteLeave: vi.fn(),
   onBeforeRouteUpdate: vi.fn(),
 }))
@@ -88,6 +95,7 @@ afterEach(() => {
   app?.unmount()
   root?.remove()
   vi.clearAllMocks()
+  mocks.routeQuery = {}
   vi.useRealTimers()
 })
 const emptyReport = {
@@ -485,4 +493,169 @@ it('clears workload rows and totals when scope changes and never labels pending 
   expect(state.failed).toBe(true)
   expect(root.textContent).not.toContain('inboxReview.workloadSummary')
   expect(root.textContent).not.toContain('inboxUX.capacityEmptyHelp')
+})
+
+const lifecycleCase = (status: 'open' | 'resolved' = 'open') => ({
+  id: 'case-original',
+  contact_id: 'contact-a',
+  account_id: 'account-a',
+  status,
+  priority: 'normal',
+  version: 2,
+})
+it('labels a failed current-case load truthfully and retries reads without replaying actions', async () => {
+  const contexts: { readOnly: boolean; state?: string }[] = []
+  mocks.conversation.mockRejectedValueOnce(new Error('synthetic outage'))
+  const state = mount(InboxCaseActions, {
+    accountId: 'account-a',
+    contactId: 'contact-a',
+    canWrite: true,
+    onContext: (value: { readOnly: boolean; state?: string }) =>
+      contexts.push(value),
+  })
+  await settle()
+  expect(state.failed).toBe(true)
+  expect(root.textContent).toContain('inboxRefinement.caseLoadTitle')
+  expect(root.textContent).not.toContain('inboxFollowup.historyReadOnly')
+  expect(contexts.at(-1)).toMatchObject({ readOnly: true, state: 'failed' })
+  mocks.conversation.mockResolvedValue({
+    data: { data: { case: lifecycleCase(), activity: [], read_only: false } },
+  })
+  await state.load()
+  await settle()
+  expect(state.failed).toBe(false)
+  expect(contexts.at(-1)).toMatchObject({ readOnly: false, state: 'ready' })
+  expect(mocks.updateCase).not.toHaveBeenCalled()
+})
+it('shows labelled controls and never offers Resolved as an unconfirmed status choice', async () => {
+  mocks.conversation.mockResolvedValue({
+    data: { data: { case: lifecycleCase(), activity: [] } },
+  })
+  mount(InboxCaseActions, {
+    accountId: 'account-a',
+    contactId: 'contact-a',
+    canWrite: true,
+  })
+  await settle()
+  expect(root.textContent).toContain('inboxRefinement.statusLabel')
+  expect(root.textContent).toContain('inboxRefinement.priorityLabel')
+  const status = root.querySelector<HTMLElement>(
+    '[role=combobox][aria-label="inboxWorkflow.caseStatus"]',
+  )!
+  status.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+  )
+  await settle()
+  const choices = [...document.querySelectorAll('[role=option]')]
+  expect(choices.length).toBe(4)
+  expect(document.body.textContent).toContain(
+    'inboxRefinement.statusHint.pending',
+  )
+  expect(
+    choices.map((choice) => choice.getAttribute('data-value')),
+  ).not.toContain('resolved')
+})
+it('keeps the snooze form open after the status menu restores focus', async () => {
+  mocks.conversation.mockResolvedValue({
+    data: { data: { case: lifecycleCase(), activity: [] } },
+  })
+  mount(InboxCaseActions, {
+    accountId: 'account-a',
+    contactId: 'contact-a',
+    canWrite: true,
+  })
+  await settle()
+  root
+    .querySelector<HTMLElement>(
+      '[role=combobox][aria-label="inboxWorkflow.caseStatus"]',
+    )!
+    .dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+    )
+  await settle()
+  const option = [
+    ...document.querySelectorAll<HTMLElement>('[role=option]'),
+  ].find((item) => item.textContent?.includes('inboxWorkflow.status.snoozed'))!
+  option.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+  )
+  await settle()
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  expect(
+    document.querySelector(
+      '[role=dialog][aria-label="inboxRefinement.snoozeCase"]',
+    ),
+  ).not.toBeNull()
+  expect(mocks.updateCase).not.toHaveBeenCalled()
+})
+it('uses Start new case for resolved work while preserving the existing update contract and historical object', async () => {
+  const closed = lifecycleCase('resolved')
+  mocks.conversation.mockResolvedValue({
+    data: { data: { case: closed, activity: [] } },
+  })
+  mount(InboxCaseActions, {
+    accountId: 'account-a',
+    contactId: 'contact-a',
+    canWrite: true,
+  })
+  await settle()
+  expect(
+    root.querySelector(
+      '[role=combobox][aria-label="inboxWorkflow.caseStatus"]',
+    ),
+  ).toBeNull()
+  const button = [...root.querySelectorAll('button')].find((button) =>
+    button.textContent?.includes('inboxRefinement.startNewCase'),
+  )!
+  const fresh = { ...lifecycleCase(), id: 'new-case', version: 1 }
+  mocks.updateCase.mockResolvedValue({ data: { data: { case: fresh } } })
+  mocks.conversation.mockResolvedValue({
+    data: { data: { case: fresh, activity: [] } },
+  })
+  button.click()
+  await settle()
+  expect(mocks.updateCase).toHaveBeenCalledWith('account-a', 'contact-a', {
+    case_id: 'case-original',
+    version: 2,
+    status: 'open',
+  })
+  expect(closed).toMatchObject({ id: 'case-original', status: 'resolved' })
+})
+it('opens the newly created case when starting from a resolved case link', async () => {
+  mocks.routeQuery = { case_id: 'case-original', inbox_account_id: 'account-a' }
+  mocks.conversation.mockResolvedValue({
+    data: { data: { case: lifecycleCase('resolved'), activity: [] } },
+  })
+  const state = mount(InboxCaseActions, {
+    accountId: 'account-a',
+    contactId: 'contact-a',
+    canWrite: true,
+  })
+  await settle()
+  mocks.updateCase.mockResolvedValue({
+    data: {
+      data: { case: { ...lifecycleCase(), id: 'case-new', version: 1 } },
+    },
+  })
+  await state.update({ status: 'open' })
+  await settle()
+  expect(mocks.routerReplace).toHaveBeenCalledExactlyOnceWith({
+    query: { case_id: 'case-new', inbox_account_id: 'account-a' },
+  })
+  expect(mocks.conversation).toHaveBeenCalledTimes(1)
+})
+it('does not let the secondary history panel override the main composer context', async () => {
+  const context = vi.fn()
+  mocks.conversation.mockResolvedValue({
+    data: { data: { case: lifecycleCase(), activity: [], read_only: false } },
+  })
+  mount(InboxCaseActions, {
+    accountId: 'account-a',
+    contactId: 'contact-a',
+    canWrite: true,
+    history: true,
+    onContext: context,
+  })
+  await settle()
+  expect(context).not.toHaveBeenCalled()
 })
