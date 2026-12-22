@@ -20,6 +20,100 @@ const settle = async () => {
     await nextTick()
   }
 }
+
+it('saves explicit No and numeric zero without treating either as unanswered', async () => {
+  mock.requirements.mockResolvedValue({
+    data: {
+      data: {
+        case_id: 'case-a',
+        version: 3,
+        contact_name: 'Example customer',
+        account_name: 'Example inbox',
+        missing_fields: [
+          {
+            id: 'approved',
+            scope: 'case',
+            label: 'Ready to close',
+            kind: 'boolean',
+            can_edit: true,
+          },
+          {
+            id: 'amount',
+            scope: 'contact',
+            label: 'Order amount',
+            kind: 'number',
+            can_edit: true,
+          },
+        ],
+      },
+    },
+  })
+  mock.resolve.mockResolvedValue({
+    data: { data: { case: { id: 'case-a', status: 'resolved' } } },
+  })
+  await mount()
+  const answer = document.querySelector<HTMLSelectElement>('#resolve-approved')!
+  answer.value = 'false'
+  answer.dispatchEvent(new Event('change'))
+  const amount = document.querySelector<HTMLInputElement>('#resolve-amount')!
+  amount.value = '0'
+  amount.dispatchEvent(new Event('input'))
+  await settle()
+  expect(answer.checkValidity()).toBe(true)
+  expect(amount.checkValidity()).toBe(true)
+  expect(amount.getAttribute('inputmode')).toBe('decimal')
+  document
+    .querySelector('#inbox-resolution-form')!
+    .dispatchEvent(new Event('submit', { cancelable: true }))
+  await settle()
+  expect(mock.resolve).toHaveBeenCalledWith(
+    'account-a',
+    'contact-a',
+    'case-a',
+    3,
+    [
+      { definition_id: 'approved', value: false },
+      { definition_id: 'amount', value: 0 },
+    ],
+  )
+})
+
+it('shows the authorised handoff and cannot save a restricted required contact field', async () => {
+  mock.requirements.mockResolvedValue({
+    data: {
+      data: {
+        case_id: 'case-a',
+        version: 1,
+        missing_fields: [
+          {
+            id: 'restricted',
+            scope: 'contact',
+            label: 'Verified details',
+            kind: 'text',
+            can_edit: false,
+            handoff:
+              'Ask an authorised supervisor to complete this contact field.',
+          },
+        ],
+      },
+    },
+  })
+  await mount()
+  expect(document.body.textContent).toContain('Ask an authorised supervisor')
+  expect(document.querySelector('#resolve-restricted')).toBeNull()
+  expect(
+    (
+      document.querySelector(
+        'button[form="inbox-resolution-form"]',
+      ) as HTMLButtonElement
+    ).disabled,
+  ).toBe(true)
+  document
+    .querySelector('#inbox-resolution-form')!
+    .dispatchEvent(new Event('submit', { cancelable: true }))
+  await settle()
+  expect(mock.resolve).not.toHaveBeenCalled()
+})
 let app: ReturnType<typeof createApp> | undefined, root: HTMLElement | undefined
 afterEach(() => {
   app?.unmount()

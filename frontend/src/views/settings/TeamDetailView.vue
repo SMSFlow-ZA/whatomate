@@ -374,7 +374,7 @@ onMounted(async () => {
     </Card>
 
     <!-- Activity Log -->
-    <InboxTeamCapacity v-if="team && !isNew" :team="team.id" :can-write="canWrite" />
+    <InboxTeamCapacity v-if="team && !isNew" :team="team.id" :team-name="team.name" :can-write="canWrite" />
     <AuditLogPanel
       v-if="team && !isNew"
       resource-type="team"

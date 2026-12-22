@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import '@/assets/inbox.css'
-import InboxLiveStatus from '@/components/shared/InboxLiveStatus.vue'
+import InboxRefreshStatus from '@/components/shared/InboxRefreshStatus.vue'
+import InboxAvailabilityBadge from '@/components/shared/InboxAvailabilityBadge.vue'
 import { useInboxLive } from '@/composables/useInboxLive'
 import { isInboxAccessFailure } from '@/lib/inboxAccess'
 import { UsersRound } from 'lucide-vue-next'
@@ -18,6 +19,7 @@ import { inboxService, type InboxCapacity } from '@/services/inbox'
 
 const props = defineProps<{
   team: string
+  teamName?: string
   account?: string
   canWrite?: boolean
 }>()
@@ -35,6 +37,16 @@ const settingsFailed = ref(false)
 const accountsFailed = ref(false)
 const lastUpdated = ref('')
 const originalLimits = new Map<string, number>()
+const saveErrors = ref<Record<string, string>>({})
+function invalidLimit(value: number) {
+  return !Number.isInteger(value) || value < 0 || value > 10000
+}
+function limitChanged(row: InboxCapacity) {
+  return (
+    originalLimits.has(row.agent_id) &&
+    row.max_active !== originalLimits.get(row.agent_id)
+  )
+}
 const unsavedLimits = computed(
   () =>
     !!props.canWrite &&
@@ -98,6 +110,13 @@ async function load() {
   }
 }
 async function save(row: InboxCapacity) {
+  if (
+    !props.canWrite ||
+    busy.value ||
+    loadFailed.value ||
+    invalidLimit(row.max_active)
+  )
+    return
   const action = ++saveSequence,
     selectedTeam = props.team,
     selectedAccount = account.value
@@ -106,6 +125,7 @@ async function save(row: InboxCapacity) {
     selectedTeam === props.team &&
     selectedAccount === account.value
   busy.value = row.agent_id
+  delete saveErrors.value[row.agent_id]
   try {
     await inboxService.setTeamCapacity(
       selectedTeam,
@@ -120,6 +140,7 @@ async function save(row: InboxCapacity) {
   } catch (error) {
     if (!current()) return
     if (isInboxAccessFailure(error)) clearPrivateCapacity()
+    else saveErrors.value[row.agent_id] = t('inboxCapacity.saveError')
     toast.error(t('inboxCapacity.saveError'))
   } finally {
     if (current()) busy.value = ''
@@ -136,6 +157,7 @@ watch([account, () => props.team], () => {
   busy.value = ''
   rows.value = []
   originalLimits.clear()
+  saveErrors.value = {}
   void load()
 })
 async function initialize() {
@@ -193,6 +215,7 @@ function clearPrivateCapacity() {
   rows.value = []
   originalLimits.clear()
   lastUpdated.value = ''
+  saveErrors.value = {}
   loading.value = false
   busy.value = ''
   enabled.value = false
@@ -253,23 +276,19 @@ const live = useInboxLive(
     <div class="inbox-subsection">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h3 class="inbox-section-heading">{{ t('inboxCapacity.title') }}</h3>
-        <InboxLiveStatus
+        <InboxRefreshStatus
           :state="live.state.value"
           :pending="live.pending.value"
+          :updated="lastUpdated"
+          :failed="loadFailed"
+          :busy="loading || !!busy"
+          :disabled="!account"
+          @refresh="load"
         />
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          :disabled="loading || !!busy || !account"
-          @click="load"
-          >{{ t('inboxQuality.refresh') }}</Button
-        >
       </div>
-      <p v-if="lastUpdated" class="inbox-caption mt-1" role="status">
-        {{ t('inboxQuality.lastUpdated', { time: lastUpdated }) }}
-      </p>
       <p class="inbox-caption mt-1">{{ t('inboxUX.capacityDescription') }}</p>
+      <p class="inbox-information mt-4">{{ t('inboxReview.capacityRules') }}</p>
+      <p class="inbox-caption mt-2">{{ t('inboxReview.availabilityHelp') }}</p>
       <label
         v-if="props.account === undefined"
         class="inbox-label mt-4 max-w-sm"
@@ -298,12 +317,12 @@ const live = useInboxLive(
     >
       {{ t('common.loading') }}
     </p>
-    <div v-else-if="!rows.length" class="inbox-empty">
+    <div v-else-if="!rows.length && !loadFailed" class="inbox-empty">
       <UsersRound class="h-7 w-7" aria-hidden="true" />
       <h3>{{ t('inboxUX.capacityEmpty') }}</h3>
       <p>{{ t('inboxUX.capacityEmptyHelp') }}</p>
     </div>
-    <div v-else class="inbox-table-wrap">
+    <div v-else-if="rows.length" class="inbox-table-wrap">
       <table class="inbox-table inbox-capacity-table">
         <thead>
           <tr>
@@ -314,30 +333,34 @@ const live = useInboxLive(
         </thead>
         <tbody>
           <tr v-for="row in rows" :key="row.agent_id">
-            <td>
+            <td class="inbox-capacity-agent">
               <p class="font-medium">
                 {{ row.name
                 }}<span v-if="row.inactive" class="inbox-caption block">{{
                   t('inboxQuality.inactiveAgent')
                 }}</span>
               </p>
-              <span class="inbox-caption">{{
-                t(
-                  row.available
-                    ? 'inboxCapacity.available'
-                    : 'inboxCapacity.unavailable',
-                )
-              }}</span>
+              <InboxAvailabilityBadge :available="row.available" />
               <InboxAssignmentRate :row="row" />
             </td>
-            <td class="tabular-nums">{{ row.active }}</td>
-            <td>
+            <td class="inbox-capacity-active">
+              <span class="inbox-mobile-label inbox-caption">{{
+                t('inboxUX.capacityActive')
+              }}</span
+              ><strong class="inbox-capacity-value tabular-nums">{{
+                row.active
+              }}</strong>
+            </td>
+            <td class="inbox-capacity-limit">
               <form
                 v-if="canWrite"
-                class="flex items-center gap-2"
+                class="inbox-capacity-limit-form"
                 @submit.prevent="save(row)"
               >
                 <label
+                  ><span class="inbox-mobile-label inbox-caption">{{
+                    t('inboxUX.capacityLimit')
+                  }}</span
                   ><span class="sr-only">{{
                     t('inboxCapacity.limit', { name: row.name })
                   }}</span
@@ -347,17 +370,59 @@ const live = useInboxLive(
                     type="number"
                     min="0"
                     max="10000"
+                    step="1"
+                    inputmode="numeric"
                     required
-                    :disabled="!!busy" /></label
+                    :aria-describedby="
+                      'capacity-help-' +
+                      row.agent_id +
+                      (saveErrors[row.agent_id] || invalidLimit(row.max_active)
+                        ? ' capacity-error-' + row.agent_id
+                        : '')
+                    "
+                    :aria-invalid="
+                      invalidLimit(row.max_active) || !!saveErrors[row.agent_id]
+                    "
+                    :disabled="!!busy || loadFailed"
+                    @input="delete saveErrors[row.agent_id]"
+                  /><span
+                    :id="'capacity-help-' + row.agent_id"
+                    class="inbox-caption"
+                    >{{ t('inboxReview.unlimitedInput') }}</span
+                  ></label
                 ><Button
                   size="sm"
                   variant="outline"
                   type="submit"
-                  :disabled="!!busy"
+                  :disabled="
+                    !!busy ||
+                    loadFailed ||
+                    invalidLimit(row.max_active) ||
+                    !limitChanged(row)
+                  "
                   >{{ t('common.save') }}</Button
                 >
               </form>
-              <span v-else>{{
+              <p
+                v-if="canWrite && limitChanged(row)"
+                class="inbox-caption mt-1"
+                role="status"
+              >
+                {{ t('inboxReview.unsavedLimit') }}
+              </p>
+              <p
+                v-if="saveErrors[row.agent_id] || invalidLimit(row.max_active)"
+                :id="'capacity-error-' + row.agent_id"
+                role="alert"
+                class="text-sm text-destructive mt-1"
+              >
+                {{
+                  invalidLimit(row.max_active)
+                    ? t('inboxReview.limitRange')
+                    : saveErrors[row.agent_id]
+                }}
+              </p>
+              <span v-if="!canWrite">{{
                 row.max_active || t('inboxCapacity.unlimited')
               }}</span>
             </td>
@@ -370,21 +435,22 @@ const live = useInboxLive(
       v-if="canWrite && account && rows.length"
       :team="team"
       :account="account"
+      :account-name="
+        accounts.find((item) => item.id === account)?.name || account
+      "
+      :team-name="teamName"
       :agents="rows.map((row) => row.agent_id)"
       @applied="presetApplied()"
     />
-    <InboxRoutingPolicies
-      v-if="account"
-      ref="routingEditor"
-      :team="team"
-      :account="account"
-      :agents="rows"
-      :can-write="canWrite"
-      :blocked="unsavedLimits"
-      @applied="presetApplied()"
-    />
-    <p v-if="account && rows.length" class="inbox-subsection inbox-caption">
-      {{ t('inboxUX.capacityLimitHelp') }}
-    </p>
   </section>
+  <InboxRoutingPolicies
+    v-if="enabled && account"
+    ref="routingEditor"
+    :team="team"
+    :account="account"
+    :agents="rows"
+    :can-write="canWrite"
+    :blocked="unsavedLimits"
+    @applied="presetApplied()"
+  />
 </template>

@@ -236,6 +236,9 @@ defineExpose({ requestLeave: requestDiscard, hasDraft: () => dirty.value })
       <li v-for="d in visible" :key="d.id" class="grid gap-1">
         <label class="inbox-field-label" :for="'field-input-' + d.id"
           >{{ d.label }}
+          <small v-if="!canWrite && !d.archived_at">
+            · {{ t('inboxReview.readOnly') }}</small
+          >
           <small v-if="d.required_on_resolve && !d.archived_at">
             · {{ t('inboxFields.required') }}</small
           ><small v-if="d.archived_at">
@@ -267,7 +270,12 @@ defineExpose({ requestLeave: requestDiscard, hasDraft: () => dirty.value })
           <InboxFieldInput
             :id="'field-input-' + d.id"
             :definition="d"
-            :aria-describedby="'field-help-' + d.id"
+            :aria-describedby="
+              'field-help-' +
+              d.id +
+              (errors[d.id] ? ' field-error-' + d.id : '')
+            "
+            :aria-invalid="!!errors[d.id]"
             :model-value="values[d.id] ?? null"
             :disabled="!!d.archived_at || !canWrite || !!busy"
             @update:model-value="(value) => update(d.id, value)"
@@ -299,7 +307,12 @@ defineExpose({ requestLeave: requestDiscard, hasDraft: () => dirty.value })
             >
           </div>
         </form>
-        <p v-if="errors[d.id]" role="alert" class="text-sm text-destructive">
+        <p
+          v-if="errors[d.id]"
+          :id="'field-error-' + d.id"
+          role="alert"
+          class="text-sm text-destructive"
+        >
           {{ errors[d.id] }}
         </p>
       </li>

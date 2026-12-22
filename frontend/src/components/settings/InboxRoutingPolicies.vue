@@ -567,7 +567,10 @@ function restoreDialogFocus(event: Event) {
 </script>
 
 <template>
-  <section class="inbox-subsection" aria-labelledby="routing-policy-heading">
+  <section
+    class="inbox-ui inbox-panel inbox-subsection mt-4"
+    aria-labelledby="routing-policy-heading"
+  >
     <UnsavedChangesDialog
       :open="discardOpen"
       @leave="confirmDiscard"
@@ -603,7 +606,7 @@ function restoreDialogFocus(event: Event) {
       }}</Button>
     </div>
     <template v-else>
-      <p class="mt-3 text-sm">
+      <p class="inbox-applied-routing mt-3 text-sm">
         <span class="font-medium">{{ t('inboxRouting.current') }}:</span>
         {{
           configuration
@@ -651,7 +654,9 @@ function restoreDialogFocus(event: Event) {
               </option>
             </select></label
           >
-          <div class="flex flex-wrap items-center gap-2 sm:contents">
+          <div
+            class="inbox-routing-actions flex flex-wrap items-center gap-2 sm:contents"
+          >
             <Button
               id="routing-policy-new"
               variant="outline"
@@ -669,13 +674,14 @@ function restoreDialogFocus(event: Event) {
                 t('common.edit')
               }}</Button
             ><Button
-              variant="ghost"
-              size="icon"
+              variant="outline"
               :aria-label="t('inboxRouting.archive')"
               :disabled="busy || !chosen"
               @click="askArchive"
-              ><Archive class="h-4 w-4" aria-hidden="true"
-            /></Button>
+              ><Archive class="mr-1.5 h-4 w-4" aria-hidden="true" />{{
+                t('inboxRouting.archive')
+              }}</Button
+            >
           </div>
         </div>
         <p

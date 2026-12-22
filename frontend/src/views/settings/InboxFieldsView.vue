@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useInboxViewerContext } from '@/composables/useInboxViewerContext'
 import InboxFieldRequirement from '@/components/settings/InboxFieldRequirement.vue'
+import InboxFieldScope from '@/components/shared/InboxFieldScope.vue'
 import InboxIntakeMappings from '@/components/settings/InboxIntakeMappings.vue'
 import { useInboxDraftGuard } from '@/composables/useInboxDraftGuard'
 import UnsavedChangesDialog from '@/components/shared/UnsavedChangesDialog.vue'
@@ -402,44 +403,85 @@ onUnmounted(() => {
                 >
               </div>
               <div class="inbox-panel">
-                <ul v-if="filtered.length" class="inbox-list">
-                  <li v-for="d in filtered" :key="d.id" class="inbox-list-row">
-                    <div class="inbox-list-copy">
-                      <p class="inbox-list-title">{{ d.label }}</p>
-                      <p class="inbox-caption mt-1">{{ d.key }}</p>
-                    </div>
-                    <span class="inbox-badge">{{
-                      t('inboxFields.scope.' + d.scope)
-                    }}</span
-                    ><span class="inbox-caption min-w-20">{{
-                      t('inboxFields.kind.' + d.kind)
-                    }}</span
-                    ><span
-                      v-if="d.required_on_resolve && !d.archived_at"
-                      class="inbox-badge"
-                      >{{ t('inboxFields.required') }}</span
-                    >
-                    <span
-                      v-if="d.conditional_required && !d.archived_at"
-                      class="inbox-badge"
-                      >{{ t('inboxIntake.conditional') }}</span
-                    >
-                    <div v-if="canWrite && !d.archived_at" class="flex gap-1">
-                      <Button variant="outline" size="sm" @click="begin(d)"
-                        ><Pencil
-                          class="mr-1.5 h-3.5 w-3.5"
-                          aria-hidden="true"
-                        />{{ t('common.edit') }}</Button
-                      ><Button
-                        variant="ghost"
-                        size="icon"
-                        :aria-label="t('inboxFields.archive') + ' ' + d.label"
-                        @click="archive = d"
-                        ><Archive class="h-4 w-4" aria-hidden="true"
-                      /></Button>
-                    </div>
-                  </li>
-                </ul>
+                <div v-if="filtered.length" class="inbox-table-wrap">
+                  <table class="inbox-table inbox-fields-table">
+                    <caption class="sr-only">
+                      {{
+                        t('inboxFields.title')
+                      }}
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">{{ t('inboxReview.fieldNameKey') }}</th>
+                        <th scope="col">{{ t('inboxFields.appliesTo') }}</th>
+                        <th scope="col">{{ t('inboxFields.type') }}</th>
+                        <th scope="col">{{ t('common.actions') }}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="d in filtered" :key="d.id">
+                        <td>
+                          <p class="inbox-list-title">{{ d.label }}</p>
+                          <p class="inbox-caption mt-1">{{ d.key }}</p>
+                          <span
+                            v-if="d.required_on_resolve && !d.archived_at"
+                            class="inbox-badge"
+                            >{{ t('inboxFields.required') }}</span
+                          >
+                          <span
+                            v-if="d.conditional_required && !d.archived_at"
+                            class="inbox-badge"
+                            >{{ t('inboxIntake.conditional') }}</span
+                          >
+                        </td>
+                        <td>
+                          <span class="inbox-mobile-label inbox-caption">{{
+                            t('inboxFields.appliesTo')
+                          }}</span
+                          ><InboxFieldScope :scope="d.scope" />
+                        </td>
+                        <td>
+                          <span class="inbox-mobile-label inbox-caption">{{
+                            t('inboxFields.type')
+                          }}</span
+                          >{{ t('inboxFields.kind.' + d.kind) }}
+                        </td>
+                        <td>
+                          <div
+                            v-if="canWrite && !d.archived_at"
+                            class="flex gap-1"
+                          >
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              @click="begin(d)"
+                              ><Pencil
+                                class="mr-1.5 h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />{{ t('common.edit') }}</Button
+                            ><Button
+                              variant="ghost"
+                              size="icon"
+                              :aria-label="
+                                t('inboxFields.archive') + ' ' + d.label
+                              "
+                              :title="t('inboxFields.archive') + ' ' + d.label"
+                              @click="archive = d"
+                              ><Archive class="h-4 w-4" aria-hidden="true"
+                            /></Button>
+                          </div>
+                          <span v-else class="inbox-caption">{{
+                            t(
+                              d.archived_at
+                                ? 'inboxFields.archived'
+                                : 'inboxReview.readOnly',
+                            )
+                          }}</span>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
                 <div v-else class="inbox-empty">
                   <ListFilter class="h-8 w-8" aria-hidden="true" />
                   <h2>
@@ -535,14 +577,28 @@ onUnmounted(() => {
                         ></label
                       ><label class="inbox-label"
                         >{{ t('inboxFields.appliesTo')
-                        }}<select v-model="form.scope" :disabled="!!selected">
+                        }}<select
+                          v-model="form.scope"
+                          :disabled="!!selected"
+                          aria-describedby="inbox-field-scope-help"
+                        >
                           <option value="case">
                             {{ t('inboxFields.scope.case') }}
                           </option>
                           <option value="contact">
                             {{ t('inboxFields.scope.contact') }}
-                          </option>
-                        </select></label
+                          </option></select
+                        ><span
+                          id="inbox-field-scope-help"
+                          class="inbox-caption"
+                          >{{
+                            t(
+                              form.scope === 'case'
+                                ? 'inboxReview.caseScopeHelp'
+                                : 'inboxReview.contactScopeHelp',
+                            )
+                          }}</span
+                        ></label
                       ><label class="inbox-label"
                         >{{ t('inboxFields.type')
                         }}<select v-model="form.kind" :disabled="!!selected">
@@ -556,14 +612,19 @@ onUnmounted(() => {
                         </select></label
                       >
                     </div>
-                    <label v-if="!selected" class="inbox-check mt-4"
+                    <div v-if="!selected" class="inbox-generated-key mt-4">
+                      <span class="inbox-caption">{{
+                        t('inboxReview.generatedKey')
+                      }}</span
+                      ><code>{{
+                        form.key || t('inboxReview.generatedKeyEmpty')
+                      }}</code>
+                    </div>
+                    <label v-if="!selected" class="inbox-check mt-3"
                       ><input v-model="advancedKey" type="checkbox" />{{
                         t('inboxQuality.advancedKey')
                       }}
-                      <span v-if="!advancedKey" class="inbox-caption">{{
-                        form.key
-                      }}</span></label
-                    >
+                    </label>
                     <label class="inbox-label mt-4"
                       >{{ t('inboxQuality.fieldHelpText')
                       }}<textarea
@@ -572,7 +633,7 @@ onUnmounted(() => {
                         maxlength="1000"
                       />
                     </label>
-                    <p class="inbox-caption mt-2">
+                    <p v-if="form.kind !== 'select'" class="inbox-caption mt-2">
                       {{
                         t(
                           form.kind === 'email'
@@ -601,12 +662,13 @@ onUnmounted(() => {
                         rows="5"
                         required
                         :disabled="!!selected"
-                      /><span class="inbox-caption">{{
-                        t('inboxUX.fieldOptionsHelp')
-                      }}</span></label
-                    >
+                      />
+                    </label>
                     <p id="inbox-choice-help" class="inbox-caption">
                       {{ t('inboxReview.choiceHelp') }}
+                    </p>
+                    <p class="inbox-warning" role="note">
+                      {{ t('inboxReview.choicesLocked') }}
                     </p>
                     <p
                       v-if="choiceError"

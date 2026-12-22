@@ -19,6 +19,8 @@ import {
   type InboxCase,
 } from '@/services/inbox'
 import InboxFieldInput from './InboxFieldInput.vue'
+import InboxFieldScope from '@/components/shared/InboxFieldScope.vue'
+import '@/assets/inbox.css'
 const props = defineProps<{ account: string; contact: string }>()
 const open = defineModel<boolean>({ required: true })
 const emit = defineEmits<{ resolved: [value: InboxCase] }>()
@@ -183,10 +185,11 @@ const restoreDialogFocus = useInboxDialogFocus(open)
     "
     ><DialogContent
       @close-auto-focus="restoreDialogFocus"
-      class="inbox-ui max-h-[85dvh] overflow-auto sm:max-w-lg"
+      class="inbox-ui inbox-resolution-dialog max-h-[85dvh] sm:max-w-lg"
       @interact-outside="busy && $event.preventDefault()"
     >
-      <DialogHeader
+      <span class="inbox-sheet-handle" aria-hidden="true" />
+      <DialogHeader class="pr-9 text-left"
         ><DialogTitle>{{
           t(
             missing.length
@@ -202,85 +205,90 @@ const restoreDialogFocus = useInboxDialogFocus(open)
           )
         }}</DialogDescription></DialogHeader
       >
-      <dl v-if="!loading && caseId" class="inbox-identity-summary">
-        <div>
-          <dt>{{ t('inboxRefinement.customer') }}</dt>
-          <dd>{{ context.contact || t('inboxQueue.unnamed') }}</dd>
-        </div>
-        <div>
-          <dt>{{ t('inboxQueue.account') }}</dt>
-          <dd>{{ context.account }}</dd>
-        </div>
-        <div>
-          <dt>{{ t('inboxQuality.caseLabel') }}</dt>
-          <dd class="break-all">{{ caseId }}</dd>
-        </div>
-      </dl>
-      <p class="inbox-caption">{{ t('inboxRefinement.noCustomerMessage') }}</p>
-      <p v-if="loading" role="status">{{ t('common.loading') }}</p>
-      <div v-if="error" role="alert" class="inbox-notice">
-        <p>{{ error }}</p>
-        <Button
-          variant="outline"
-          size="sm"
-          :disabled="busy"
-          @click="failure === 'network' ? resolve() : load(true)"
-          >{{
-            t(failure === 'network' ? 'common.retry' : 'common.refresh')
-          }}</Button
-        >
-      </div>
-      <form
-        v-if="!loading"
-        id="inbox-resolution-form"
-        class="grid gap-4"
-        @submit.prevent="resolve"
-      >
-        <div v-for="field in missing" :key="field.id" class="grid gap-2">
-          <label :for="'resolve-' + field.id" class="inbox-label"
-            >{{ field.label }}
-            <span class="inbox-caption">{{
-              t('inboxFields.scope.' + field.scope)
-            }}</span></label
-          >
-          <p :id="'resolve-help-' + field.id" class="inbox-caption">
-            {{ field.description }} {{ t('inboxFields.required') }}
-          </p>
-          <InboxFieldInput
-            v-if="field.can_edit"
-            :id="'resolve-' + field.id"
-            :aria-describedby="
-              'resolve-help-' +
-              field.id +
-              (fieldErrors[field.id] ? ' resolve-error-' + field.id : '')
-            "
-            :aria-invalid="!!fieldErrors[field.id]"
-            :definition="field"
-            required
-            :model-value="values[field.id] ?? null"
-            :disabled="busy"
-            @update:model-value="updateField(field.id, $event)"
-          />
-          <p
-            v-if="fieldErrors[field.id]"
-            :id="'resolve-error-' + field.id"
-            class="text-sm text-destructive"
-            role="alert"
-          >
-            {{ fieldErrors[field.id] }}
-          </p>
-          <div v-if="!field.can_edit" class="inbox-notice">
-            <p>{{ field.handoff }}</p>
-            <RouterLink
-              v-if="field.editor_path"
-              :to="field.editor_path"
-              class="underline"
-              >{{ t('inboxQuality.openContact') }}</RouterLink
-            >
+      <div class="inbox-responsive-body">
+        <dl v-if="!loading && caseId" class="inbox-identity-summary">
+          <div>
+            <dt>{{ t('inboxRefinement.customer') }}</dt>
+            <dd>{{ context.contact || t('inboxQueue.unnamed') }}</dd>
           </div>
+          <div>
+            <dt>{{ t('inboxQueue.account') }}</dt>
+            <dd>{{ context.account }}</dd>
+          </div>
+          <div>
+            <dt>{{ t('inboxQuality.caseLabel') }}</dt>
+            <dd class="break-all">{{ caseId }}</dd>
+          </div>
+        </dl>
+        <p class="inbox-caption">
+          {{ t('inboxRefinement.noCustomerMessage') }}
+        </p>
+        <p v-if="loading" role="status">{{ t('common.loading') }}</p>
+        <div v-if="error" role="alert" class="inbox-notice">
+          <p>{{ error }}</p>
+          <Button
+            variant="outline"
+            size="sm"
+            :disabled="busy"
+            @click="failure === 'network' ? resolve() : load(true)"
+            >{{
+              t(failure === 'network' ? 'common.retry' : 'common.refresh')
+            }}</Button
+          >
         </div>
-      </form>
-      <DialogFooter
+        <form
+          v-if="!loading"
+          id="inbox-resolution-form"
+          class="grid gap-4"
+          @submit.prevent="resolve"
+        >
+          <div
+            v-for="field in missing"
+            :key="field.id"
+            class="inbox-resolution-field grid gap-2"
+          >
+            <label :for="'resolve-' + field.id" class="inbox-label"
+              >{{ field.label }} <InboxFieldScope :scope="field.scope"
+            /></label>
+            <p :id="'resolve-help-' + field.id" class="inbox-caption">
+              {{ field.description }} {{ t('inboxFields.required') }}
+            </p>
+            <InboxFieldInput
+              v-if="field.can_edit"
+              :id="'resolve-' + field.id"
+              :aria-describedby="
+                'resolve-help-' +
+                field.id +
+                (fieldErrors[field.id] ? ' resolve-error-' + field.id : '')
+              "
+              :aria-invalid="!!fieldErrors[field.id]"
+              :definition="field"
+              required
+              :model-value="values[field.id] ?? null"
+              :disabled="busy"
+              @update:model-value="updateField(field.id, $event)"
+            />
+            <p
+              v-if="fieldErrors[field.id]"
+              :id="'resolve-error-' + field.id"
+              class="text-sm text-destructive"
+              role="alert"
+            >
+              {{ fieldErrors[field.id] }}
+            </p>
+            <div v-if="!field.can_edit" class="inbox-notice">
+              <p>{{ field.handoff }}</p>
+              <RouterLink
+                v-if="field.editor_path"
+                :to="field.editor_path"
+                class="underline"
+                >{{ t('inboxQuality.openContact') }}</RouterLink
+              >
+            </div>
+          </div>
+        </form>
+      </div>
+      <DialogFooter class="inbox-resolution-actions"
         ><Button variant="outline" :disabled="busy" @click="open = false">{{
           t('common.cancel')
         }}</Button

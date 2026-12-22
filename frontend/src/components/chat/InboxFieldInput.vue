@@ -40,6 +40,15 @@ function update(event: Event) {
     v-else
     :type="definition.kind === 'text' ? 'text' : definition.kind"
     :step="definition.kind === 'number' ? 'any' : undefined"
+    :inputmode="
+      definition.kind === 'number'
+        ? 'decimal'
+        : definition.kind === 'email'
+          ? 'email'
+          : definition.kind === 'url'
+            ? 'url'
+            : undefined
+    "
     :value="value ?? ''"
     :aria-label="label || definition.label"
     :disabled="disabled"

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import InboxAssignmentRate from './InboxAssignmentRate.vue'
-import InboxLiveStatus from '@/components/shared/InboxLiveStatus.vue'
+import InboxRefreshStatus from '@/components/shared/InboxRefreshStatus.vue'
+import InboxAvailabilityBadge from '@/components/shared/InboxAvailabilityBadge.vue'
+import InboxCapacityUsage from './InboxCapacityUsage.vue'
 import { useInboxLive } from '@/composables/useInboxLive'
 import { isInboxAccessFailure } from '@/lib/inboxAccess'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
@@ -104,7 +106,7 @@ onUnmounted(() => {
 })
 </script>
 <template>
-  <section class="inbox-panel my-5">
+  <section class="inbox-panel inbox-workload my-5" :aria-busy="loading">
     <div
       class="inbox-subsection flex flex-wrap items-center justify-between gap-3"
     >
@@ -112,11 +114,6 @@ onUnmounted(() => {
         <h3 class="inbox-section-heading">
           {{ t('inboxQuality.liveWorkload') }}
         </h3>
-        <InboxLiveStatus
-          :state="live.state.value"
-          :pending="live.pending.value"
-          class="mt-1"
-        />
         <p v-if="updated && !failed" class="inbox-caption mt-1">
           {{
             t(
@@ -126,15 +123,21 @@ onUnmounted(() => {
             )
           }}
         </p>
-        <p class="inbox-caption mt-1">{{ t('inboxReview.workloadHelp') }}</p>
-        <p v-if="updated" class="inbox-caption mt-1" role="status">
-          {{ t('inboxQuality.lastUpdated', { time: updated }) }}
-        </p>
       </div>
-      <Button variant="outline" size="sm" :disabled="loading" @click="load">{{
-        t('inboxQuality.refresh')
-      }}</Button>
+      <InboxRefreshStatus
+        :state="live.state.value"
+        :pending="live.pending.value"
+        :updated="updated"
+        :failed="failed"
+        :busy="loading"
+        @refresh="load"
+      />
     </div>
+    <aside class="inbox-information inbox-workload-help">
+      <h4 class="font-medium">{{ t('inboxReview.workloadCountsTitle') }}</h4>
+      <p>{{ t('inboxReview.workloadHelp') }}</p>
+      <p>{{ t('inboxReview.availabilityHelp') }}</p>
+    </aside>
     <div v-if="failed" class="inbox-notice" role="alert">
       {{ t('inboxCapacity.loadError')
       }}<Button size="sm" variant="outline" @click="load">{{
@@ -151,7 +154,7 @@ onUnmounted(() => {
       <li
         v-for="row in rows"
         :key="[row.team_id, row.account_id, row.agent_id].join('/')"
-        class="inbox-list-row"
+        class="inbox-list-row inbox-workload-row"
       >
         <div class="inbox-list-copy">
           <p class="inbox-list-title">
@@ -160,25 +163,19 @@ onUnmounted(() => {
               t('inboxQuality.inactiveAgent')
             }}</span>
           </p>
-          <p class="inbox-caption">
-            {{ row.team_name || t('inboxQuality.noTeam') }} ·
-            {{ row.account_name }}
-          </p>
-          <p class="inbox-caption">
-            {{
-              t(
-                row.available
-                  ? 'inboxCapacity.available'
-                  : 'inboxCapacity.unavailable',
-              )
-            }}
-          </p>
+          <InboxAvailabilityBadge class="mt-1" :available="row.available" />
           <InboxAssignmentRate :row="row" />
         </div>
-        <span class="inbox-badge tabular-nums"
-          >{{ row.active }} /
-          {{ row.max_active || t('inboxCapacity.unlimited') }}</span
-        ><RouterLink
+        <div class="inbox-workload-detail">
+          <span class="inbox-caption">{{ t('inboxQueue.team') }}</span>
+          <p>{{ row.team_name || t('inboxQuality.noTeam') }}</p>
+        </div>
+        <div class="inbox-workload-detail">
+          <span class="inbox-caption">{{ t('inboxQueue.account') }}</span>
+          <p>{{ row.account_name }}</p>
+        </div>
+        <InboxCapacityUsage :active="row.active" :maximum="row.max_active" />
+        <RouterLink
           v-if="row.team_name && auth.hasPermission('teams', 'read')"
           :to="'/settings/teams/' + row.team_id"
           class="text-sm underline"
