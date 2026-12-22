@@ -2,7 +2,10 @@ import { watch, type Ref } from 'vue'
 
 // These dialogs can be opened by a shortcut or an external case action, so
 // there may be no DialogTrigger for the primitive to restore focus to.
-export function useInboxDialogFocus(open: Ref<boolean>) {
+export function useInboxDialogFocus(
+  open: Ref<boolean>,
+  fallback?: () => HTMLElement | null,
+) {
   let opener: HTMLElement | null = null
   watch(
     open,
@@ -16,9 +19,10 @@ export function useInboxDialogFocus(open: Ref<boolean>) {
     { flush: 'sync' },
   )
   return (event: Event) => {
-    if (opener?.isConnected) {
+    const target = opener?.isConnected ? opener : fallback?.()
+    if (target?.isConnected) {
       event.preventDefault()
-      opener.focus({ preventScroll: true })
+      target.focus({ preventScroll: true })
     }
   }
 }

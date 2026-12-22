@@ -162,13 +162,19 @@ function close() {
   open.value = false
   operationId = ''
 }
-const restoreFocus = useInboxDialogFocus(open)
+const restoreFocus = useInboxDialogFocus(open, () =>
+  document.getElementById(
+    props.cannedResponseId
+      ? 'canned-response-picker-button'
+      : 'inbox-reply-composer',
+  ),
+)
 function focusTitle(event: Event) {
   event.preventDefault()
   void nextTick(() =>
     document
       .querySelector<HTMLElement>('[data-inbox-personalised-title]')
-      ?.focus(),
+      ?.focus({ preventScroll: true }),
   )
 }
 defineExpose({ review, close })
@@ -185,7 +191,7 @@ defineExpose({ review, close })
       @interact-outside="props.sending && $event.preventDefault()"
     >
       <span v-if="mobile" class="inbox-sheet-handle" aria-hidden="true" />
-      <DialogHeader>
+      <DialogHeader class="text-left">
         <DialogTitle
           data-inbox-personalised-title
           tabindex="-1"

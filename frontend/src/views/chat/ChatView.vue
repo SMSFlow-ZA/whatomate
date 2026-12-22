@@ -170,7 +170,7 @@ async function insertReplyVariable(token: string) {
   const end = messageInputRef.value?.selectionEnd ?? start
   messageInput.value = messageInput.value.slice(0, start) + token + messageInput.value.slice(end)
   await nextTick()
-  messageInputRef.value?.focus()
+  messageInputRef.value?.focus({ preventScroll: true })
   messageInputRef.value?.setSelectionRange(start + token.length, start + token.length)
   autoResizeTextarea()
 }
@@ -2834,6 +2834,7 @@ async function sendMediaMessage() {
               @change="handleFileSelect"
             />
             <textarea
+              id="inbox-reply-composer"
               ref="messageInputRef"
               v-model="messageInput"
               :placeholder="$t('chat.typeMessage') + '...'"

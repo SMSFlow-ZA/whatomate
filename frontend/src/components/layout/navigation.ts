@@ -165,3 +165,8 @@ export const navigationSections: NavSection[] = [
 
 // Flat list for backward compatibility (used by AppLayout computed)
 export const navigationItems: NavItem[] = navigationSections.flatMap(s => s.items)
+
+// A detail route belongs to its section; adjacent path prefixes do not.
+export function navigationChildIsActive(current: string, target: string): boolean {
+  return current === target || (target !== '/settings' && current.startsWith(target + '/'))
+}

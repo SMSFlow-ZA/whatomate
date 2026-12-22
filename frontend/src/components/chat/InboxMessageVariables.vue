@@ -59,7 +59,7 @@ async function load() {
   const current = ++generation,
     organization = auth.organizationId
   // Keep focus inside the popover while retry/loading controls are replaced.
-  search.value?.focus()
+  search.value?.focus({ preventScroll: true })
   busy.value = true
   failed.value = false
   variables.value = []
@@ -78,7 +78,7 @@ async function load() {
       organization === auth.organizationId &&
       open.value
     )
-      search.value?.focus()
+      search.value?.focus({ preventScroll: true })
   } catch {
     if (current === generation) failed.value = true
   } finally {
@@ -142,7 +142,7 @@ function navigate(event: KeyboardEvent) {
 function selectVariable(key: string, confirm = false) {
   selected.value = key
   if (confirm) insert()
-  else results.value?.focus()
+  else results.value?.focus({ preventScroll: true })
 }
 function restoreFocus(event: Event) {
   // Insertion restores the authoring selection, rather than the toolbar button.
@@ -195,7 +195,7 @@ function restoreFocus(event: Event) {
           :placeholder="t('inboxPersonalisation.searchPlaceholder')"
           :readonly="busy"
           :aria-controls="listId"
-          @keydown.down.prevent="results?.focus()"
+          @keydown.down.prevent="results?.focus({ preventScroll: true })"
         />
       </label>
       <p v-if="busy" role="status" class="inbox-caption">

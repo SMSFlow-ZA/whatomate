@@ -18,7 +18,7 @@ import UserMenu from './UserMenu.vue'
 import ManagedPlanStatus from './ManagedPlanStatus.vue'
 import ActiveCallPanel from '@/components/calling/ActiveCallPanel.vue'
 import { ScrollToTop } from '@/components/shared'
-import { navigationSections, type NavSection } from './navigation'
+import { navigationChildIsActive, navigationSections, type NavSection } from './navigation'
 import BrandLogo from '@/components/shared/BrandLogo.vue'
 
 useI18n() // Enable $t() in template
@@ -210,12 +210,12 @@ const handleLogout = async () => {
                     :to="child.path"
                     :class="[
                       'flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-all duration-200 ml-4',
-                      route.path === child.path
+                      navigationChildIsActive(route.path, child.path)
                         ? 'bg-white/[0.06] text-white light:bg-gray-100 light:text-gray-900'
                         : 'text-white/40 hover:text-white/70 hover:bg-white/[0.04] light:text-gray-400 light:hover:text-gray-700 light:hover:bg-gray-50'
                     ]"
                     role="menuitem"
-                    :aria-current="route.path === child.path ? 'page' : undefined"
+                    :aria-current="navigationChildIsActive(route.path, child.path) ? 'page' : undefined"
                     @click="isMobileMenuOpen = false"
                   >
                     <component :is="child.icon" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -257,12 +257,12 @@ const handleLogout = async () => {
                 :to="child.path"
                 :class="[
                   'flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-all duration-200 ml-4',
-                  route.path === child.path
+                  navigationChildIsActive(route.path, child.path)
                     ? 'bg-white/[0.06] text-white light:bg-gray-100 light:text-gray-900'
                     : 'text-white/40 hover:text-white/70 hover:bg-white/[0.04] light:text-gray-400 light:hover:text-gray-700 light:hover:bg-gray-50'
                 ]"
                 role="menuitem"
-                :aria-current="route.path === child.path ? 'page' : undefined"
+                :aria-current="navigationChildIsActive(route.path, child.path) ? 'page' : undefined"
                 @click="isMobileMenuOpen = false"
               >
                 <component :is="child.icon" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
