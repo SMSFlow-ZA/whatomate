@@ -30,6 +30,7 @@ it('returns focus to the stable picker when its temporary option was removed', a
     stable.blur()
     open.value = true
     await nextTick()
+    open.value = false
     const afterPortalClosed = new Event('closeAutoFocus', { cancelable: true })
     restore(afterPortalClosed)
     expect(document.activeElement).toBe(stable)
@@ -37,5 +38,37 @@ it('returns focus to the stable picker when its temporary option was removed', a
     app.unmount()
     origin.remove()
     stable.remove()
+  }
+})
+
+it('ignores a stale close callback after reopening', async () => {
+  const root = document.createElement('div')
+  const original = document.createElement('button')
+  const current = document.createElement('button')
+  document.body.append(original, current)
+  original.focus()
+  const open = ref(false)
+  let restore!: (event: Event) => void
+  const app = createApp({
+    setup() {
+      restore = useInboxDialogFocus(open, () => original)
+      return () => h('div')
+    },
+  })
+  app.mount(root)
+  try {
+    open.value = true
+    await nextTick()
+    open.value = false
+    open.value = true
+    current.focus()
+    const event = new Event('closeAutoFocus', { cancelable: true })
+    restore(event)
+    expect(event.defaultPrevented).toBe(true)
+    expect(document.activeElement).toBe(current)
+  } finally {
+    app.unmount()
+    original.remove()
+    current.remove()
   }
 })

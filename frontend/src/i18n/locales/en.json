@@ -3144,7 +3144,7 @@
       "template_not_supported": "This template requires content that this workflow cannot safely preview.",
       "template_parameters_missing": "Map every required header and body parameter, then preview this template again.",
       "variables_invalid": "A message variable or its rendered value is invalid. Review the syntax and message length, then preview again.",
-      "variables_missing": "Some message values are unavailable. Complete the details or author fallback text, then preview again.",
+      "variables_missing": "Review the variables below. Fill empty values or use an authored fallback for a known empty or archived field. Replace unavailable variables; fallback cannot grant access.",
       "canned_content_invalid": "Check the saved reply: rendered button labels must fit 20 characters, links must be valid and interactive messages must fit 1,024 characters. Edit the saved reply and preview again.",
       "calling_unavailable": "Business Calling is unavailable for this WhatsApp account. Choose another saved reply or ask an administrator to check the account.",
       "flow_unavailable": "This WhatsApp Flow is not published for the selected account. Choose another saved reply or ask an administrator to check the Flow."
@@ -3431,7 +3431,7 @@
     "reason": {
       "empty": "This value is empty. Complete it or author fallback text.",
       "archived": "This field is archived. Replace it or author fallback text.",
-      "unavailable": "This variable is unavailable in this case or with your current access.",
+      "unavailable": "This variable is unavailable in this case or with your current access. Choose a permitted variable or ask an authorised editor for help; fallback cannot grant access.",
       "invalid": "The stored value is invalid. Ask an authorised editor to correct it."
     },
     "chooseHelp": "Choose a variable to insert into your reply.",

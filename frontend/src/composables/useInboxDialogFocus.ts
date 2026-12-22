@@ -19,6 +19,12 @@ export function useInboxDialogFocus(
     { flush: 'sync' },
   )
   return (event: Event) => {
+    // A previous close transition can finish after the same dialog reopened.
+    // Never let that stale callback pull focus behind the current modal.
+    if (open.value) {
+      event.preventDefault()
+      return
+    }
     const target =
       opener?.isConnected &&
       opener !== document.body &&
