@@ -4104,6 +4104,7 @@
     "completedAt": "Completed at",
     "configuredTarget": "Configured target",
     "elapsedWorking": "Elapsed working time",
+    "durationMinutes": "{count} minute | {count} minutes",
     "previewOnlyHelp": "No case changes are made and no messages are sent during a dry run."
   }
 }

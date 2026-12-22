@@ -349,13 +349,22 @@ function pageBy(delta: number) {
             </div>
             <div>
               <dt>{{ t('inboxPresentation.configuredTarget') }}</dt>
-              <dd>{{ row.budget_minutes }} {{ t('inboxSla.minutes') }}</dd>
+              <dd>
+                {{
+                  t('inboxPresentation.durationMinutes', {
+                    count: row.budget_minutes,
+                  })
+                }}
+              </dd>
             </div>
             <div>
               <dt>{{ t('inboxPresentation.elapsedWorking') }}</dt>
               <dd>
-                {{ Math.ceil(row.working_seconds / 60) }}
-                {{ t('inboxSla.minutes') }}
+                {{
+                  t('inboxPresentation.durationMinutes', {
+                    count: Math.ceil(row.working_seconds / 60),
+                  })
+                }}
               </dd>
             </div>
             <div>
