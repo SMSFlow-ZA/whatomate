@@ -5,7 +5,7 @@ import { computed, ref, watch, onMounted, nextTick, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { RouterLink } from 'vue-router'
-import { Zap, Search } from 'lucide-vue-next'
+import { Zap, Search, ChevronRight, ArrowLeft } from 'lucide-vue-next'
 import '@/assets/inbox.css'
 import { Button } from '@/components/ui/button'
 import {
@@ -111,6 +111,13 @@ function selectMacro(id: string) {
   selected.value = id
   void prepare()
 }
+async function backToMacros() {
+  if (busy.value || applying.value) return
+  selected.value = ''
+  preview.value = null
+  await nextTick()
+  searchInput.value?.focus()
+}
 async function apply() {
   if (!preview.value) return
   const current = generation
@@ -183,11 +190,11 @@ const restoreDialogFocus = useInboxDialogFocus(open)
   <Dialog :open="open" @update:open="changeOpen"
     ><DialogContent
       @close-auto-focus="restoreDialogFocus"
-      class="inbox-ui max-h-[88dvh] overflow-auto sm:max-w-3xl"
-      ><DialogHeader
+      class="inbox-ui inbox-macro-dialog max-h-[88dvh] overflow-auto sm:max-w-3xl"
+      ><DialogHeader class="pr-10 text-left"
         ><DialogTitle>{{ t('inboxRules.macros') }}</DialogTitle
         ><DialogDescription>{{
-          t('inboxRules.macroHelp')
+          t('inboxPresentation.macroSelectionHelp')
         }}</DialogDescription></DialogHeader
       >
       <p v-if="error" role="alert" class="inbox-notice text-destructive">
@@ -196,26 +203,13 @@ const restoreDialogFocus = useInboxDialogFocus(open)
           t('common.retry')
         }}</Button>
       </p>
-      <Button
-        v-if="caseId && !applying"
-        as-child
-        variant="outline"
-        class="min-h-[44px] justify-self-start sm:min-h-9"
-      >
-        <RouterLink
-          :to="{ name: 'inbox-case-workflows', params: { caseId } }"
-          @click="changeOpen(false)"
-        >
-          {{ t('inboxRecovery.caseHistoryTitle') }}
-        </RouterLink>
-      </Button>
       <p v-if="busy && !caseId" role="status" class="inbox-caption">
         {{ t('common.loading') }}
       </p>
       <p v-else-if="!caseId" class="inbox-notice">
         {{ t('inboxQuality.macroCaseRequired') }}
       </p>
-      <div v-else class="inbox-macro-layout">
+      <div v-else class="inbox-macro-layout" :data-review="!!selected">
         <div class="inbox-macro-list">
           <label class="inbox-search mb-3"
             ><Search class="h-4 w-4 shrink-0" aria-hidden="true" /><input
@@ -240,6 +234,10 @@ const restoreDialogFocus = useInboxDialogFocus(open)
                 :class="{ 'cursor-wait': busy }"
                 @click="selectMacro(w.id)"
               >
+                <ChevronRight
+                  class="float-right ml-2 h-4 w-4"
+                  aria-hidden="true"
+                />
                 <span class="font-medium">{{ w.name }}</span
                 ><span class="inbox-caption mt-1 block">{{
                   w.actions
@@ -252,6 +250,17 @@ const restoreDialogFocus = useInboxDialogFocus(open)
           <p v-else class="inbox-caption p-3">{{ t('inboxUX.noMatches') }}</p>
         </div>
         <div class="inbox-macro-review">
+          <Button
+            v-if="selected && !applying"
+            type="button"
+            variant="ghost"
+            class="mb-3 sm:hidden"
+            :disabled="busy"
+            @click="backToMacros"
+            ><ArrowLeft class="mr-2 h-4 w-4" aria-hidden="true" />{{
+              t('inboxPresentation.backToMacros')
+            }}</Button
+          >
           <h3 v-if="selectedDefinition" class="mb-3 font-semibold">
             {{ selectedDefinition.name }}
           </h3>
@@ -269,6 +278,7 @@ const restoreDialogFocus = useInboxDialogFocus(open)
             v-else
             :preview="preview"
             :users="props.users"
+            :sending-held="!dispatch"
           />
           <p v-if="preview?.reply && !dispatch" class="inbox-notice mt-3">
             {{ t('inboxRules.dispatchHeld') }}
@@ -291,6 +301,18 @@ const restoreDialogFocus = useInboxDialogFocus(open)
           >
         </div>
       </div>
+      <Button
+        v-if="caseId && !applying"
+        as-child
+        variant="ghost"
+        class="min-h-[44px] justify-self-start border-t border-border sm:min-h-9"
+      >
+        <RouterLink
+          :to="{ name: 'inbox-case-workflows', params: { caseId } }"
+          @click="changeOpen(false)"
+          >{{ t('inboxRecovery.caseHistoryTitle') }}</RouterLink
+        >
+      </Button>
     </DialogContent></Dialog
   >
 </template>

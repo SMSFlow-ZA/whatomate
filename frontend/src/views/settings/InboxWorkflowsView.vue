@@ -9,6 +9,7 @@ import {
   watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useMediaQuery } from '@vueuse/core'
 import { useTeamsStore } from '@/stores/teams'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -71,6 +72,7 @@ import InboxConditionBuilder from '@/components/chat/InboxConditionBuilder.vue'
 import InboxWorkflowPreviewPanel from '@/components/chat/InboxWorkflowPreview.vue'
 
 const { t, te } = useI18n()
+const narrowScreen = useMediaQuery('(max-width: 639px)')
 const route = useRoute()
 const auth = useAuthStore()
 const viewerContext = useInboxViewerContext()
@@ -191,6 +193,8 @@ const filtered = computed(() =>
     w.name.toLocaleLowerCase().includes(query.value.toLocaleLowerCase()),
   ),
 )
+const hasIntegration = (w: InboxWorkflow) =>
+  w.actions.some((a) => a.type === 'integration')
 const hasReply = (w: InboxWorkflow) =>
   w.actions.some((a) => ['send_text', 'send_template'].includes(a.type))
 const inboxName = (w: InboxWorkflow) =>
@@ -600,6 +604,7 @@ async function recoveryChanged(runId: string) {
           "
           :disabled="busy"
           @click="select()"
+          class="hidden sm:inline-flex"
           ><Plus class="mr-2 h-4 w-4" aria-hidden="true" />{{
             t(mode === 'rule' ? 'inboxUX.newRule' : 'inboxUX.newMacro')
           }}</Button
@@ -609,7 +614,12 @@ async function recoveryChanged(runId: string) {
     <div class="inbox-page-scroll">
       <div class="inbox-container">
         <InboxWorkflowStop
-          v-if="!editing && !showTargets && !showIntegrations"
+          v-if="
+            !editing &&
+            !showTargets &&
+            !showIntegrations &&
+            (!ready || !enabled || failed)
+          "
           :disabled="!!recoveryReviewer?.pending"
           @review="recoveryRequest = $event"
         />
@@ -625,23 +635,63 @@ async function recoveryChanged(runId: string) {
           }}</RouterLink>
         </p>
         <template v-else-if="ready && enabled">
-          <div
-            v-if="!editing && !showIntegrations"
-            class="inbox-notice"
-            role="status"
+          <details
+            v-if="!editing && !showTargets && !showIntegrations"
+            class="inbox-safety mb-5"
+            :open="!narrowScreen"
+            :aria-label="t('inboxPresentation.safety')"
           >
-            <ShieldCheck class="h-5 w-5" aria-hidden="true" />
-            <div>
-              <strong>{{
-                t(
-                  switchState.enabled
-                    ? 'inboxRules.sendsEnabled'
-                    : 'inboxRules.sendsHeld',
-                )
-              }}</strong>
-              <p class="inbox-caption">{{ t('inboxUX.replySafety') }}</p>
+            <summary class="flex min-h-11 cursor-pointer items-center gap-3">
+              <ShieldCheck class="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+              <div class="min-w-0">
+                <h2 class="text-sm font-semibold">
+                  {{
+                    t(
+                      switchState.enabled && switchState.dispatch_available
+                        ? 'inboxRules.sendsEnabled'
+                        : 'inboxRules.sendsHeld',
+                    )
+                  }}
+                </h2>
+              </div>
+            </summary>
+            <p class="inbox-caption mt-1">{{ t('inboxUX.replySafety') }}</p>
+            <div class="inbox-safety-controls">
+              <details>
+                <summary
+                  class="min-h-11 cursor-pointer py-2 text-sm font-medium"
+                >
+                  {{ t('inboxUX.replyControls') }}
+                </summary>
+                <p class="inbox-caption mt-2">
+                  {{
+                    t(
+                      !switchState.dispatch_available
+                        ? 'inboxRules.dispatchHeld'
+                        : 'inboxUX.replyControlHelp',
+                    )
+                  }}
+                </p>
+                <Button
+                  class="mt-3"
+                  variant="outline"
+                  :disabled="busy || !switchState.dispatch_available"
+                  @click="stopOrStart"
+                  >{{
+                    t(
+                      switchState.enabled
+                        ? 'inboxRules.stopSends'
+                        : 'inboxRules.allowSends',
+                    )
+                  }}</Button
+                >
+              </details>
+              <InboxWorkflowStop
+                :disabled="!!recoveryReviewer?.pending"
+                @review="recoveryRequest = $event"
+              />
             </div>
-          </div>
+          </details>
           <div v-if="lookupFailed" role="alert" class="inbox-notice">
             {{ t('inboxQueue.loadFiltersError')
             }}<Button variant="outline" size="sm" @click="loadLookups">{{
@@ -649,35 +699,48 @@ async function recoveryChanged(runId: string) {
             }}</Button>
           </div>
           <template v-if="!editing">
-            <InboxTabs
-              :model-value="
-                showIntegrations
-                  ? 'integrations'
-                  : showTargets
-                    ? 'sla'
-                    : showHistory
-                      ? 'history'
-                      : mode
-              "
-              :label="t('inboxRules.title')"
-              :items="[
-                { value: 'rule', label: t('inboxRules.rules') },
-                { value: 'macro', label: t('inboxRules.macros') },
-                ...(auth.hasPermission('settings.general', 'write')
-                  ? [
-                      {
-                        value: 'integrations',
-                        label: t('inboxIntegrations.title'),
-                      },
-                    ]
-                  : []),
-                { value: 'history', label: t('inboxUX.historyTab') },
-                ...(auth.hasPermission('accounts', 'write')
-                  ? [{ value: 'sla', label: t('inboxUX.responseTargets') }]
-                  : []),
-              ]"
-              @update:model-value="changeTab"
-            />
+            <div class="inbox-workflow-navigation">
+              <InboxTabs
+                responsive
+                :model-value="
+                  showIntegrations
+                    ? 'integrations'
+                    : showTargets
+                      ? 'sla'
+                      : showHistory
+                        ? 'history'
+                        : mode
+                "
+                :label="t('inboxRules.title')"
+                :items="[
+                  { value: 'rule', label: t('inboxRules.rules') },
+                  { value: 'macro', label: t('inboxRules.macros') },
+                  ...(auth.hasPermission('settings.general', 'write')
+                    ? [
+                        {
+                          value: 'integrations',
+                          label: t('inboxIntegrations.title'),
+                        },
+                      ]
+                    : []),
+                  { value: 'history', label: t('inboxUX.historyTab') },
+                  ...(auth.hasPermission('accounts', 'write')
+                    ? [{ value: 'sla', label: t('inboxUX.responseTargets') }]
+                    : []),
+                ]"
+                @update:model-value="changeTab"
+              />
+              <Button
+                v-if="!showHistory && !showTargets && !showIntegrations"
+                type="button"
+                class="sm:hidden"
+                :disabled="busy"
+                @click="select()"
+                ><Plus class="mr-1 h-4 w-4" aria-hidden="true" />{{
+                  t(mode === 'rule' ? 'inboxUX.newRule' : 'inboxUX.newMacro')
+                }}</Button
+              >
+            </div>
             <InboxIntegrations
               v-if="showIntegrations"
               ref="integrationEditor"
@@ -706,56 +769,117 @@ async function recoveryChanged(runId: string) {
                   {{ t('common.loading') }}
                 </p>
                 <ul v-else-if="filtered.length" class="inbox-list">
-                  <li v-for="w in filtered" :key="w.id" class="inbox-list-row">
+                  <li
+                    v-for="w in filtered"
+                    :key="w.id"
+                    class="inbox-list-row inbox-workflow-row"
+                  >
                     <div class="inbox-list-copy">
-                      <p class="inbox-list-title">{{ w.name }}</p>
+                      <div class="flex flex-wrap items-start gap-2">
+                        <h2 class="inbox-list-title break-words">
+                          {{ w.name }}
+                        </h2>
+                        <span
+                          class="inbox-badge"
+                          :data-state="
+                            w.kind === 'rule'
+                              ? w.enabled_at
+                                ? 'active'
+                                : 'disabled'
+                              : undefined
+                          "
+                          >{{
+                            t(
+                              w.kind === 'rule'
+                                ? w.enabled_at
+                                  ? 'inboxRules.enabled'
+                                  : 'inboxRules.disabled'
+                                : hasIntegration(w)
+                                  ? 'inboxPresentation.externalActions'
+                                  : hasReply(w)
+                                    ? 'inboxUX.manualReply'
+                                    : 'inboxUX.internalActions',
+                            )
+                          }}</span
+                        >
+                      </div>
                       <p v-if="w.description" class="inbox-caption mt-1">
                         {{ w.description }}
                       </p>
-                      <p class="inbox-caption mt-1">
-                        {{
-                          w.kind === 'rule'
-                            ? t('inboxQuality.ruleOrder', { order: w.position })
-                            : t(
-                                'inboxQuality.visibility.' +
-                                  (w.visibility || 'organization'),
+                      <dl class="inbox-workflow-facts mt-3">
+                        <div>
+                          <dt>
+                            {{
+                              t(
+                                w.kind === 'rule'
+                                  ? 'inboxRules.position'
+                                  : 'inboxPresentation.visibility',
                               )
-                        }}
-                      </p>
-                      <p class="inbox-caption mt-1">
-                        {{
-                          w.kind === 'rule'
-                            ? t('inboxRules.event.' + w.trigger)
-                            : t('inboxUX.manualOnly')
-                        }}<span class="mx-2" aria-hidden="true">/</span
-                        >{{ inboxName(w) }}
-                      </p>
-                      <p class="inbox-caption">
-                        {{
-                          w.actions
-                            .map((a) => t('inboxRules.action.' + a.type))
-                            .join(', ')
-                        }}
-                      </p>
+                            }}
+                          </dt>
+                          <dd>
+                            {{
+                              w.kind === 'rule'
+                                ? w.position
+                                : t(
+                                    'inboxQuality.visibility.' +
+                                      (w.visibility || 'organization'),
+                                  )
+                            }}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>
+                            {{
+                              t(
+                                w.kind === 'rule'
+                                  ? 'inboxRules.trigger'
+                                  : 'inboxPresentation.execution',
+                              )
+                            }}
+                          </dt>
+                          <dd>
+                            {{
+                              t(
+                                w.kind === 'rule'
+                                  ? 'inboxRules.event.' + w.trigger
+                                  : 'inboxUX.manualOnly',
+                              )
+                            }}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>
+                            {{
+                              t(
+                                w.kind === 'rule'
+                                  ? 'inboxQueue.account'
+                                  : 'inboxRules.conditions',
+                              )
+                            }}
+                          </dt>
+                          <dd v-if="w.kind === 'rule'">{{ inboxName(w) }}</dd>
+                          <dd v-else>
+                            <InboxFilterSummary
+                              :filters="w.conditions"
+                              :accounts="accounts"
+                              :teams="teams"
+                              :users="users"
+                            />
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>{{ t('inboxRules.actions') }}</dt>
+                          <dd>
+                            {{
+                              w.actions
+                                .map((a) => t('inboxRules.action.' + a.type))
+                                .join(', ')
+                            }}
+                          </dd>
+                        </div>
+                      </dl>
                     </div>
-                    <span
-                      v-if="w.kind === 'rule'"
-                      class="inbox-badge"
-                      :data-state="w.enabled_at ? 'active' : 'disabled'"
-                      >{{
-                        t(
-                          w.enabled_at
-                            ? 'inboxRules.enabled'
-                            : 'inboxRules.disabled',
-                        )
-                      }}</span
-                    ><span v-else class="inbox-badge">{{
-                      t(
-                        hasReply(w)
-                          ? 'inboxUX.manualReply'
-                          : 'inboxUX.internalActions',
-                      )
-                    }}</span>
                     <div class="flex gap-1">
                       <Button variant="outline" size="sm" @click="select(w)"
                         ><Pencil
@@ -811,9 +935,12 @@ async function recoveryChanged(runId: string) {
                     t('common.close')
                   }}</Button>
                 </div>
-                <p class="inbox-caption mb-4">
-                  {{ t('inboxRules.dryRunHelp') }}
-                </p>
+                <div class="inbox-notice mb-4" role="status">
+                  <strong>{{ t('inboxPresentation.previewOnly') }}</strong>
+                  <p class="inbox-caption">
+                    {{ t('inboxPresentation.previewOnlyHelp') }}
+                  </p>
+                </div>
                 <form
                   class="mb-3 flex flex-wrap items-end gap-2"
                   @submit.prevent="loadCases()"
@@ -904,48 +1031,26 @@ async function recoveryChanged(runId: string) {
                   :disabled="!caseId || previewBusy || casesBusy"
                   @click="runPreview"
                   >{{ t('inboxRules.review') }}</Button
-                ><InboxWorkflowPreviewPanel
+                >
+                <p v-if="previewBusy" role="status" class="inbox-caption">
+                  {{ t('common.loading') }}
+                </p>
+                <section
                   v-if="preview"
-                  :preview="preview"
-                  :teams="teams"
-                  :users="users"
-                />
+                  class="border-t border-border pt-4"
+                  :aria-label="t('inboxPresentation.previewResults')"
+                >
+                  <h3 class="inbox-section-heading mb-3">
+                    {{ t('inboxPresentation.previewResults') }}
+                  </h3>
+                  <InboxWorkflowPreviewPanel
+                    :preview="preview"
+                    :sending-held="!switchState.dispatch_available"
+                    :teams="teams"
+                    :users="users"
+                  />
+                </section>
               </section>
-              <details class="mt-6">
-                <summary class="cursor-pointer text-sm font-medium">
-                  {{ t('inboxUX.replyControls') }}
-                </summary>
-                <div class="inbox-notice mt-3">
-                  <div class="flex-1">
-                    <p>
-                      {{
-                        t(
-                          !switchState.dispatch_available
-                            ? 'inboxRules.dispatchHeld'
-                            : switchState.enabled
-                              ? 'inboxRules.sendsEnabled'
-                              : 'inboxRules.sendsHeld',
-                        )
-                      }}
-                    </p>
-                    <p class="inbox-caption">
-                      {{ t('inboxUX.replyControlHelp') }}
-                    </p>
-                  </div>
-                  <Button
-                    variant="outline"
-                    :disabled="busy || !switchState.dispatch_available"
-                    @click="stopOrStart"
-                    >{{
-                      t(
-                        switchState.enabled
-                          ? 'inboxRules.stopSends'
-                          : 'inboxRules.allowSends',
-                      )
-                    }}</Button
-                  >
-                </div>
-              </details>
             </template>
             <div v-else class="inbox-panel">
               <div v-if="!runs.length" class="inbox-empty">
@@ -983,6 +1088,9 @@ async function recoveryChanged(runId: string) {
                       >{{ run.contact_name || t('inboxQuality.caseLabel') }} ·
                       {{ run.case_id?.slice(0, 8) }}</RouterLink
                     >
+                    <p class="inbox-caption mt-2 break-all">
+                      {{ t('inboxStop.runId') }}: <code>{{ run.id }}</code>
+                    </p>
                     <details class="mt-2">
                       <summary
                         class="inbox-caption min-h-8 cursor-pointer py-1"
@@ -1136,7 +1244,19 @@ async function recoveryChanged(runId: string) {
                 {{ saveError }}
               </p>
               <section class="inbox-form-section">
-                <h2>{{ t(id ? 'inboxRules.edit' : 'inboxRules.add') }}</h2>
+                <h2>
+                  {{
+                    t(
+                      form.kind === 'macro'
+                        ? id
+                          ? 'inboxPresentation.editMacro'
+                          : 'inboxUX.newMacro'
+                        : id
+                          ? 'inboxPresentation.editRule'
+                          : 'inboxUX.newRule',
+                    )
+                  }}
+                </h2>
                 <p>
                   {{
                     t(
@@ -1147,7 +1267,12 @@ async function recoveryChanged(runId: string) {
                   }}
                 </p>
                 <label class="inbox-label"
-                  >{{ t('inboxRules.name')
+                  >{{
+                    t(
+                      form.kind === 'macro'
+                        ? 'inboxPresentation.macroName'
+                        : 'inboxPresentation.ruleName',
+                    )
                   }}<input
                     v-model.trim="form.name"
                     maxlength="100"
@@ -1164,7 +1289,7 @@ async function recoveryChanged(runId: string) {
                 </label>
                 <div v-if="form.kind === 'macro'" class="inbox-grid mt-4">
                   <label class="inbox-label"
-                    >{{ t('inboxQueue.visibility')
+                    >{{ t('inboxPresentation.visibility')
                     }}<select
                       v-model="form.visibility"
                       @change="form.team_id = undefined"
@@ -1190,6 +1315,10 @@ async function recoveryChanged(runId: string) {
                     </select></label
                   >
                 </div>
+                <p v-if="form.kind === 'macro'" class="inbox-caption mt-2">
+                  {{ t('inboxPresentation.visibilityHelp.' + form.visibility) }}
+                  {{ t('inboxPresentation.visibilityPermissions') }}
+                </p>
                 <div v-if="form.kind === 'rule'" class="inbox-grid mt-4">
                   <label class="inbox-label"
                     >{{ t('inboxRules.trigger')
@@ -1326,55 +1455,7 @@ async function recoveryChanged(runId: string) {
                       /><InboxConditionBuilder v-model="form.conditions" />
                     </div>
                   </details>
-                  <aside class="inbox-notice mt-4 min-w-0 flex-col break-words">
-                    <h3 class="font-medium">
-                      {{ t('inboxReview.workflowSummary') }}
-                    </h3>
-                    <InboxFilterSummary
-                      :filters="form.conditions"
-                      :accounts="accounts"
-                      :teams="teams"
-                      :users="users"
-                    />
-                    <ol
-                      class="mt-2 max-h-64 w-full list-inside list-decimal overflow-auto whitespace-pre-wrap break-words"
-                      tabindex="0"
-                      :aria-label="t('inboxRules.actions')"
-                    >
-                      <li v-for="(action, index) in form.actions" :key="index">
-                        {{ t('inboxRules.action.' + action.type) }}:
-                        {{
-                          action.type === 'assign'
-                            ? users.find((user) => user.id === action.value)
-                                ?.full_name || t('inboxUX.agentUnavailable')
-                            : action.type === 'assign_team'
-                              ? teams.find((team) => team.id === action.value)
-                                  ?.name || t('inboxQuality.teamUnavailable')
-                              : action.type === 'snooze'
-                                ? t('inboxQuality.snoozeDuration', {
-                                    minutes: action.duration_minutes,
-                                  })
-                                : action.type === 'status' ||
-                                    action.type === 'priority'
-                                  ? t(
-                                      'inboxWorkflow.' +
-                                        action.type +
-                                        '.' +
-                                        action.value,
-                                    )
-                                  : action.type === 'send_template'
-                                    ? templates.find(
-                                        (template) =>
-                                          template.id === action.value,
-                                      )?.name || t('inboxUX.chooseTemplate')
-                                    : action.value
-                        }}
-                      </li>
-                    </ol>
-                    <p class="inbox-caption mt-2">
-                      {{ t('inboxQuality.preflightHelp') }}
-                    </p>
-                  </aside>
+
                   <label
                     v-if="
                       form.kind === 'rule' &&
@@ -1401,15 +1482,20 @@ async function recoveryChanged(runId: string) {
                 >
                   <span class="inbox-action-number" aria-hidden="true">{{
                     i + 1
-                  }}</span
-                  ><InboxActionEditor
-                    :teams="teams"
-                    :model-value="action"
-                    @update:model-value="(value) => (form.actions[i] = value)"
-                    :users="users"
-                    :tags="tags"
-                    :templates="templates"
-                  />
+                  }}</span>
+                  <div class="min-w-0">
+                    <h3 class="mb-3 text-sm font-medium">
+                      {{ t('inboxRules.action.' + action.type) }}
+                    </h3>
+                    <InboxActionEditor
+                      :teams="teams"
+                      :model-value="action"
+                      @update:model-value="(value) => (form.actions[i] = value)"
+                      :users="users"
+                      :tags="tags"
+                      :templates="templates"
+                    />
+                  </div>
                   <div class="inbox-action-controls">
                     <Button
                       size="icon"
@@ -1448,6 +1534,63 @@ async function recoveryChanged(runId: string) {
                     t('inboxRules.addAction')
                   }}</Button
                 >
+              </section>
+              <section class="inbox-form-section">
+                <aside class="inbox-notice mt-4 min-w-0 flex-col break-words">
+                  <h3 class="font-medium">
+                    {{ t('inboxReview.workflowSummary') }}
+                  </h3>
+                  <h4 class="text-sm font-medium">
+                    {{ t('inboxRules.conditions') }}
+                  </h4>
+                  <InboxFilterSummary
+                    :filters="form.conditions"
+                    :accounts="accounts"
+                    :teams="teams"
+                    :users="users"
+                  />
+                  <h4 class="mt-3 text-sm font-medium">
+                    {{ t('inboxPresentation.actionSequence') }}
+                  </h4>
+                  <ol
+                    class="mt-2 max-h-64 w-full list-inside list-decimal overflow-auto whitespace-pre-wrap break-words"
+                    tabindex="0"
+                    :aria-label="t('inboxRules.actions')"
+                  >
+                    <li v-for="(action, index) in form.actions" :key="index">
+                      {{ t('inboxRules.action.' + action.type) }}:
+                      {{
+                        action.type === 'assign'
+                          ? users.find((user) => user.id === action.value)
+                              ?.full_name || t('inboxUX.agentUnavailable')
+                          : action.type === 'assign_team'
+                            ? teams.find((team) => team.id === action.value)
+                                ?.name || t('inboxQuality.teamUnavailable')
+                            : action.type === 'snooze'
+                              ? t('inboxQuality.snoozeDuration', {
+                                  minutes: action.duration_minutes,
+                                })
+                              : action.type === 'status' ||
+                                  action.type === 'priority'
+                                ? t(
+                                    'inboxWorkflow.' +
+                                      action.type +
+                                      '.' +
+                                      action.value,
+                                  )
+                                : action.type === 'send_template'
+                                  ? templates.find(
+                                      (template) =>
+                                        template.id === action.value,
+                                    )?.name || t('inboxUX.chooseTemplate')
+                                  : action.value
+                      }}
+                    </li>
+                  </ol>
+                  <p class="inbox-caption mt-2">
+                    {{ t('inboxQuality.preflightHelp') }}
+                  </p>
+                </aside>
               </section>
               <footer class="inbox-form-footer">
                 <Button type="submit" :disabled="busy || !readyToSave">{{

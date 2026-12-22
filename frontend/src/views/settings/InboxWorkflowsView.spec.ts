@@ -88,6 +88,51 @@ const settle = async () => {
 }
 const mounts: { app: ReturnType<typeof createApp>; root: HTMLElement }[] = []
 
+it('groups collapsed safety controls while keeping the sending hold and rule state visible', async () => {
+  mock.definitions.mockResolvedValue(reply([workflow('rule', 'Held rule')]))
+  const root = await mount()
+  const safety = root.querySelector('.inbox-safety')!
+  expect(safety.textContent).toContain('inboxRules.sendsHeld')
+  expect(safety.querySelector('[data-inbox-workflow-stop]')).toBeTruthy()
+  expect(safety.querySelector('details[open]')).toBeNull()
+  expect(root.querySelector('.inbox-workflow-row')!.textContent).toContain(
+    'inboxRules.disabled',
+  )
+})
+it('uses macro-specific authoring labels and reviews conditions and actions after the editor', async () => {
+  mock.definitions.mockResolvedValue(reply([]))
+  const root = await mount()
+  click(root, 'inboxRules.macros')
+  await settle()
+  click(root, 'inboxUX.newMacro')
+  await settle()
+  expect(root.textContent).toContain('inboxPresentation.macroName')
+  expect(root.textContent).toContain('inboxPresentation.visibility')
+  expect(root.textContent).toContain('inboxPresentation.visibilityPermissions')
+  const form = root.querySelector('form.inbox-form')!
+  const action = form.querySelector('.inbox-action-row')!
+  const review = [...form.querySelectorAll('h3')].find((x) =>
+    x.textContent?.includes('inboxReview.workflowSummary'),
+  )!
+  expect(
+    action.compareDocumentPosition(review) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  expect(root.querySelector('.inbox-form')).toBeTruthy()
+})
+it('never describes integration macros as internal-only actions', async () => {
+  const macro = {
+    ...workflow('macro', 'External lookup'),
+    actions: [{ type: 'integration', value: 'synthetic-integration' }],
+  }
+  mock.definitions.mockResolvedValue(reply([macro]))
+  const root = await mount()
+  click(root, 'inboxRules.macros')
+  await settle()
+  const row = root.querySelector('.inbox-workflow-row')!
+  expect(row.textContent).toContain('inboxPresentation.externalActions')
+  expect(row.textContent).not.toContain('inboxUX.internalActions')
+})
+
 it('keeps scoped emergency stopping available while the feature is disabled', async () => {
   vi.mocked(inboxService.settings).mockResolvedValueOnce({
     data: { data: { enabled: false } },
@@ -178,7 +223,9 @@ it('discards a dry run when the agent has selected another case', async () => {
   const root = await mount()
   click(root, 'inboxRules.dryRun')
   await settle()
-  const selector = root.querySelector<HTMLSelectElement>('select')!
+  const selector = root
+    .querySelector<HTMLOptionElement>('option[value="case-a"]')!
+    .closest('select')!
   expect(selector).toBeTruthy()
   selector.value = 'case-a'
   selector.dispatchEvent(new Event('change'))
@@ -299,7 +346,7 @@ it('does not let a late save close a new viewer’s draft', async () => {
   click(root, 'inboxUX.newRule')
   await settle()
   const name = Array.from(root.querySelectorAll('label'))
-    .find((label) => label.textContent?.includes('inboxRules.name'))!
+    .find((label) => label.textContent?.includes('inboxPresentation.ruleName'))!
     .querySelector<HTMLInputElement>('input')!
   name.value = 'Current viewer draft'
   name.dispatchEvent(new Event('input', { bubbles: true }))

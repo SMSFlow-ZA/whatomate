@@ -108,6 +108,31 @@ const emptyReport = {
   },
 }
 
+it('labels reconnecting empty results as a last-known snapshot and clears summary counts on scope change', async () => {
+  mocks.accounts.mockResolvedValue({ data: { data: { accounts: [] } } })
+  mocks.teams.mockResolvedValue({ teams: [] })
+  mocks.report.mockResolvedValue(emptyReport)
+  const state = mount(InboxSLAReport)
+  await settle()
+  state.live.state.value = 'connecting'
+  await settle()
+  expect(root.textContent).toContain('inboxPresentation.lastAvailable')
+  expect(root.textContent).toContain('inboxPresentation.emptySnapshot')
+  expect(root.textContent).not.toContain('inboxSla.empty')
+  let finish!: (value: unknown) => void
+  mocks.report.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve
+    }),
+  )
+  state.account = 'new-account'
+  await settle()
+  expect(root.querySelector('.inbox-summary')).toBeNull()
+  finish(emptyReport)
+  await settle()
+  expect(state.hasSnapshot).toBe(true)
+})
+
 it('clears capacity drafts on confirmed denial and ignores a denied save from an older account', async () => {
   const account = ref('a')
   const capacity = (name: string) => ({

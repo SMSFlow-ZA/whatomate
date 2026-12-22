@@ -13,6 +13,7 @@ import { accountsService } from '@/services/api'
 import { inboxService, type QueueCase } from '@/services/inbox'
 import InboxTeamCapacity from '@/components/settings/InboxTeamCapacity.vue'
 import InboxSLAIndicators from './InboxSLAIndicators.vue'
+import InboxSummary from '@/components/shared/InboxSummary.vue'
 import InboxTabs from '@/components/shared/InboxTabs.vue'
 import InboxWorkload from './InboxWorkload.vue'
 import InboxSLAHistory from './InboxSLAHistory.vue'
@@ -32,6 +33,14 @@ const failed = ref(false)
 const loading = ref(false)
 const settingsFailed = ref(false)
 const lastUpdated = ref('')
+const hasSnapshot = ref(false)
+const stale = computed(
+  () =>
+    failed.value ||
+    live.state.value === 'connecting' ||
+    live.state.value === 'denied' ||
+    live.pending.value,
+)
 const lookupFailed = ref(false)
 const all = ref(false)
 const section = ref('live')
@@ -54,6 +63,7 @@ async function load() {
     if (request !== sequence) return
     summary.value = data.data.summary ?? { total: 0, breached: 0, at_risk: 0 }
     rows.value = data.data.cases ?? []
+    hasSnapshot.value = true
     hasMore.value = data.data.has_more
     failed.value = false
     lastUpdated.value = new Date(
@@ -67,6 +77,7 @@ async function load() {
         summary.value = { total: 0, breached: 0, at_risk: 0 }
         hasMore.value = false
         lastUpdated.value = ''
+        hasSnapshot.value = false
       }
     }
   } finally {
@@ -79,6 +90,7 @@ watch([team, account, all, section], () => {
   summary.value = { total: 0, breached: 0, at_risk: 0 }
   hasMore.value = false
   lastUpdated.value = ''
+  hasSnapshot.value = false
   loading.value = false
   if (offset.value !== 0) offset.value = 0
   else void load()
@@ -138,6 +150,7 @@ const live = useInboxLive(
       offset.value = 0
       summary.value = { total: 0, breached: 0, at_risk: 0 }
       lastUpdated.value = ''
+      hasSnapshot.value = false
       hasMore.value = false
       loading.value = false
     },
@@ -146,6 +159,7 @@ const live = useInboxLive(
       rows.value = []
       summary.value = { total: 0, breached: 0, at_risk: 0 }
       lastUpdated.value = ''
+      hasSnapshot.value = false
       hasMore.value = false
       loading.value = false
       failed.value = true
@@ -165,15 +179,7 @@ const live = useInboxLive(
     <div class="inbox-toolbar">
       <div>
         <h2 class="inbox-section-heading">{{ t('inboxSla.report') }}</h2>
-        <InboxLiveStatus
-          :state="live.state.value"
-          :pending="live.pending.value"
-          class="mt-1"
-        />
         <p class="inbox-caption mt-1">{{ t('inboxUX.slaDescription') }}</p>
-        <p v-if="lastUpdated" class="inbox-caption mt-1" role="status">
-          {{ t('inboxQuality.lastUpdated', { time: lastUpdated }) }}
-        </p>
       </div>
       <RouterLink
         :to="{ name: 'inbox-notices' }"
@@ -200,6 +206,7 @@ const live = useInboxLive(
       }}</Button>
     </p>
     <InboxTabs
+      responsive
       v-model="section"
       :label="t('inboxSla.report')"
       :items="[
@@ -208,33 +215,51 @@ const live = useInboxLive(
         { value: 'history', label: t('inboxQuality.historicalTargets') },
       ]"
     />
-    <div
-      v-if="section === 'live' && !loading"
-      class="mb-4 flex flex-wrap gap-3"
-    >
-      <span class="inbox-badge">{{
-        t(
-          'inboxQuality.summaryBreached',
-          { count: summary.breached },
-          summary.breached,
-        )
-      }}</span
-      ><span class="inbox-badge">{{
-        t(
-          'inboxQuality.summaryRisk',
-          { count: summary.at_risk },
-          summary.at_risk,
-        )
-      }}</span
-      ><span class="inbox-badge">{{
-        t('inboxQuality.summaryOpen', { count: summary.total }, summary.total)
-      }}</span
-      ><Button size="sm" variant="outline" @click="load">{{
+    <div v-if="section === 'live'" class="inbox-report-freshness mb-4">
+      <InboxLiveStatus
+        :state="live.state.value"
+        :pending="live.pending.value"
+      />
+      <p v-if="lastUpdated" class="inbox-caption" role="status">
+        {{ t('inboxQuality.lastUpdated', { time: lastUpdated }) }}
+      </p>
+      <Button size="sm" variant="outline" :disabled="loading" @click="load">{{
         t('inboxQuality.refresh')
       }}</Button>
     </div>
-    <div class="inbox-toolbar">
-      <label class="inbox-label min-w-40"
+    <p
+      v-if="section === 'live' && hasSnapshot && stale"
+      class="inbox-notice mb-4"
+      role="status"
+    >
+      {{ t('inboxPresentation.lastAvailable') }}
+    </p>
+    <InboxSummary
+      v-if="section === 'live' && hasSnapshot"
+      class="mb-4"
+      :label="t('inboxPresentation.liveSummary')"
+      :items="[
+        {
+          key: 'breached',
+          label: t('inboxPresentation.breached'),
+          count: summary.breached,
+          tone: 'danger',
+        },
+        {
+          key: 'risk',
+          label: t('inboxPresentation.atRisk'),
+          count: summary.at_risk,
+          tone: 'warning',
+        },
+        {
+          key: 'outstanding',
+          label: t('inboxPresentation.outstanding'),
+          count: summary.total,
+        },
+      ]"
+    />
+    <div class="inbox-report-filters">
+      <label class="inbox-label min-w-0"
         >{{ t('inboxQueue.account')
         }}<select v-model="account">
           <option value="">{{ t('inboxSla.any') }}</option>
@@ -242,7 +267,7 @@ const live = useInboxLive(
             {{ entry.name }}
           </option>
         </select></label
-      ><label class="inbox-label min-w-40"
+      ><label class="inbox-label min-w-0"
         >{{ t('inboxQueue.team')
         }}<select v-model="team">
           <option value="">{{ t('inboxSla.any') }}</option>
@@ -283,8 +308,20 @@ const live = useInboxLive(
       <div v-else class="inbox-panel">
         <div v-if="!visible.length" class="inbox-empty">
           <Clock3 class="h-8 w-8" aria-hidden="true" />
-          <h3>{{ t('inboxSla.empty') }}</h3>
-          <p>{{ t('inboxUX.slaEmptyHelp') }}</p>
+          <h3>
+            {{
+              t(stale ? 'inboxPresentation.emptySnapshot' : 'inboxSla.empty')
+            }}
+          </h3>
+          <p>
+            {{
+              t(
+                stale
+                  ? 'inboxPresentation.emptySnapshotHelp'
+                  : 'inboxPresentation.emptyCurrentHelp',
+              )
+            }}
+          </p>
         </div>
         <ul v-else class="inbox-list">
           <li v-for="row in visible" :key="row.id" class="inbox-list-row">

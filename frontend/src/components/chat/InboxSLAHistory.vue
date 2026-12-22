@@ -3,9 +3,10 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { inboxService, type InboxSLAHistoryRow } from '@/services/inbox'
+import InboxSummary from '@/components/shared/InboxSummary.vue'
 import { isInboxAccessFailure } from '@/lib/inboxAccess'
 const props = defineProps<{ account?: string; team?: string }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const today = new Date(),
   prior = new Date()
 prior.setDate(prior.getDate() - 30)
@@ -36,6 +37,15 @@ const summary = ref({
 const agents = ref<{ id: string; name: string }[]>([]),
   versions = ref<{ id: string; created_at: string; legacy: boolean }[]>([])
 const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
+const formatDate = (value: string) =>
+  new Date(value).toLocaleString(locale.value, {
+    timeZone: timezone,
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
 const applied = ref<Record<string, string | number | undefined>>(),
   exportError = ref(false)
 let generation = 0
@@ -67,9 +77,14 @@ const unapplied = computed(() => {
   }
 })
 function applyFilters() {
+  generation++
+  exportError.value = false
   offset.value = 0
   try {
-    applied.value = filters()
+    const next = filters()
+    if (Date.parse(next.from) >= Date.parse(next.to))
+      throw new Error('Invalid date range')
+    applied.value = next
     void load()
   } catch {
     failed.value = true
@@ -113,11 +128,26 @@ async function load() {
   }
 }
 async function download() {
-  if (!applied.value || unapplied.value) return
+  if (
+    !applied.value ||
+    unapplied.value ||
+    busy.value ||
+    failed.value ||
+    exporting.value
+  )
+    return
+  const request = generation
+  const scope = JSON.stringify([props.account, props.team])
+  const snapshot = { ...applied.value }
   exporting.value = true
   exportError.value = false
   try {
-    const { data } = await inboxService.exportSlaHistory(applied.value)
+    const { data } = await inboxService.exportSlaHistory(snapshot)
+    if (
+      request !== generation ||
+      scope !== JSON.stringify([props.account, props.team])
+    )
+      return
     const url = URL.createObjectURL(data)
     const link = document.createElement('a')
     link.href = url
@@ -125,7 +155,7 @@ async function download() {
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   } catch {
-    exportError.value = true
+    if (request === generation) exportError.value = true
   } finally {
     exporting.value = false
   }
@@ -134,6 +164,11 @@ watch(
   () => [props.account, props.team],
   () => {
     offset.value = 0
+    generation++
+    rows.value = []
+    agents.value = []
+    versions.value = []
+    exportError.value = false
     agent.value = ''
     policy.value = ''
     applyFilters()
@@ -211,7 +246,7 @@ function pageBy(delta: number) {
           ><Button
             type="button"
             variant="outline"
-            :disabled="exporting || busy || unapplied"
+            :disabled="exporting || busy || failed || unapplied || !applied"
             @click="download"
             >{{ t('inboxQuality.exportCsv') }}</Button
           >
@@ -223,8 +258,38 @@ function pageBy(delta: number) {
       <p v-if="exportError" role="alert" class="inbox-notice mt-3">
         {{ t('inboxQuality.exportError') }}
       </p>
-      <p v-if="!busy && !failed" class="inbox-caption mt-4" role="status">
-        {{ t('inboxQuality.historySummary', summary) }}
+      <InboxSummary
+        v-if="!busy && !failed"
+        class="mt-4"
+        :label="t('inboxQuality.historicalTargets')"
+        :items="[
+          {
+            key: 'completed',
+            label: t('inboxPresentation.completed'),
+            count: summary.total,
+          },
+          {
+            key: 'met',
+            label: t('inboxSla.state.met'),
+            count: summary.met,
+            tone: 'success',
+          },
+          {
+            key: 'breached',
+            label: t('inboxPresentation.breached'),
+            count: summary.breached,
+            tone: 'danger',
+          },
+          {
+            key: 'unanswered',
+            label: t('inboxPresentation.unanswered'),
+            count: summary.unanswered,
+            tone: 'warning',
+          },
+        ]"
+      />
+      <p v-if="!busy && !failed" class="inbox-caption mt-2">
+        {{ t('inboxPresentation.cycleTotals') }}
       </p>
       <p v-if="!busy && !failed && summary.legacy" class="inbox-caption mt-2">
         {{ t('inboxQuality.legacyHelp') }}
@@ -256,22 +321,59 @@ function pageBy(delta: number) {
             }"
             >{{ row.contact_name || t('inboxQueue.unnamed') }}</RouterLink
           >
-          <p class="inbox-caption mt-1">
-            {{ row.account_name }} ·
-            {{ row.team_name || t('inboxQuality.noTeam') }} ·
-            {{ row.agent_name || t('inboxQuality.formerUser') }}
-          </p>
-          <p class="inbox-caption">
-            {{ t('inboxSla.target.' + row.kind) }} ·
-            {{ new Date(row.completed_at).toLocaleString() }} ·
-            {{ row.budget_minutes }} {{ t('inboxSla.minutes') }}
-          </p>
-          <p class="inbox-caption">
-            {{ t('inboxQuality.policyVersion') }} {{ row.policy_id.slice(0, 8)
-            }}<span v-if="row.legacy"> · {{ t('inboxQuality.legacy') }}</span>
-          </p>
+          <dl class="inbox-workflow-facts mt-3">
+            <div>
+              <dt>{{ t('inboxQueue.account') }}</dt>
+              <dd>{{ row.account_name }}</dd>
+            </div>
+            <div>
+              <dt>{{ t('inboxQueue.team') }}</dt>
+              <dd>{{ row.team_name || t('inboxQuality.noTeam') }}</dd>
+            </div>
+            <div>
+              <dt>{{ t('inboxQueue.assignee') }}</dt>
+              <dd>{{ row.agent_name || t('inboxQuality.formerUser') }}</dd>
+            </div>
+            <div>
+              <dt>{{ t('inboxQuality.target') }}</dt>
+              <dd>{{ t('inboxSla.target.' + row.kind) }}</dd>
+            </div>
+            <div>
+              <dt>{{ t('inboxPresentation.completedAt') }}</dt>
+              <dd>
+                <time :datetime="row.completed_at">{{
+                  formatDate(row.completed_at)
+                }}</time>
+                · {{ timezone }}
+              </dd>
+            </div>
+            <div>
+              <dt>{{ t('inboxPresentation.configuredTarget') }}</dt>
+              <dd>{{ row.budget_minutes }} {{ t('inboxSla.minutes') }}</dd>
+            </div>
+            <div>
+              <dt>{{ t('inboxPresentation.elapsedWorking') }}</dt>
+              <dd>
+                {{ Math.ceil(row.working_seconds / 60) }}
+                {{ t('inboxSla.minutes') }}
+              </dd>
+            </div>
+            <div>
+              <dt>{{ t('inboxQuality.policyVersion') }}</dt>
+              <dd class="break-all">
+                {{ row.policy_id
+                }}<span v-if="row.legacy">
+                  · {{ t('inboxQuality.legacy') }}</span
+                >
+              </dd>
+            </div>
+            <div>
+              <dt>{{ t('inboxPresentation.caseReference') }}</dt>
+              <dd class="break-all">{{ row.case_id }}</dd>
+            </div>
+          </dl>
         </div>
-        <span class="inbox-badge">{{
+        <span class="inbox-target-badge" :data-state="row.outcome">{{
           t('inboxSla.state.' + row.outcome)
         }}</span>
       </li>

@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
-import { createApp, nextTick } from 'vue'
+import { createApp, h, nextTick, reactive } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
 import InboxSLAHistory from './InboxSLAHistory.vue'
 const mock = vi.hoisted(() => ({ history: vi.fn(), export: vi.fn() }))
 vi.mock('@/services/inbox', () => ({
   inboxService: { slaHistory: mock.history, exportSlaHistory: mock.export },
 }))
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('vue-i18n', () => ({
+  useI18n: () => ({ t: (key: string) => key, locale: { value: 'en' } }),
+}))
 const settle = async () => {
   for (let i = 0; i < 12; i++) {
     await Promise.resolve()
@@ -19,6 +21,62 @@ afterEach(() => {
   root?.remove()
   vi.restoreAllMocks()
   vi.clearAllMocks()
+})
+
+it('discards a completed export when its account context has changed', async () => {
+  mock.history.mockResolvedValue({
+    data: {
+      data: {
+        results: [],
+        summary: { total: 0, met: 0, breached: 0, unanswered: 0, legacy: 0 },
+        has_more: false,
+      },
+    },
+  })
+  let finish!: (value: unknown) => void
+  mock.export.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve
+    }),
+  )
+  const download = vi
+    .spyOn(URL, 'createObjectURL')
+    .mockReturnValue('blob:synthetic')
+  const props = reactive({ account: 'account-a' })
+  root = document.createElement('div')
+  document.body.append(root)
+  app = createApp({ render: () => h(InboxSLAHistory, props) })
+  app.mount(root)
+  await settle()
+  const exportButton = [...root.querySelectorAll('button')].find(
+    (x) => x.textContent?.trim() === 'inboxQuality.exportCsv',
+  )!
+  exportButton.click()
+  await settle()
+  expect(mock.export).toHaveBeenCalledOnce()
+  props.account = 'account-b'
+  await settle()
+  finish({ data: new Blob(['old account data']) })
+  await settle()
+  expect(download).not.toHaveBeenCalled()
+  expect(mock.history.mock.lastCall![0].account_id).toBe('account-b')
+})
+
+it('blocks export after denied history access instead of exporting a previous snapshot', async () => {
+  mock.history.mockRejectedValue({ response: { status: 403 } })
+  root = document.createElement('div')
+  document.body.append(root)
+  app = createApp(InboxSLAHistory)
+  app.mount(root)
+  await settle()
+  const exportButton = [...root.querySelectorAll('button')].find(
+    (x) => x.textContent?.trim() === 'inboxQuality.exportCsv',
+  )!
+  expect(exportButton.disabled).toBe(true)
+  exportButton.click()
+  await settle()
+  expect(mock.export).not.toHaveBeenCalled()
+  expect(root.querySelector('.inbox-summary')).toBeNull()
 })
 it('blocks export for unapplied filters and paginates the displayed snapshot', async () => {
   mock.history.mockResolvedValue({

@@ -7,6 +7,7 @@ const props = defineProps<{
   purpose?: 'workflow' | 'reply' | 'sequence'
   startIndex?: number
   sendWillBeSkipped?: boolean
+  sendingHeld?: boolean
   preview: InboxWorkflowPreview
   teams?: { id: string; name: string }[]
   users?: { id: string; full_name: string }[]
@@ -66,6 +67,29 @@ function actionValue(action: InboxAction, index: number) {
       <p v-if="purpose !== 'sequence'" class="inbox-caption">
         {{ t('inboxQuality.preflightHelp') }}
       </p>
+      <p
+        v-if="purpose !== 'sequence' && preview.actions_eligible !== undefined"
+        class="inbox-target-badge justify-self-start"
+        :data-state="
+          preview.matches &&
+          preview.actions_eligible &&
+          !preview.send_unavailable &&
+          !(sendingHeld && preview.reply)
+            ? 'met'
+            : 'at_risk'
+        "
+      >
+        {{
+          t(
+            preview.matches &&
+              preview.actions_eligible &&
+              !preview.send_unavailable &&
+              !(sendingHeld && preview.reply)
+              ? 'inboxPresentation.predictedReady'
+              : 'inboxPresentation.predictedBlocked',
+          )
+        }}
+      </p>
       <ul
         v-if="purpose !== 'sequence' && preview.condition_outcomes?.length"
         class="grid gap-2 text-sm"
@@ -115,6 +139,9 @@ function actionValue(action: InboxAction, index: number) {
           <div class="min-w-0">
             <p class="text-sm font-medium">
               {{ t('inboxRules.action.' + action.type) }}
+            </p>
+            <p v-if="action.type === 'note'" class="inbox-caption mt-1">
+              {{ t('inboxPresentation.internalNote') }}
             </p>
             <p
               v-if="
@@ -181,10 +208,21 @@ function actionValue(action: InboxAction, index: number) {
         {{ t('inboxIntegrations.deferredReply') }}
         {{ preview.reply.deferred_variables.join(', ') }}
       </p>
-      <p class="inbox-caption">{{ t('inboxRules.recipient') }}</p>
+      <p class="inbox-caption">
+        {{
+          t(
+            preview.reply
+              ? 'inboxRules.recipient'
+              : 'inboxPresentation.selectedCase',
+          )
+        }}
+      </p>
       <p class="mt-1 font-medium">{{ preview.recipient.name }}</p>
       <p class="inbox-caption break-words">
         {{ preview.recipient.phone }} / {{ preview.account }}
+      </p>
+      <p v-if="preview.case_id" class="inbox-caption break-words">
+        {{ t('inboxPresentation.caseReference') }}: {{ preview.case_id }}
       </p>
       <p v-if="preview.reply?.template_key" class="inbox-caption mt-2">
         {{ preview.reply.template || preview.reply.template_key }} ({{

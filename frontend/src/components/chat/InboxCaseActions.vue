@@ -8,7 +8,7 @@ import '@/assets/inbox.css'
 import InboxFieldPanel from './InboxFieldPanel.vue'
 import InboxIntakeSummary from './InboxIntakeSummary.vue'
 import InboxResolutionDialog from './InboxResolutionDialog.vue'
-import InboxSLAIndicators from './InboxSLAIndicators.vue'
+import InboxResponseTargets from './InboxResponseTargets.vue'
 import {
   Popover,
   PopoverContent,
@@ -24,7 +24,6 @@ import InboxCaseTimeline from './InboxCaseTimeline.vue'
 import InboxSnoozeForm from './InboxSnoozeForm.vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import InboxNextTarget from './InboxNextTarget.vue'
 import { toast } from 'vue-sonner'
 import { isAxiosError } from 'axios'
 import {
@@ -688,9 +687,11 @@ const live = useInboxLive(
       >
         {{ t('inboxRefinement.resolvedHelp') }}
       </p>
-      <InboxNextTarget
+      <InboxResponseTargets
         v-if="!readOnly && current.sla && current.status !== 'resolved'"
         :sla="current.sla"
+        :case-id="current.id"
+        :waiting="current.status === 'waiting_customer'"
       />
       <div class="inbox-case-secondary" :class="{ 'hidden sm:flex': mobile }">
         <Button type="button" variant="ghost" size="sm" @click="emit('details')"
@@ -698,12 +699,6 @@ const live = useInboxLive(
             t('inboxFollowup.caseDetails')
           }}</Button
         >
-        <details v-if="current.sla" class="min-w-0 flex-1">
-          <summary class="inbox-caption min-h-8 cursor-pointer py-1">
-            {{ t('inboxQuality.responseDetails') }}
-          </summary>
-          <InboxSLAIndicators v-if="current.sla" :sla="current.sla" />
-        </details>
         <Popover
           ><PopoverTrigger as-child
             ><Button

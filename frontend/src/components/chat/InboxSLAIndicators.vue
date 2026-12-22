@@ -3,7 +3,12 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { InboxSLA, InboxSLATarget } from '@/services/inbox'
 
-const props = defineProps<{ sla: InboxSLA; compact?: boolean }>()
+const props = defineProps<{
+  sla: InboxSLA
+  compact?: boolean
+  summaryOnly?: boolean
+  expanded?: boolean
+}>()
 const { t, locale } = useI18n()
 function dueLabel(deadline: Date | null, timezone?: string) {
   if (!deadline) return ''
@@ -50,6 +55,9 @@ const allTargets = computed(() =>
               )
             : '',
         title: dueLabel(deadline, target.timezone),
+        deadline: target.deadline,
+        timezone: target.timezone || 'UTC',
+        date: dueLabel(deadline, target.timezone).split(' · ')[0],
       }
     }),
 )
@@ -86,35 +94,62 @@ const targets = computed(() =>
 <template>
   <div>
     <p
-      v-if="!compact && sla.policy_name"
+      v-if="!compact && !summaryOnly && sla.policy_name"
       class="inbox-caption mb-2 break-words"
     >
       {{ t('inboxPolicy.assigned', { name: sla.policy_name }) }}
     </p>
-    <p v-if="sla.legacy && !compact" class="inbox-caption">
+    <p v-if="sla.legacy && !compact && !summaryOnly" class="inbox-caption">
       {{ t('inboxQuality.legacy') }}
     </p>
     <ul class="flex flex-wrap gap-1" :aria-label="t('inboxSla.title')">
       <li
         v-for="target in targets"
         :key="target.kind"
-        class="rounded px-1.5 py-0.5 text-xs"
-        :class="
-          target.status === 'breached'
-            ? 'bg-red-500/10 text-red-300 light:text-red-700'
-            : target.status === 'at_risk'
-              ? 'bg-amber-500/10 text-amber-300 light:text-amber-800'
-              : 'bg-muted text-muted-foreground'
-        "
+        :class="expanded ? 'inbox-target-detail' : 'inbox-target-badge'"
+        :data-state="target.status"
       >
-        <details>
+        <span v-if="summaryOnly"
+          >{{ t('inboxSla.target.' + target.kind) }} ·
+          {{ t('inboxSla.state.' + target.status) }}</span
+        >
+        <template v-else-if="expanded">
+          <h4 class="font-medium">{{ t('inboxSla.target.' + target.kind) }}</h4>
+          <p class="inbox-caption mt-1">
+            {{ t('inboxSla.state.' + target.status) }}
+          </p>
+          <p v-if="target.status === 'paused'" class="inbox-caption mt-1">
+            {{ t('inboxPresentation.resolutionPaused') }}
+          </p>
+          <template v-else-if="target.deadline">
+            <p class="inbox-caption mt-2">
+              {{ t('inboxPresentation.deadline') }}
+            </p>
+            <time :datetime="target.deadline" class="block font-medium">{{
+              target.date
+            }}</time>
+            <p class="inbox-caption">{{ target.timezone }}</p>
+          </template>
+          <p
+            v-if="
+              target.countdown &&
+              ['on_track', 'at_risk'].includes(target.status)
+            "
+            class="inbox-caption mt-1"
+          >
+            {{ t('inboxQuality.workingTime') }}: {{ target.countdown }}
+          </p>
+        </template>
+        <details v-else>
           <summary
             class="min-h-8 cursor-pointer py-1 focus-visible:outline-2 focus-visible:outline-ring"
           >
             {{ t('inboxSla.target.' + target.kind) }} ·
             {{ t('inboxSla.state.' + target.status) }}
           </summary>
-          <p v-if="sla.legacy && compact" class="inbox-caption py-1">{{ t('inboxQuality.legacy') }}</p>
+          <p v-if="sla.legacy && compact" class="inbox-caption py-1">
+            {{ t('inboxQuality.legacy') }}
+          </p>
           <p v-if="target.countdown" class="py-1">
             {{ t('inboxQuality.workingTime') }}: {{ target.countdown }}
           </p>
