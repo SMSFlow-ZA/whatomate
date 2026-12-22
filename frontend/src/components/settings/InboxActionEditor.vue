@@ -161,7 +161,6 @@ function changeTemplate() {
         @update:model-value="setParameter('header_parameters', name, $event)"
         :label="t('inboxPersonalisation.headerParameter', { name })"
         variables
-        @personalised="model.personalise = true"
       />
       <InboxMessageText
         v-for="name in bodyNames"
@@ -170,7 +169,6 @@ function changeTemplate() {
         @update:model-value="setParameter('body_parameters', name, $event)"
         :label="t('inboxPersonalisation.bodyParameter', { name })"
         variables
-        @personalised="model.personalise = true"
       />
       <label class="inbox-check"
         ><input v-model="model.consent_confirmed" type="checkbox" />
@@ -188,7 +186,6 @@ function changeTemplate() {
           t(model.type === 'note' ? 'inboxUX.noteText' : 'inboxUX.replyText')
         "
         :variables="model.type === 'send_text'"
-        @personalised="model.personalise = true"
       />
       <p class="inbox-caption">
         {{

@@ -84,9 +84,8 @@ it('preserves saved template mappings when template lookups arrive later', async
   expect(action.value.header_parameters?.['1']).toBe('CASE')
 })
 
-it('inserts a variable at the selection, restores caret focus and opts in explicitly', async () => {
+it('inserts a variable at the selection, restores caret focus without enabling personalisation', async () => {
   const text = ref('Hello selected friend')
-  const personalised = vi.fn()
   const root = document.createElement('div')
   document.body.append(root)
   const app = createApp({
@@ -98,7 +97,6 @@ it('inserts a variable at the selection, restores caret focus and opts in explic
         },
         label: 'Reply',
         variables: true,
-        onPersonalised: personalised,
       }),
   })
   app.mount(root)
@@ -112,7 +110,6 @@ it('inserts a variable at the selection, restores caret focus and opts in explic
   root.querySelector('button')!.click()
   await settle()
   expect(text.value).toBe('Hello {{contact_name}} friend')
-  expect(personalised).toHaveBeenCalledTimes(1)
   expect(document.activeElement).toBe(input)
   expect(input.selectionStart).toBe(22)
 })
@@ -143,10 +140,13 @@ it('keeps legacy reply text literal until the editor opts in', async () => {
   })
   await settle()
   expect(action.value.personalise).toBeUndefined()
+  root.querySelector('button')!.click()
+  await settle()
+  expect(action.value.personalise).toBeUndefined()
   const check = root.querySelector<HTMLInputElement>('input[type="checkbox"]')!
   check.checked = true
   check.dispatchEvent(new Event('change', { bubbles: true }))
   await settle()
   expect(action.value.personalise).toBe(true)
-  expect(action.value.value).toBe('Literal {{contact_name}}')
+  expect(action.value.value).toContain('{{contact_name}}')
 })

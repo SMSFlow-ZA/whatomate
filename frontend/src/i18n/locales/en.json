@@ -3405,11 +3405,11 @@
     "savedRepliesError": "Saved replies could not be loaded. Check your connection and retry.",
     "cannedUnavailable": "Personalised saved replies need an active inbox case and a WhatsApp account. Open the current case and try again.",
     "cannedMode": "Personalise from case details",
-    "cannedModeHelp": "Use permitted contact and case values. Agents review the exact message and buttons before sending. Turn this off to keep manually entered placeholders.",
+    "cannedModeHelp": "Use permitted contact and case values. Agents review the rendered message and buttons before sending. When personalisation is off, authored placeholders remain unchanged.",
     "buttonPreview": "Customer options (preview only)",
     "flowPreview": "Opens the published WhatsApp Flow for this account.",
     "callPreview": "Offers a WhatsApp call for {minutes} minutes.",
-    "renderedLimits": "Variables resolve when an agent previews a reply. Final button labels must fit 20 characters; interactive messages must fit 1,024 characters.",
+    "renderedLimits": "Interactive message: 1,024 characters. Button label: 20 characters. These limits apply after values are filled in. Text-only replies: 4,096 characters. Content is never silently shortened.",
     "review": "Review personalised reply",
     "reviewHelp": "Check the recipient and exact message. Sending checks the case, permissions and WhatsApp reply window again.",
     "sendReviewed": "Send reviewed reply",
@@ -3433,7 +3433,27 @@
       "archived": "This field is archived. Replace it or author fallback text.",
       "unavailable": "This variable is unavailable in this case or with your current access.",
       "invalid": "The stored value is invalid. Ask an authorised editor to correct it."
-    }
+    },
+    "chooseHelp": "Choose a variable to insert into your reply.",
+    "searchPlaceholder": "Find a variable",
+    "selectedVariable": "Selected variable",
+    "insertionHelp": "Inserting a variable does not enable personalisation.",
+    "scope": {
+      "contact": "Contact",
+      "case": "Case",
+      "agent": "Agent",
+      "account": "Account"
+    },
+    "about": "About reply personalisation",
+    "optInHelp": "When personalisation is on, variables are replaced with permitted values and you review the reply before sending. When it is off, authored placeholders remain unchanged. Inserting a variable does not turn it on.",
+    "messagePreview": "Message preview",
+    "savedReply": "Saved reply",
+    "phone": "Phone number",
+    "account": "WhatsApp account",
+    "previewOnly": "Preview only",
+    "previewOnlyHelp": "This preview sends no message. Sending rechecks the case, permissions and WhatsApp reply window.",
+    "renderedLimitsTitle": "Character limits after personalisation",
+    "refreshReview": "Review current reply"
   },
   "inboxStop": {
     "title": "Stop a workflow by run identifier",

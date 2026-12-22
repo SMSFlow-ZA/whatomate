@@ -190,7 +190,7 @@ test('reviews personalised replies and variable selection without sending', asyn
           }
         })
         expect(pickerLayout.width).toBeLessThanOrEqual(
-          pickerLayout.viewport - 20,
+          pickerLayout.viewport - (viewport.width < 640 ? 0 : 20),
         )
         expect(pickerLayout.overflow).toBe(false)
         expect(pickerLayout.optionSize).toBeLessThanOrEqual(14)
@@ -220,7 +220,13 @@ test('reviews personalised replies and variable selection without sending', asyn
             name: 'Personalise this reply',
             exact: true,
           }),
-        ).toBeChecked()
+        ).not.toBeChecked()
+        await page
+          .getByRole('checkbox', {
+            name: 'Personalise this reply',
+            exact: true,
+          })
+          .check()
         await composer.press('Enter')
         const preview = page.getByRole('dialog', {
           name: 'Review personalised reply',

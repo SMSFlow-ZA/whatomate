@@ -4,7 +4,7 @@ This extension is under development. It extends the opt-in inbox workflow; exist
 
 ## Author a reply
 
-Use **Insert variable** beside a workflow reply or in the conversation composer. Search by label or key, choose a variable and insert it at the current selection. Inserting a variable selects **Personalise this reply**. Turning that option off preserves braces as literal text.
+Use **Insert variable** beside a workflow reply or in the conversation composer. Search by label or key, choose a variable and insert it at the current selection. Inserting a variable leaves **Personalise this reply** unchanged. Select that checkbox separately when you want permitted values substituted. Turning that option off preserves braces as literal text.
 
 Available built-ins are `contact_name`, `phone_number`, `agent_name` (also `user_name` for compatibility), `account_name`, `case_id`, `case_status` and `case_priority`. Custom field keys use `contact.field.<key>` or `case.field.<key>`. The catalogue contains definitions, not customer values. Contact fields require contact-read access; phone masking also applies to variable resolution.
 
@@ -61,3 +61,31 @@ Personalised messages are bounded to 4,096 Unicode code points and 64 variable o
 Workflow parameters remain in the existing actions JSON; this part introduces no new persistence service. Preserve the instance database and encryption configuration using the ordinary recovery procedure. Restored outbound work must remain held until reconciled. Retain the previous image, but do not enable sending under an older image that does not understand newly authored personalisation settings.
 
 The additive saved-reply `personalise` column defaults to false, preserving old rows and restored definitions. Updating through an older client that omits this property preserves its stored value. Older binaries do not understand this flag; keep outbound work held during rollback and reconcile saved definitions before resuming.
+
+## Interface and accessible review
+
+The desktop variable picker opens above **Insert variable**. Search by name or
+key, use Arrow Down to enter the results, then Arrow Up/Down, Home or End to
+select. Enter inserts the selected variable and returns focus to the authoring
+field. Escape or Close cancels without changing the message or opt-in choice.
+Contact and Case badges use the same labelled scope indicators as custom fields;
+Agent and Account are neutral. The selected syntax is shown separately.
+
+On narrow screens the picker and reply review use bottom sheets. Their height
+tracks the visual viewport so controls remain scrollable above the keyboard.
+Long values wrap; selected options have a checkmark as well as a colour change.
+
+The reply review separates recipient, phone and account from the saved definition
+name and exact rendered message. Customer buttons and link destinations are
+non-interactive previews. The information banner states that previewing does not
+send. Cancel preserves the authored draft. A send error invalidates its prior
+review: **Review current reply** checks again while retaining the logical send ID.
+If a send outcome is uncertain, inspect conversation history before proceeding;
+opening a preview is not provider reconciliation and cannot prove delivery.
+
+For missing values, edit the identified field or author fallback for a recognised
+empty/archived value. Unknown or inaccessible fields cannot be made available by
+fallback. Contact support or an authorised editor when access is required. The
+saved-reply editor explains limits after substitution; overlong rendered content
+is rejected rather than shortened. Existing legacy saved-reply parameter handling
+is unchanged when the new personalisation setting is not selected.

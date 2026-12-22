@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
+import { useInboxSheetViewport } from '@/composables/useInboxSheetViewport'
 import { useI18n } from 'vue-i18n'
 import { useInboxDialogFocus } from '@/composables/useInboxDialogFocus'
 import { Button } from '@/components/ui/button'
@@ -33,10 +35,24 @@ export type PersonalisedReply = {
 }
 const emit = defineEmits<{ confirm: [reply: PersonalisedReply] }>()
 const { t } = useI18n()
+const mobile = useMediaQuery('(max-width: 639px)')
+const sheetStyle = useInboxSheetViewport()
 const open = ref(false),
   busy = ref(false),
   error = ref('')
 const confirming = ref(false)
+const reviewedError = ref('')
+const needsFreshReview = computed(
+  () => !!props.sendError && reviewedError.value !== props.sendError,
+)
+watch(
+  () => props.sendError,
+  () => {
+    generation++
+    preview.value = undefined
+    confirming.value = false
+  },
+)
 const preview = ref<InboxWorkflowPreview>()
 let generation = 0,
   operationId = ''
@@ -97,6 +113,7 @@ async function review() {
       error.value = t('inboxPersonalisation.previewError')
       return
     }
+    reviewedError.value = props.sendError ?? ''
     preview.value = data.data
     if (!operationId) operationId = crypto.randomUUID()
   } catch {
@@ -110,6 +127,7 @@ function confirm() {
   const result = preview.value
   if (
     busy.value ||
+    needsFreshReview.value ||
     props.sending ||
     confirming.value ||
     !result?.case_id ||
@@ -158,12 +176,15 @@ defineExpose({ review, close })
 <template>
   <Dialog :open="open" @update:open="changeOpen">
     <DialogContent
-      class="inbox-ui max-h-[90dvh] overflow-y-auto [&>button:last-child]:min-h-[44px] [&>button:last-child]:min-w-[44px] [&>button:last-child]:right-2 [&>button:last-child]:top-2 [&>button:last-child]:flex [&>button:last-child]:items-center [&>button:last-child]:justify-center"
+      class="inbox-ui inbox-personalised-dialog max-h-[90dvh] overflow-y-auto [&>button:last-child]:min-h-[44px] [&>button:last-child]:min-w-[44px] [&>button:last-child]:right-2 [&>button:last-child]:top-2 [&>button:last-child]:flex [&>button:last-child]:items-center [&>button:last-child]:justify-center"
+      :class="{ 'inbox-mobile-sheet': mobile }"
+      :style="mobile ? sheetStyle : undefined"
       @open-auto-focus="focusTitle"
       @close-auto-focus="restoreFocus"
       @escape-key-down="props.sending && $event.preventDefault()"
       @interact-outside="props.sending && $event.preventDefault()"
     >
+      <span v-if="mobile" class="inbox-sheet-handle" aria-hidden="true" />
       <DialogHeader>
         <DialogTitle
           data-inbox-personalised-title
@@ -179,6 +200,14 @@ defineExpose({ review, close })
       <p v-if="sendError" role="alert" class="inbox-notice">
         {{ sendError }} {{ t('inboxPersonalisation.uncertain') }}
       </p>
+      <Button
+        v-if="sendError"
+        type="button"
+        variant="outline"
+        :disabled="busy || sending"
+        @click="review"
+        >{{ t('inboxPersonalisation.refreshReview') }}</Button
+      >
       <template v-if="error"
         ><p role="alert" class="inbox-notice">{{ error }}</p>
         <Button
@@ -195,7 +224,7 @@ defineExpose({ review, close })
         :preview="preview"
         purpose="reply"
       />
-      <div class="flex flex-wrap justify-end gap-2">
+      <div class="inbox-personalised-actions flex flex-wrap justify-end gap-2">
         <Button
           id="inbox-personalised-reply-cancel"
           class="min-h-[44px]"
@@ -210,6 +239,7 @@ defineExpose({ review, close })
           class="min-h-[44px]"
           :disabled="
             busy ||
+            needsFreshReview ||
             sending ||
             confirming ||
             !preview?.confirmation ||

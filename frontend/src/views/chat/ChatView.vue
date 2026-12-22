@@ -169,7 +169,6 @@ async function insertReplyVariable(token: string) {
   const start = messageInputRef.value?.selectionStart ?? messageInput.value.length
   const end = messageInputRef.value?.selectionEnd ?? start
   messageInput.value = messageInput.value.slice(0, start) + token + messageInput.value.slice(end)
-  personaliseReply.value = true
   await nextTick()
   messageInputRef.value?.focus()
   messageInputRef.value?.setSelectionRange(start + token.length, start + token.length)
@@ -2754,7 +2753,21 @@ async function sendMediaMessage() {
             <InboxMacroPicker v-if="authStore.hasPermission('chat', 'write')" :account="inboxAccountId" :contact="contactsStore.currentContact.id" :users="assignableUsers" @applied="refreshInboxSummaries" />
             <template v-if="deliveryOptions.channel === 'whatsapp'">
             <InboxMessageVariables :disabled="isSending" @insert="insertReplyVariable" />
-            <label class="inbox-check"><input v-model="personaliseReply" type="checkbox" :disabled="isSending" />{{ t('inboxPersonalisation.enabled') }}</label>
+            <div class="flex items-center gap-1">
+              <label class="inbox-check">
+                <input v-model="personaliseReply" type="checkbox" :disabled="isSending" aria-describedby="composer-personalisation-help" />
+                {{ t('inboxPersonalisation.enabled') }}
+              </label>
+              <Popover>
+                <PopoverTrigger as-child>
+                  <Button type="button" variant="ghost" size="icon" class="h-11 w-11" :aria-label="t('inboxPersonalisation.about')">
+                    <Info class="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent class="inbox-ui text-sm" role="note">{{ t('inboxPersonalisation.optInHelp') }}</PopoverContent>
+              </Popover>
+              <span id="composer-personalisation-help" class="sr-only">{{ t('inboxPersonalisation.optInHelp') }}</span>
+            </div>
             <p v-if="personaliseReply" class="inbox-caption">{{ t('inboxPersonalisation.composerHelp') }}</p>
             </template>
           </div>

@@ -40,7 +40,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { MessageSquareText, Trash2, Save } from 'lucide-vue-next'
+import { Info, MessageSquareText, Trash2, Save } from 'lucide-vue-next'
 import { CANNED_RESPONSE_CATEGORIES } from '@/lib/constants'
 
 const route = useRoute()
@@ -273,9 +273,13 @@ onMounted(() => { loadResponse() })
             <Label v-if="!form.personalise" class="text-xs">{{ $t('cannedResponses.content') }} <span class="text-destructive">*</span></Label>
             <InboxMessageText v-if="form.personalise" v-model="form.content" :label="$t('cannedResponses.content')" :rows="6" variables :disabled="!canWrite || isSaving" />
             <Textarea v-else v-model="form.content" :placeholder="$t('cannedResponses.contentPlaceholder')" :rows="6" :disabled="!canWrite || isSaving" />
-            <p class="text-sm text-muted-foreground">{{ form.personalise ? $t('inboxPersonalisation.renderedLimits') : $t('cannedResponses.placeholderHint') }}</p>
+            <p v-if="!form.personalise" class="text-sm text-muted-foreground">{{ $t('cannedResponses.placeholderHint') }}</p>
+            <div v-else class="inbox-personalisation-notice" role="note">
+              <Info class="h-4 w-4 shrink-0" aria-hidden="true" />
+              <div><p class="font-medium">{{ $t('inboxPersonalisation.renderedLimitsTitle') }}</p><p>{{ $t('inboxPersonalisation.renderedLimits') }}</p></div>
+            </div>
           </div>
-          <div class="space-y-2">
+          <div class="inbox-personalisation-settings space-y-2">
             <label class="flex min-h-[44px] items-center gap-2 text-sm"><input v-model="form.personalise" type="checkbox" :disabled="!canWrite || isSaving" aria-describedby="canned-personalisation-help" />{{ $t('inboxPersonalisation.cannedMode') }}</label>
             <p id="canned-personalisation-help" class="text-sm text-muted-foreground">{{ $t('inboxPersonalisation.cannedModeHelp') }}</p>
           </div>

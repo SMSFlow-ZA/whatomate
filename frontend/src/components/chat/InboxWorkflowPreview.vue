@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { CheckCircle2, AlertCircle } from 'lucide-vue-next'
+import { CheckCircle2, AlertCircle, Info } from 'lucide-vue-next'
 import type { InboxAction, InboxWorkflowPreview } from '@/services/inbox'
 import InboxIntegrationIntent from './InboxIntegrationIntent.vue'
 const props = defineProps<{
@@ -208,19 +208,28 @@ function actionValue(action: InboxAction, index: number) {
         {{ t('inboxIntegrations.deferredReply') }}
         {{ preview.reply.deferred_variables.join(', ') }}
       </p>
-      <p class="inbox-caption">
-        {{
-          t(
-            preview.reply
-              ? 'inboxRules.recipient'
-              : 'inboxPresentation.selectedCase',
-          )
-        }}
-      </p>
-      <p class="mt-1 font-medium">{{ preview.recipient.name }}</p>
-      <p class="inbox-caption break-words">
-        {{ preview.recipient.phone }} / {{ preview.account }}
-      </p>
+      <dl class="inbox-reply-recipient">
+        <div>
+          <dt>
+            {{
+              t(
+                preview.reply
+                  ? 'inboxRules.recipient'
+                  : 'inboxPresentation.selectedCase',
+              )
+            }}
+          </dt>
+          <dd class="font-medium">{{ preview.recipient.name }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('inboxPersonalisation.phone') }}</dt>
+          <dd>{{ preview.recipient.phone }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('inboxPersonalisation.account') }}</dt>
+          <dd>{{ preview.account }}</dd>
+        </div>
+      </dl>
       <p v-if="preview.case_id" class="inbox-caption break-words">
         {{ t('inboxPresentation.caseReference') }}: {{ preview.case_id }}
       </p>
@@ -229,12 +238,20 @@ function actionValue(action: InboxAction, index: number) {
           preview.reply.language
         }})
       </p>
-      <p v-if="preview.reply?.canned_name" class="mt-2 font-medium">
-        {{ preview.reply.canned_name }}
+      <div v-if="preview.reply?.canned_name" class="mt-3">
+        <p class="inbox-caption">{{ t('inboxPersonalisation.savedReply') }}</p>
+        <p class="text-sm break-words">{{ preview.reply.canned_name }}</p>
+      </div>
+      <p
+        v-if="purpose === 'reply' && preview.reply"
+        class="inbox-section-heading mt-4 mb-2"
+      >
+        {{ t('inboxPersonalisation.messagePreview') }}
       </p>
       <div
         v-if="preview.reply"
-        class="mt-3 grid gap-1 rounded-lg bg-muted/60 p-3"
+        class="mt-3 grid gap-1 rounded-lg p-3"
+        :class="purpose === 'reply' ? 'inbox-reply-bubble' : 'bg-muted/60'"
       >
         <p
           v-if="preview.reply.header"
@@ -294,6 +311,17 @@ function actionValue(action: InboxAction, index: number) {
             })
           }}
         </p>
+      </div>
+      <div
+        v-if="purpose === 'reply'"
+        class="inbox-personalisation-notice mt-4"
+        role="note"
+      >
+        <Info class="h-4 w-4 shrink-0" aria-hidden="true" />
+        <div>
+          <p class="font-medium">{{ t('inboxPersonalisation.previewOnly') }}</p>
+          <p>{{ t('inboxPersonalisation.previewOnlyHelp') }}</p>
+        </div>
       </div>
     </div>
   </div>

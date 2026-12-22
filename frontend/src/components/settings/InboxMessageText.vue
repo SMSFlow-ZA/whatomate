@@ -10,7 +10,6 @@ defineProps<{
   required?: boolean
   rows?: number
 }>()
-const emit = defineEmits<{ personalised: [] }>()
 const input = ref<HTMLTextAreaElement>()
 async function insert(token: string) {
   const start = input.value?.selectionStart ?? model.value.length
@@ -21,7 +20,6 @@ async function insert(token: string) {
   )
     return
   model.value = model.value.slice(0, start) + token + model.value.slice(end)
-  emit('personalised')
   await nextTick()
   input.value?.focus()
   input.value?.setSelectionRange(start + token.length, start + token.length)

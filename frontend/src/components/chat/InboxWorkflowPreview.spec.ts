@@ -191,3 +191,42 @@ it('labels a partial reply instead of presenting pending values as approved mess
     app.unmount()
   }
 })
+
+it('separates recipient details and exact rendered content without interactive customer controls', () => {
+  const root = document.createElement('div')
+  const app = createApp({
+    render: () =>
+      h(InboxWorkflowPreview, {
+        purpose: 'reply',
+        preview: {
+          matches: true,
+          confirmation: '',
+          actions: [],
+          send_unavailable: true,
+          recipient: { name: 'Synthetic customer', phone: '••••0190' },
+          account: 'Long synthetic account name',
+          reply: {
+            text: 'Literal {{nested}} <b>not HTML</b>',
+            canned_name: 'Saved greeting',
+            interactive: {
+              type: 'button',
+              body: 'Literal',
+              buttons: [{ id: 'yes', title: 'Yes, please' }],
+            },
+          },
+        },
+      }),
+  })
+  app.mount(root)
+  try {
+    expect(root.querySelector('dl')?.textContent).toContain('••••0190')
+    expect(root.querySelector('.inbox-reply-bubble')?.textContent).toContain(
+      'Literal {{nested}} <b>not HTML</b>',
+    )
+    expect(root.textContent).toContain('inboxPersonalisation.messagePreview')
+    expect(root.textContent).toContain('inboxPersonalisation.previewOnly')
+    expect(root.querySelector('button,a,b,script')).toBeNull()
+  } finally {
+    app.unmount()
+  }
+})

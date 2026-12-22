@@ -30,7 +30,8 @@ function mount() {
     sending = ref(false),
     contact = ref('contact-a'),
     viewer = ref('org-a/user-a'),
-    canned = ref<string>()
+    canned = ref<string>(),
+    sendError = ref('')
   const confirm = vi.fn()
   const root = document.createElement('div')
   document.body.append(root)
@@ -43,6 +44,7 @@ function mount() {
         account: 'account-a',
         viewer: viewer.value,
         cannedResponseId: canned.value,
+        sendError: sendError.value,
         onConfirm: confirm,
       }),
   })
@@ -61,7 +63,7 @@ function mount() {
       }
     }
   ).setupState
-  return { state, text, sending, contact, viewer, canned, confirm }
+  return { state, text, sending, contact, viewer, canned, confirm, sendError }
 }
 const result = {
   data: {
@@ -224,4 +226,28 @@ it('rejects a mismatched saved-reply source and discards old source lookups', as
   await pending
   expect(state.open).toBe(false)
   expect(state.preview).toBeUndefined()
+})
+
+it('requires a fresh review after rejection and preserves the original send identity', async () => {
+  mocks.conversation.mockResolvedValue({
+    data: { data: { case: { id: 'case-a', status: 'open' } } },
+  })
+  mocks.preview.mockResolvedValue(result)
+  const { state, confirm, sendError, sending } = mount()
+  await state.review()
+  state.confirm()
+  const identity = confirm.mock.calls[0]![0].client_message_id
+  sending.value = true
+  await settle()
+  sending.value = false
+  await settle()
+  sendError.value = 'conversation changed; refresh before editing'
+  await settle()
+  state.confirm()
+  expect(confirm).toHaveBeenCalledTimes(1)
+  expect(state.preview).toBeUndefined()
+  await state.review()
+  state.confirm()
+  expect(confirm).toHaveBeenCalledTimes(2)
+  expect(confirm.mock.calls[1]![0].client_message_id).toBe(identity)
 })

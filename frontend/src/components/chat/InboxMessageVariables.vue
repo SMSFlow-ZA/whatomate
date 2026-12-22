@@ -2,6 +2,15 @@
 import { computed, nextTick, onUnmounted, ref, useId, watch } from 'vue'
 import '@/assets/inbox.css'
 import { useI18n } from 'vue-i18n'
+import { useMediaQuery } from '@vueuse/core'
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+  DialogTrigger,
+} from '@/components/ui/dialog'
+import { useInboxSheetViewport } from '@/composables/useInboxSheetViewport'
 import { Braces, Check } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import {
@@ -16,6 +25,8 @@ defineProps<{ disabled?: boolean }>()
 const emit = defineEmits<{ insert: [token: string] }>()
 const { t } = useI18n()
 const auth = useAuthStore()
+const mobile = useMediaQuery('(max-width: 639px)')
+const sheetStyle = useInboxSheetViewport()
 const open = ref(false),
   busy = ref(false),
   failed = ref(false)
@@ -141,8 +152,8 @@ function restoreFocus(event: Event) {
 </script>
 
 <template>
-  <Popover v-model:open="open">
-    <PopoverTrigger as-child>
+  <component :is="mobile ? Dialog : Popover" v-model:open="open">
+    <component :is="mobile ? DialogTrigger : PopoverTrigger" as-child>
       <Button
         type="button"
         variant="ghost"
@@ -154,23 +165,34 @@ function restoreFocus(event: Event) {
           t('inboxPersonalisation.insert')
         }}
       </Button>
-    </PopoverTrigger>
-    <PopoverContent
+    </component>
+    <component
+      :is="mobile ? DialogContent : PopoverContent"
       align="start"
       side="top"
       :collision-padding="12"
       class="inbox-ui inbox-variable-picker"
+      :class="{ 'inbox-mobile-sheet': mobile }"
+      :style="mobile ? sheetStyle : undefined"
       @close-auto-focus="restoreFocus"
     >
-      <p class="inbox-section-heading">
+      <span v-if="mobile" class="inbox-sheet-handle" aria-hidden="true" />
+      <component
+        :is="mobile ? DialogTitle : 'h3'"
+        class="inbox-section-heading pr-8"
+      >
         {{ t('inboxPersonalisation.choose') }}
-      </p>
+      </component>
+      <component :is="mobile ? DialogDescription : 'p'" class="inbox-caption">{{
+        t('inboxPersonalisation.chooseHelp')
+      }}</component>
       <label class="inbox-label"
         >{{ t('inboxPersonalisation.search') }}
         <input
           ref="search"
           v-model="query"
           type="search"
+          :placeholder="t('inboxPersonalisation.searchPlaceholder')"
           :readonly="busy"
           :aria-controls="listId"
           @keydown.down.prevent="results?.focus()"
@@ -219,19 +241,34 @@ function restoreFocus(event: Event) {
               aria-hidden="true"
             />
             <span class="min-w-0 flex-1 font-medium">{{ variable.label }}</span>
-            <span class="inbox-caption">{{ variable.scope }}</span>
+            <span
+              class="inbox-scope-badge inbox-field-scope"
+              :data-scope="variable.scope"
+              >{{ t('inboxPersonalisation.scope.' + variable.scope) }}</span
+            >
           </div>
         </div>
         <p v-else role="status" class="inbox-caption">
           {{ t('inboxPersonalisation.noResults') }}
         </p>
-        <p v-if="selected" class="inbox-caption break-all font-mono">
-          {{ selectedToken }}
-        </p>
-        <Button type="button" size="sm" :disabled="!selected" @click="insert">{{
-          t('inboxPersonalisation.insert')
-        }}</Button>
+        <div v-if="selected" class="inbox-variable-selection">
+          <p class="inbox-caption">
+            {{ t('inboxPersonalisation.selectedVariable') }}
+          </p>
+          <code class="break-all">{{ selectedToken }}</code>
+          <p class="inbox-caption">
+            {{ t('inboxPersonalisation.insertionHelp') }}
+          </p>
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          class="inbox-variable-insert min-h-[44px]"
+          :disabled="!selected"
+          @click="insert"
+          >{{ t('inboxPersonalisation.insert') }}</Button
+        >
       </template>
-    </PopoverContent>
-  </Popover>
+    </component>
+  </component>
 </template>
