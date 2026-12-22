@@ -19,7 +19,12 @@ export function useInboxDialogFocus(
     { flush: 'sync' },
   )
   return (event: Event) => {
-    const target = opener?.isConnected ? opener : fallback?.()
+    const target =
+      opener?.isConnected &&
+      opener !== document.body &&
+      opener !== document.documentElement
+        ? opener
+        : fallback?.()
     if (target?.isConnected) {
       event.preventDefault()
       target.focus({ preventScroll: true })

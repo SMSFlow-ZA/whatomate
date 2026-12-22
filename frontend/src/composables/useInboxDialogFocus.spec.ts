@@ -27,6 +27,12 @@ it('returns focus to the stable picker when its temporary option was removed', a
     restore(event)
     expect(event.defaultPrevented).toBe(true)
     expect(document.activeElement).toBe(stable)
+    stable.blur()
+    open.value = true
+    await nextTick()
+    const afterPortalClosed = new Event('closeAutoFocus', { cancelable: true })
+    restore(afterPortalClosed)
+    expect(document.activeElement).toBe(stable)
   } finally {
     app.unmount()
     origin.remove()
