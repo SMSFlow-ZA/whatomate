@@ -1,4 +1,7 @@
 {
+  "permissions": {
+    "readOnly": "Read-only access"
+  },
   "dateRange": {
     "selectRange": "Date Range",
     "today": "Today",
@@ -301,6 +304,8 @@
     "goAway": "Go Away"
   },
   "chat": {
+    "readOnlyDescription": "You can view this conversation and its delivery status. Your role does not allow replies, reactions or message retries.",
+    "readOnlyNotes": "Your role allows viewing notes only.",
     "marketingOptOut": "Marketing Opt-out",
     "conversations": "Conversations",
     "messages": "Messages",
@@ -846,6 +851,9 @@
     "exportReport": "Export Report"
   },
   "templates": {
+    "readOnlyDescription": "You can view templates and preview their content. Your role does not allow creating, editing, publishing, deleting or syncing templates.",
+    "readOnlyDetail": "You can inspect the template and open its preview. Creating, editing and publishing require template write permission.",
+    "readOnlyEmpty": "No templates are available to view. Ask a workspace administrator to create or sync them.",
     "quality": "Quality",
     "qualityRating": "Quality Rating",
     "title": "Message Templates",

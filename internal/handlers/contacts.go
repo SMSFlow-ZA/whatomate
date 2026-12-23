@@ -388,8 +388,10 @@ func (a *App) GetMessages(r *fastglue.Request) error {
 		return r.SendErrorEnvelope(fasthttp.StatusInternalServerError, "Failed to list messages", nil, "")
 	}
 
-	// Mark messages as read
-	a.markMessagesAsRead(orgID, contactID, &contact)
+	// Inspection by a read-only user must not mutate unread state or send receipts.
+	if a.HasPermission(userID, models.ResourceChat, models.ActionWrite, orgID) {
+		a.markMessagesAsRead(orgID, contactID, &contact)
+	}
 
 	response := a.buildMessagesResponse(messages)
 	return r.SendEnvelope(map[string]any{

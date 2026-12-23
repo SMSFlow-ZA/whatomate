@@ -4,6 +4,8 @@
 
 SMSFlow managed fork: [plan enforcement and corresponding source](docs/managed-plans.md).
 Managed SMSFlow instances support one organization per instance.
+Role-aware [read-only conversation and template access](docs/read-only-interface.md)
+keeps inspection controls separate from writing actions.
 
 Channel framework API 1 and the separately maintained SMSFlow adapter are under
 acceptance: [configuration, API and recovery](docs/channels.md).

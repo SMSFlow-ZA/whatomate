@@ -381,7 +381,7 @@ class WebSocketService {
     const alreadyRead = payload.status === 'read'
     const userActive = typeof document === 'undefined'
       || (document.visibilityState === 'visible' && document.hasFocus())
-    if (isViewingThisContact && currentContact && payload.direction === 'incoming' && !alreadyRead && userActive) {
+    if (useAuthStore().hasPermission('chat', 'write') && isViewingThisContact && currentContact && payload.direction === 'incoming' && !alreadyRead && userActive) {
       contactsService.markRead(currentContact.id)
         .then(() => store.markContactRead(currentContact.id))
         .catch(() => { /* non-critical, will resync on next chat-open */ })

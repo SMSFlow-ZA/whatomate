@@ -6,6 +6,8 @@ import { useAuthStore } from '@/stores/auth'
 import { api, templatesService, flowsService } from '@/services/api'
 import { toast } from 'vue-sonner'
 import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard'
+import ReadOnlyNotice from '@/components/shared/ReadOnlyNotice.vue'
+import TemplateReadOnlyDetails from '@/components/shared/TemplateReadOnlyDetails.vue'
 import DetailPageLayout from '@/components/shared/DetailPageLayout.vue'
 import MetadataPanel from '@/components/shared/MetadataPanel.vue'
 import AuditLogPanel from '@/components/shared/AuditLogPanel.vue'
@@ -165,6 +167,10 @@ const { showLeaveDialog, confirmLeave, cancelLeave } = useUnsavedChangesGuard(ha
 
 const canWrite = computed(() => authStore.hasPermission('templates', 'write'))
 const canDelete = computed(() => authStore.hasPermission('templates', 'delete'))
+watch(canWrite, allowed => {
+  if (!allowed) { publishDialogOpen.value = false; hasChanges.value = false }
+})
+watch(canDelete, allowed => { if (!allowed) deleteDialogOpen.value = false })
 
 const isEditable = computed(() => {
   if (isNew.value) return true
@@ -449,6 +455,7 @@ watch(() => form.value.category, (newCat, oldCat) => {
 })
 
 async function save() {
+  if (!canWrite.value || !isEditable.value) return
   if (!form.value.name.trim()) {
     toast.error(t('templates.nameRequired', 'Template name is required'))
     return
@@ -559,6 +566,7 @@ function onHeaderMediaFileChange(event: Event) {
 }
 
 async function uploadHeaderMedia() {
+  if (!canWrite.value || !isEditable.value) return
   if (!headerMediaFile.value) return
   if (!form.value.whatsapp_account) {
     toast.error(t('templates.selectAccountFirst', 'Select an account first'))
@@ -579,6 +587,7 @@ async function uploadHeaderMedia() {
 }
 
 async function deleteTemplate() {
+  if (!canDelete.value) return
   if (!template.value) return
   try {
     await api.delete(`/templates/${template.value.id}`)
@@ -591,12 +600,13 @@ async function deleteTemplate() {
 }
 
 const canPublish = computed(() => {
-  if (!template.value || isNew.value) return false
+  if (!canWrite.value || !template.value || isNew.value) return false
   const status = template.value.status?.toUpperCase()
   return status === 'DRAFT' || status === 'REJECTED'
 })
 
 async function confirmPublish() {
+  if (!canPublish.value) return
   if (!template.value) return
   isPublishing.value = true
   try {
@@ -650,7 +660,7 @@ function getFlowScreens(flowId: string): string[] {
 }
 
 onMounted(async () => {
-  await Promise.all([loadAccounts(), loadFlows()])
+  if (canWrite.value) await Promise.all([loadAccounts(), loadFlows()])
   if (isNew.value) {
     isLoading.value = false
     hasChanges.value = false
@@ -663,7 +673,7 @@ onMounted(async () => {
 <template>
   <div class="h-full">
   <DetailPageLayout
-    :title="isNew ? $t('templates.newTemplate', 'New Template') : (template?.display_name || template?.name || '')"
+    :title="isNew ? (canWrite ? $t('templates.newTemplate', 'New Template') : t('templates.details', 'Template details')) : (template?.display_name || template?.name || '')"
     :icon="FileText"
     icon-gradient="bg-gradient-to-br from-blue-500 to-indigo-600 shadow-blue-500/20"
     back-link="/templates"
@@ -691,6 +701,9 @@ onMounted(async () => {
       </div>
     </template>
 
+    <ReadOnlyNotice v-if="!canWrite" :description="t('templates.readOnlyDetail', 'You can inspect the template and open its preview. Creating, editing and publishing require template write permission.')" />
+    <TemplateReadOnlyDetails v-if="!canWrite && template && !isNew" :template="template" />
+    <template v-if="canWrite">
     <!-- Details Card -->
     <Card>
       <CardHeader class="pb-3 cursor-pointer" @click="isDetailsOpen = !isDetailsOpen">
@@ -1152,6 +1165,8 @@ onMounted(async () => {
         </CardContent>
     </Card>
 
+    </template>
+
     <!-- Activity Log -->
     <AuditLogPanel
       v-if="template && !isNew"
@@ -1170,7 +1185,7 @@ onMounted(async () => {
       />
 
       <!-- Editing Guidelines -->
-      <Card v-if="template?.meta_template_id">
+      <Card v-if="canWrite && template?.meta_template_id">
         <CardHeader class="pb-3">
           <CardTitle class="text-sm font-medium">{{ $t('templates.editingGuidelines', 'Editing Guidelines') }}</CardTitle>
         </CardHeader>
@@ -1190,7 +1205,7 @@ onMounted(async () => {
   </DetailPageLayout>
 
   <!-- Delete Confirmation -->
-  <AlertDialog v-model:open="deleteDialogOpen">
+  <AlertDialog v-if="canDelete" v-model:open="deleteDialogOpen">
     <AlertDialogContent>
       <AlertDialogHeader>
         <AlertDialogTitle>{{ $t('templates.deleteTemplate', 'Delete Template') }}</AlertDialogTitle>
@@ -1268,7 +1283,7 @@ onMounted(async () => {
   </AlertDialog>
 
   <!-- Publish Confirmation -->
-  <AlertDialog v-model:open="publishDialogOpen">
+  <AlertDialog v-if="canWrite" v-model:open="publishDialogOpen">
     <AlertDialogContent>
       <AlertDialogHeader>
         <AlertDialogTitle>

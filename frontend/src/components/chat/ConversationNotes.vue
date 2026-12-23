@@ -26,12 +26,16 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const notesStore = useNotesStore()
 const authStore = useAuthStore()
+const canWrite = computed(() => authStore.hasPermission('chat', 'write'))
 
 const newNoteContent = ref('')
 const editingNoteId = ref<string | null>(null)
 const editingContent = ref('')
 const isSaving = ref(false)
 const notesEndRef = ref<HTMLElement | null>(null)
+watch(canWrite, allowed => {
+  if (!allowed) { newNoteContent.value = ''; editingNoteId.value = null; editingContent.value = '' }
+})
 
 // Infinite scroll for older notes (scroll up to load more)
 const notesScroll = useInfiniteScroll({
@@ -94,7 +98,7 @@ watch(() => notesStore.notes.length, (_newLen, oldLen) => {
 })
 
 async function addNote() {
-  if (!newNoteContent.value.trim()) return
+  if (!canWrite.value || !newNoteContent.value.trim()) return
   isSaving.value = true
   try {
     await notesStore.createNote(props.contactId, newNoteContent.value.trim())
@@ -109,6 +113,7 @@ async function addNote() {
 }
 
 function startEditing(noteId: string, content: string) {
+  if (!canWrite.value) return
   editingNoteId.value = noteId
   editingContent.value = content
 }
@@ -119,7 +124,7 @@ function cancelEditing() {
 }
 
 async function saveEdit(noteId: string) {
-  if (!editingContent.value.trim()) return
+  if (!canWrite.value || !editingContent.value.trim()) return
   isSaving.value = true
   try {
     await notesStore.updateNote(props.contactId, noteId, editingContent.value.trim())
@@ -134,6 +139,7 @@ async function saveEdit(noteId: string) {
 }
 
 async function deleteNote(noteId: string) {
+  if (!canWrite.value) return
   if (!confirm(t('chat.confirmDeleteNote'))) return
   try {
     await notesStore.deleteNote(props.contactId, noteId)
@@ -206,7 +212,7 @@ function formatNoteTime(dateStr: string) {
             <div class="absolute top-0 left-3 right-3 h-[2px] rounded-full bg-gradient-to-r from-amber-500/60 via-orange-500/40 to-transparent" />
 
             <!-- Editing mode -->
-            <template v-if="editingNoteId === note.id">
+            <template v-if="canWrite && editingNoteId === note.id">
               <Textarea
                 v-model="editingContent"
                 class="min-h-[60px] max-h-[100px] resize-none text-sm bg-white/[0.04] light:bg-gray-50 border-amber-500/20 light:border-amber-200 mt-1"
@@ -245,7 +251,7 @@ function formatNoteTime(dateStr: string) {
                     <div class="flex items-center gap-1">
                       <!-- Hover actions (own notes only) -->
                       <div
-                        v-if="note.created_by_id === authStore.user?.id"
+                        v-if="canWrite && note.created_by_id === authStore.user?.id"
                         class="opacity-0 group-hover:opacity-100 transition-opacity flex gap-0.5"
                       >
                         <button
@@ -277,7 +283,7 @@ function formatNoteTime(dateStr: string) {
             <StickyNote class="h-6 w-6 text-amber-400/50 light:text-amber-400" />
           </div>
           <p class="text-sm font-medium text-white/40 light:text-gray-500 mb-1">{{ t('chat.noNotes') }}</p>
-          <p class="text-xs text-white/25 light:text-gray-400">{{ t('chat.writeNote') }}</p>
+          <p class="text-xs text-white/25 light:text-gray-400">{{ canWrite ? t('chat.writeNote') : t('chat.readOnlyNotes', 'Your role allows viewing notes only.') }}</p>
         </div>
 
         <!-- Scroll anchor -->
@@ -286,7 +292,7 @@ function formatNoteTime(dateStr: string) {
     </ScrollArea>
 
     <!-- Add note input -->
-    <div class="p-4 border-t border-white/[0.08] light:border-gray-200">
+    <div v-if="canWrite" class="p-4 border-t border-white/[0.08] light:border-gray-200">
       <div class="flex items-center gap-2 p-2 rounded-xl bg-white/[0.06] light:bg-gray-100 border border-white/[0.08] light:border-gray-200">
         <textarea
           v-model="newNoteContent"
