@@ -17,6 +17,8 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+var errInboxIntegrationCredentialRequired = errors.New("replacement integration credential required")
+
 func (a *App) integrationEndpoints() ([]inboxintegration.Endpoint, error) {
 	endpoints := []inboxintegration.Endpoint{}
 	if a.Config == nil || strings.TrimSpace(a.Config.InboxAutomation.IntegrationEndpoints) == "" {
@@ -235,6 +237,12 @@ func (a *App) saveInboxIntegration(r *fastglue.Request, create bool) error {
 		if !create && (input.UpdatedAt == nil || !input.UpdatedAt.UTC().Truncate(time.Microsecond).Equal(d.UpdatedAt.UTC().Truncate(time.Microsecond))) {
 			return errInboxConflict
 		}
+		// Never carry a saved secret silently to another approved destination or
+		// authentication scheme. An explicit replacement is a separate decision.
+		if !create && input.AuthMode != "none" &&
+			(input.EndpointKey != d.EndpointKey || input.AuthMode != d.AuthMode) && input.Credential == nil {
+			return errInboxIntegrationCredentialRequired
+		}
 		d.Name, d.Description, d.EndpointKey, d.AuthMode = strings.TrimSpace(input.Name), strings.TrimSpace(input.Description), input.EndpointKey, input.AuthMode
 		d.Enabled = !create && input.Enabled // definitions start disabled
 		d.Inputs, d.Outputs, d.ReferenceKey = input.Inputs, input.Outputs, input.ReferenceKey
@@ -279,6 +287,9 @@ func (a *App) saveInboxIntegration(r *fastglue.Request, create bool) error {
 		return a.recordIntegrationSecurity(r, tx, org, actor, "inbox_integration", d.ID, audit.IntegrationChanged, reason)
 	})
 	if err != nil {
+		if errors.Is(err, errInboxIntegrationCredentialRequired) {
+			return r.SendErrorEnvelope(409, "Enter a replacement credential when changing the approved destination or authentication method. No settings were changed.", nil, "integration_credential_required")
+		}
 		if errors.Is(err, errInboxConflict) {
 			return r.SendErrorEnvelope(409, "This integration changed. Cancel, refresh the integration list, then reopen it to review the latest settings before saving.", nil, "integration_changed")
 		}

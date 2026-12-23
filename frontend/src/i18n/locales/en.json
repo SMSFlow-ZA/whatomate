@@ -3522,7 +3522,13 @@
         "help": "Discard unhandled selected values without altering the successful external outcome or repeating its request.",
         "confirm": "Discard selected values"
       }
-    }
+    },
+    "previewLabel": "Investigation preview",
+    "valuesHeading": "Reviewed values",
+    "fieldLabel": "Field",
+    "scopeLabel": "Scope",
+    "recordedScalars": "0 and No (false) are recorded values, not empty values.",
+    "separateReview": "Separate review required"
   },
   "inboxRecovery": {
     "caseHistoryTitle": "Workflow activity",
@@ -3540,8 +3546,8 @@
     "sendSkipped": "No customer reply is reserved for this sequence. The authored reply is shown for context and will be skipped. This review cannot create a new reply reservation.",
     "retryTitle": "Review original-operation retry",
     "retryHelp": "A permitted retry uses the original operation, exact request and fixed provider idempotency guarantee. It never creates a replacement operation or enables dispatch.",
-    "cancelTitle": "Review stopping remaining actions",
-    "cancelHelp": "Stop remaining workflow steps without retracting accepted requests, erasing results or resolving an uncertain submission.",
+    "cancelTitle": "Stop remaining actions?",
+    "cancelHelp": "Stop the remaining workflow steps. Accepted requests and recorded results are retained. External operations are not reversed, and uncertain outcomes remain unresolved.",
     "reasonLabel": "Investigation or operational reason",
     "reasonHelp": "Use a single-line summary, up to 1,000 characters. Keep credentials, raw payloads and secret URLs out of this audit record.",
     "reasonError": "Enter one line, up to 1,000 characters, without line breaks or control characters.",
@@ -3617,7 +3623,7 @@
     "completed": "Result recorded",
     "outputsApplied": "Selected outputs applied",
     "outputsDiscarded": "Selected outputs discarded",
-    "outputsPending": "Successful result; output disposition not recorded",
+    "outputsPending": "Output disposition not recorded",
     "outputsNotApplied": "No output disposition recorded",
     "manualHelp": "An administrator recorded this investigation outcome. It is a manual attestation, not a provider HTTP response.",
     "unresolvedHelp": "The external outcome is not yet confirmed. Do not create a replacement request. Investigate the original operation before any eligible retry.",
@@ -3687,7 +3693,10 @@
       "destination_blocked": "The approved outbound network policy blocked the destination.",
       "dns_unavailable": "The destination could not be resolved safely.",
       "dispatch_disabled": "Integration dispatch is held."
-    }
+    },
+    "externalOutcome": "External outcome",
+    "workflowRecovery": "Workflow recovery",
+    "recordedDetails": "Recorded operation details"
   },
   "inboxIntegrations": {
     "title": "Integrations",
@@ -3736,7 +3745,7 @@
     "credential": "Replacement credential",
     "inputs": "Named inputs",
     "addInput": "Add input",
-    "inputHelp": "Use unique lowercase names with letters, digits and underscores. Each workflow maps a literal or a permitted variable to these inputs.",
+    "inputHelp": "Use up to 32 unique lowercase names, starting with a letter, then letters, digits or underscores (up to 64 characters). Each workflow maps a literal or permitted variable to these inputs.",
     "noInputs": "This integration sends an empty object.",
     "inputName": "Input {number} name",
     "kind": "Value type",
@@ -3804,7 +3813,10 @@
       "output_fields_unavailable": "An output field is missing or archived. Ask an administrator to update the mapping.",
       "integration_unavailable": "This integration could not be prepared. Refresh the case and review its configuration.",
       "required_details_from_integration": "An earlier integration is expected to provide required details. Resolution checks the applied values again."
-    }
+    },
+    "approvedEndpoint": "Approved method and destination origin",
+    "storedCredential": "Stored credential",
+    "replacementRequired": "This destination or authentication method differs from the saved connection. Enter a replacement credential before saving."
   },
   "inboxNotice": {
     "title": "Response alerts",

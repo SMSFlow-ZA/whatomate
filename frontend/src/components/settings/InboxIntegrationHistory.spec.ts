@@ -552,3 +552,30 @@ it('retains the operation identifier when its action is not on the loaded execut
     'inboxIntegrationHistory.workflowDecision',
   )
 })
+
+it('keeps provider success distinct from an unresolved field disposition on a stopped workflow', async () => {
+  mock.executions.mockResolvedValue(
+    envelope({
+      executions: [{ ...operation(), outcome: 'output_context_changed' }],
+      has_more: false,
+      next_cursor: '',
+    }),
+  )
+  const { root } = await mount()
+  const outcomes = root.querySelector('[data-operation-outcomes]')!
+  const sections = outcomes.querySelectorAll('section')
+  expect(sections).toHaveLength(3)
+  expect(sections[0]!.querySelector('[data-tone=success]')).toBeTruthy()
+  expect(sections[1]!.textContent).toContain(
+    'inboxIntegrationHistory.outputsPending',
+  )
+  expect(sections[2]!.querySelector('button')?.textContent).toContain(
+    'inboxIntegrationHistory.decisions',
+  )
+  expect(root.querySelector('.inbox-warning')?.textContent).toContain(
+    'inboxIntegrationHistory.outcome.output_context_changed',
+  )
+  expect(root.textContent).toContain('inboxIntegrationHistory.cancelledHelp')
+  expect(root.textContent).not.toContain('inboxRecovery.reviewRetry')
+  expect(mock.recoveryEvidence).not.toHaveBeenCalled()
+})

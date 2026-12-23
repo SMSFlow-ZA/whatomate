@@ -459,3 +459,13 @@ func TestInboxIntegrationManualRecoverySQLDebugAndConstraintFailureDoNotLogValue
 	require.NoError(t, f.a.DB.First(&e, "id=?", e.ID).Error)
 	require.Equal(t, "unknown", e.State)
 }
+
+func TestInboxRecoveryAuditTextRejectsControlCharactersAndKeepsUnicode(t *testing.T) {
+	for _, value := range []string{"line\nbreak", "line\rbreak", "null\x00byte", "tab\there", "escape\x1bsequence", "delete\x7fbyte", "next\u0085line"} {
+		require.False(t, safeInboxRecoveryText(value, 1000, "", inboxintegration.Endpoint{}))
+	}
+	require.True(t, safeInboxRecoveryText("Investigation confirmed — résumé reviewed", 1000, "", inboxintegration.Endpoint{}))
+	require.True(t, safeInboxRecoveryText(strings.Repeat("é", 1000), 1000, "", inboxintegration.Endpoint{}))
+	require.False(t, safeInboxRecoveryText(strings.Repeat("é", 1001), 1000, "", inboxintegration.Endpoint{}))
+	require.False(t, safeInboxRecoveryText("known-credential", 1000, "known-credential", inboxintegration.Endpoint{}))
+}

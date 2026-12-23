@@ -40,6 +40,23 @@ If an input schema changes, refresh definitions in the action editor. Obsolete m
 
 Failed lookups offer Retry. A save error keeps the draft, but an uncertain acknowledgement requires refreshing the list before creating a duplicate definition. Unsaved edits are protected when leaving the editor. Viewer, organisation or permission changes invalidate old lookups and clear private credential drafts. Integration settings do not change WhatsApp automatic-reply or SMS controls.
 
+### Read the connection editor
+
+The continuous editor separates Approved connection, Authentication, Named inputs
+and Selected outputs. The approved HTTP method and destination **origin** are
+read-only; secret URL paths remain operator-side. A lock summary says whether a
+write-only credential exists. Changing the destination or authentication requires
+an explicitly entered replacement, and switching either clears an unsaved
+credential draft. The server rejects a destination/authentication change without
+a replacement using HTTP 409 `integration_credential_required`; old configuration
+and the encrypted credential stay intact. Changing to no authentication removes
+the saved credential. Older clients must send a new credential for an authenticated
+change; an unchanged connection needs no rotation. Saving a name or mapping does not expose the stored secret.
+The selected field is labelled Case or Contact with its value type. The optional
+reference property is separate from output mappings; it changes no field unless
+explicitly mapped. New definitions remain disabled and all dispatch controls keep
+their existing defaults.
+
 ## Inspect recorded operations
 
 Open **Settings → Inbox workflows → History**, then expand **Integration operations** on a sequenced run. Recorded execution state, result source, submission count, provider status and selected-output disposition are shown separately. An administrator's manual attestation is labelled as such; it is not a provider HTTP receipt. A workflow's stopped or blocked snapshot must not be mistaken for an external failure. An already submitted operation can finish after its parent workflow stops.
@@ -47,6 +64,15 @@ Open **Settings → Inbox workflows → History**, then expand **Integration ope
 Use Refresh to check the recorded operation state. Times use the viewer's displayed timezone; this screen is not a live provider query. A refresh failure retains the prior page with a warning that it may be stale. Newer/Older controls use bounded cursor pages, preserving the current page if a request fails. Empty history is not proof that all work has completed.
 
 Expand **Recovery decisions** to inspect recorded reasons, actors and audit identifiers. Each execution-scoped decision shows its action number when available, with the full operation and run identifiers under Audit identifiers. A workflow-level stop is labelled separately. Authorised operators can inspect an investigation reference through a separate request. Ordinary agents see only their scoped metadata and that a reference exists. General history never loads request bodies, response bodies, credentials or selected result values. It does not submit, retry, resume or reconcile an operation.
+
+History separates **External outcome**, **Field updates** and **Workflow recovery**.
+A green successful external outcome does not mean fields were applied or the
+workflow finished. A changed-case warning requires a separate output review;
+unrecorded output disposition is labelled explicitly. Stopped remaining actions
+are neutral; unresolved outcomes and work requiring review use warning labels.
+Recovery decisions is a navigation action, not an execution status. Identifiers,
+retry contracts and investigation records remain expandable. Opening these
+sections makes no external request or recovery decision.
 
 ## Review an original retry or stop remaining work
 
@@ -57,6 +83,22 @@ Choose **Review stopping remaining actions** on an active sequence to inspect a 
 If the decision acknowledgement is lost, the review retains its exact private payload and decision UUID in memory, locks changes and protects navigation. **Check recorded decision** reads scoped recovery history; older pages can be checked explicitly. An absent record on one page is not proof that the write failed. **Resubmit identical decision** repeats the same confirmation and UUID, not a newly constructed request. A matching recorded decision confirms the local acknowledgement without repeating writes. Provider submission and output disposition still have their own authoritative states.
 
 A conflict requires inspecting current operation/recovery records. Only after explicit acknowledgement of that review can the local confirmation be discarded and a fresh side-effect-free preview requested. This does not undo any server decision or external operation, automatically create a new decision, extend idempotency retention or bypass current eligibility. Viewer or permission changes clear private drafts and reject late callbacks. No private decision payload is written to browser storage, URLs or logs. If a page is forcibly closed despite its warning, an authorised operator must inspect the durable recovery history before deciding what to do next.
+
+On mobile, recovery reviews use a scrollable bottom sheet that follows the visible
+viewport above the keyboard. The case/run identity, unresolved-outcome warning,
+required audit reason and confirmation remain separate. Confirmation is disabled
+while the reason is blank or invalid. The reason is a single-line summary of up
+to 1,000 characters; control characters are rejected by both client and server.
+Do not enter credentials, raw payloads or secret URLs. Cancel/Close make no decision;
+authored changes require an explicit discard, and uncertain acknowledgements keep
+their existing protected recovery path.
+
+Investigation review shows field name, scope, type and investigated value in a
+table; field-application review additionally shows current values. Numeric `0`,
+Boolean `false` (No) and missing values remain distinct. **Record investigated
+success** and **Record no-effect finding** retain the existing separate decisions;
+neither applies fields nor authorises remaining actions. **Apply reviewed field
+values** and **Authorise remaining actions** still require their own fresh reviews.
 
 ## Review remaining workflow actions
 

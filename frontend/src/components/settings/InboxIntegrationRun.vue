@@ -3,6 +3,7 @@ import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { useAuthStore } from '@/stores/auth'
+import { integrationOutcomeTone } from '@/lib/inboxIntegrationPresentation'
 import { inboxActorName } from '@/lib/inboxActors'
 import { useInboxViewerContext } from '@/composables/useInboxViewerContext'
 import { useInboxCursorPage } from '@/composables/useInboxCursorPage'
@@ -53,6 +54,13 @@ async function movePage(direction: 'older' | 'newer') {
   if (context === viewer.value && runId === props.run.id) heading.value?.focus()
 }
 const runRecords = ref(false)
+const recordsPanel = ref<HTMLElement>()
+async function showRecords() {
+  runRecords.value = true
+  await nextTick()
+  recordsPanel.value?.focus({ preventScroll: true })
+  recordsPanel.value?.scrollIntoView({ block: 'nearest' })
+}
 const {
   items,
   busy,
@@ -180,9 +188,64 @@ function actor(id: string) {
               })
             }}
           </h4>
-          <span class="inbox-badge">{{ state(item.state) }}</span>
         </div>
-        <p v-if="item.outcome" class="text-sm">{{ outcome(item.outcome) }}</p>
+        <p
+          v-if="item.outcome"
+          :class="[
+            'text-sm',
+            [
+              'output_context_changed',
+              'output_access_changed',
+              'output_invalid',
+            ].includes(item.outcome)
+              ? 'inbox-warning'
+              : 'inbox-caption',
+          ]"
+        >
+          {{ outcome(item.outcome) }}
+        </p>
+        <div class="inbox-integration-outcomes" data-operation-outcomes>
+          <section>
+            <h5 class="font-medium">
+              {{ t('inboxIntegrationHistory.externalOutcome') }}
+            </h5>
+            <span
+              class="inbox-badge inbox-integration-state mt-2"
+              :data-tone="integrationOutcomeTone(item.state)"
+              >{{ state(item.state) }}</span
+            >
+            <p
+              v-if="item.result_origin === 'manual'"
+              class="inbox-caption mt-2"
+            >
+              {{ t('inboxIntegrationHistory.origin.manual') }}
+            </p>
+          </section>
+          <section>
+            <h5 class="font-medium">
+              {{ t('inboxIntegrationHistory.fieldDisposition') }}
+            </h5>
+            <p class="mt-2 text-sm">{{ disposition(item) }}</p>
+          </section>
+          <section>
+            <h5 class="font-medium">
+              {{ t('inboxIntegrationHistory.workflowRecovery') }}
+            </h5>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              class="mt-2"
+              :disabled="busy || failed"
+              :aria-expanded="runRecords"
+              @click="showRecords"
+              >{{ t('inboxIntegrationHistory.decisions') }}</Button
+            >
+          </section>
+        </div>
+        <h5 class="text-sm font-medium">
+          {{ t('inboxIntegrationHistory.recordedDetails') }}
+        </h5>
         <dl class="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
           <div>
             <dt class="inbox-caption">
@@ -198,12 +261,6 @@ function actor(id: string) {
                 )
               }}
             </dd>
-          </div>
-          <div>
-            <dt class="inbox-caption">
-              {{ t('inboxIntegrationHistory.fieldDisposition') }}
-            </dt>
-            <dd>{{ disposition(item) }}</dd>
           </div>
           <div>
             <dt class="inbox-caption">
@@ -255,7 +312,7 @@ function actor(id: string) {
         </p>
         <p
           v-if="['unknown', 'submitting'].includes(item.state)"
-          class="inbox-notice"
+          class="inbox-warning"
         >
           {{ t('inboxIntegrationHistory.unresolvedHelp') }}
         </p>
@@ -427,13 +484,19 @@ function actor(id: string) {
         @click="runRecords = !runRecords"
         >{{ t('inboxIntegrationHistory.decisions') }}</Button
       >
-      <InboxIntegrationRecords
+      <div
         v-if="runRecords"
-        :key="run.id + viewer"
-        :run-id="run.id"
-        :users="knownActors"
-        :operations="items"
-      />
+        ref="recordsPanel"
+        tabindex="-1"
+        class="focus:outline-none"
+      >
+        <InboxIntegrationRecords
+          :key="run.id + viewer"
+          :run-id="run.id"
+          :users="knownActors"
+          :operations="items"
+        />
+      </div>
     </div>
   </section>
 </template>

@@ -109,6 +109,6 @@ export function validInvestigationReference(value: string) {
   return (
     !!value.trim() &&
     Array.from(value.trim()).length <= 200 &&
-    !/[\r\n\0]/.test(value)
+    !/\p{Cc}/u.test(value)
   )
 }

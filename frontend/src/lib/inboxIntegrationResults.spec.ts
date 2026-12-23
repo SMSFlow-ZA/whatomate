@@ -173,3 +173,10 @@ it('rejects oversized combined selected values as a whole', () => {
     tooLarge: true,
   })
 })
+
+it('rejects control characters in an investigation reference without rejecting ordinary Unicode', () => {
+  for (const value of ['INV\t1', 'INV\u001b1', 'INV\u007f1', 'INV\u00851']) {
+    expect(validInvestigationReference(value)).toBe(false)
+  }
+  expect(validInvestigationReference('Résumé — investigation 1')).toBe(true)
+})

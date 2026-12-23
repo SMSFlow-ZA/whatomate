@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -109,7 +110,7 @@ func (a *App) inboxIntegrationRecoveryContext(db *gorm.DB, org, actor, id uuid.U
 }
 
 func safeInboxRecoveryText(value string, max int, credential string, endpoint inboxintegration.Endpoint) bool {
-	if strings.TrimSpace(value) == "" || utf8.RuneCountInString(value) > max || strings.ContainsAny(value, "\x00\r\n") {
+	if strings.TrimSpace(value) == "" || utf8.RuneCountInString(value) > max || strings.IndexFunc(value, unicode.IsControl) >= 0 {
 		return false
 	}
 	if credential != "" && strings.Contains(value, credential) {

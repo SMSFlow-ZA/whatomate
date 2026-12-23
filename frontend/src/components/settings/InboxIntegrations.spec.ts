@@ -568,3 +568,74 @@ it('associates invalid reference-property errors with the input and enables save
     expect(button(root, 'common.save').disabled).toBe(false)
   }
 })
+
+it('requires a fresh credential for a changed approved destination and clears stale replacement drafts', async () => {
+  mock.list.mockResolvedValue(
+    envelope({
+      integrations: [definition()],
+      endpoints: [
+        endpoint,
+        { ...endpoint, key: 'other', name: 'Other approved service' },
+      ],
+    }),
+  )
+  const root = await mount()
+  button(root, 'common.edit').click()
+  await settle()
+  expect(
+    root.querySelector('[data-approved-connection]')?.textContent,
+  ).toContain('POST')
+  expect(root.querySelector('[data-credential-status]')?.textContent).toContain(
+    'inboxIntegrations.secretStored',
+  )
+  await input(root, 'inboxIntegrations.endpoint', 'other')
+  expect(root.textContent).toContain('inboxIntegrations.replacementRequired')
+  expect(button(root, 'common.save').disabled).toBe(true)
+  await input(root, 'inboxIntegrations.credential', 'OTHER_DESTINATION_SECRET')
+  expect(button(root, 'common.save').disabled).toBe(false)
+  await input(root, 'inboxIntegrations.endpoint', 'crm')
+  expect(root.querySelector('input[type=password]')).toBeNull()
+  mock.update.mockResolvedValue(envelope({ integration: definition() }))
+  button(root, 'common.save').click()
+  await settle()
+  expect(mock.update.mock.calls[0]![1]).not.toHaveProperty('credential')
+  expect(JSON.stringify(mock.update.mock.calls)).not.toContain(
+    'OTHER_DESTINATION_SECRET',
+  )
+  expect(mock.setEnabled).not.toHaveBeenCalled()
+})
+
+it('labels the chosen output scope and type without rendering stored credential values', async () => {
+  mock.fields.mockResolvedValue(
+    envelope({
+      definitions: [
+        {
+          id: 'score',
+          label: 'Verified count',
+          key: 'score',
+          scope: 'case',
+          kind: 'number',
+          required_on_resolve: false,
+        },
+      ],
+    }),
+  )
+  mock.list.mockResolvedValue(
+    envelope({
+      integrations: [
+        {
+          ...definition(),
+          outputs: [{ name: 'count', definition_id: 'score' }],
+        },
+      ],
+      endpoints: [endpoint],
+    }),
+  )
+  const root = await mount()
+  button(root, 'common.edit').click()
+  await settle()
+  const meta = root.querySelector('[data-output-field-meta]')!
+  expect(meta.querySelector('[data-scope=case]')).toBeTruthy()
+  expect(meta.textContent).toContain('inboxFields.kind.number')
+  expect(root.querySelector('[data-credential-status] input')).toBeNull()
+})

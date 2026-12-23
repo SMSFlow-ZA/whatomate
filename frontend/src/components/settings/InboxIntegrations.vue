@@ -9,8 +9,16 @@ import {
   watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowLeft, Plus, RotateCw, Trash2, Plug } from 'lucide-vue-next'
+import {
+  ArrowLeft,
+  Plus,
+  RotateCw,
+  Trash2,
+  Plug,
+  LockKeyhole,
+} from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
+import InboxFieldScope from '@/components/shared/InboxFieldScope.vue'
 import UnsavedChangesDialog from '@/components/shared/UnsavedChangesDialog.vue'
 import { useInboxDraftGuard } from '@/composables/useInboxDraftGuard'
 import { useInboxViewerContext } from '@/composables/useInboxViewerContext'
@@ -46,7 +54,8 @@ const editing = ref(false),
 const credential = ref(''),
   replaceCredential = ref(false),
   storedCredential = ref(false),
-  originalAuth = ref('none')
+  originalAuth = ref('none'),
+  originalEndpoint = ref('')
 const enableRequested = ref(false),
   removeRequested = ref(false)
 const heading = ref<HTMLElement>(),
@@ -64,6 +73,14 @@ const defaults = (): IntegrationDefinitionInput => ({
   reference_key: '',
 })
 const form = ref(defaults())
+// A credential draft belongs only to the destination/authentication it was typed for.
+watch(
+  () => [form.value.endpoint_key, form.value.auth_mode],
+  () => {
+    credential.value = ''
+  },
+  { flush: 'sync' },
+)
 const snapshot = () =>
   JSON.stringify([form.value, credential.value, replaceCredential.value])
 const dirty = () => editing.value && snapshot() !== baseline.value
@@ -108,17 +125,22 @@ const schemaError = computed(() => {
     return t('inboxIntegrations.outputSchemaError')
   return ''
 })
-const valid = computed(() => {
-  const value = form.value
-  const needsCredential =
-    value.auth_mode !== 'none' &&
+const needsCredential = computed(
+  () =>
+    form.value.auth_mode !== 'none' &&
     (!storedCredential.value ||
       replaceCredential.value ||
-      originalAuth.value !== value.auth_mode)
+      originalAuth.value !== form.value.auth_mode ||
+      originalEndpoint.value !== form.value.endpoint_key),
+)
+const selectedField = (id: string) =>
+  fields.value.find((field) => field.id === id)
+const valid = computed(() => {
+  const value = form.value
   return (
     !!value.name.trim() &&
     !!endpoint.value &&
-    (!needsCredential ||
+    (!needsCredential.value ||
       (!!credential.value && !/[\r\n]/.test(credential.value))) &&
     value.inputs.every((input) => identifier(input.name)) &&
     new Set(value.inputs.map((input) => input.name)).size ===
@@ -210,6 +232,7 @@ function open(item?: IntegrationDefinition, event?: Event) {
       : defaults()
     storedCredential.value = !!item?.has_credential
     originalAuth.value = form.value.auth_mode
+    originalEndpoint.value = form.value.endpoint_key
     credential.value = ''
     replaceCredential.value = !storedCredential.value
     error.value = ''
@@ -272,6 +295,7 @@ async function save() {
     }
     storedCredential.value = saved.has_credential
     originalAuth.value = saved.auth_mode
+    originalEndpoint.value = saved.endpoint_key
     credential.value = ''
     replaceCredential.value = false
     baseline.value = snapshot()
@@ -370,6 +394,7 @@ watch(
     storedCredential.value = false
     replaceCredential.value = false
     originalAuth.value = 'none'
+    originalEndpoint.value = ''
     query.value = ''
     origin = undefined
     error.value = ''
@@ -592,9 +617,19 @@ onUnmounted(() => {
                 </select></label
               >
             </div>
-            <p v-if="endpoint" class="inbox-caption mt-3 break-words">
-              {{ endpoint.method }} · {{ endpoint.destination }}
-            </p>
+            <dl
+              v-if="endpoint"
+              class="inbox-integration-protected mt-3"
+              data-approved-connection
+            >
+              <dt class="font-medium">
+                {{ t('inboxIntegrations.approvedEndpoint') }}
+              </dt>
+              <dd class="min-w-0 break-words">
+                <strong>{{ endpoint.method }}</strong>
+                {{ endpoint.destination }}
+              </dd>
+            </dl>
             <label class="inbox-label mt-4"
               >{{ t('common.description')
               }}<textarea
@@ -605,9 +640,18 @@ onUnmounted(() => {
             ><label v-if="selectedId" class="inbox-check mt-4"
               ><input v-model="form.enabled" type="checkbox" />{{
                 t('inboxIntegrations.enableDefinition')
-              }}</label
+              }}<span class="inbox-badge">{{
+                t(
+                  form.enabled
+                    ? 'inboxIntegrations.enabled'
+                    : 'inboxIntegrations.disabled',
+                )
+              }}</span></label
             >
             <p v-else class="inbox-caption mt-4">
+              <span class="inbox-badge mr-2">{{
+                t('inboxIntegrations.disabled')
+              }}</span>
               {{ t('inboxIntegrations.newDisabled') }}
             </p>
           </section>
@@ -616,47 +660,70 @@ onUnmounted(() => {
               {{ t('inboxIntegrations.authentication') }}
             </h3>
             <p>{{ t('inboxIntegrations.secretHelp') }}</p>
-            <label class="inbox-label max-w-md"
-              >{{ t('inboxIntegrations.authMode')
-              }}<select
-                v-model="form.auth_mode"
-                :aria-label="t('inboxIntegrations.authMode')"
+            <div class="inbox-grid items-start">
+              <label class="inbox-label"
+                >{{ t('inboxIntegrations.authMode')
+                }}<select
+                  v-model="form.auth_mode"
+                  :aria-label="t('inboxIntegrations.authMode')"
+                >
+                  <option value="bearer">
+                    {{ t('inboxIntegrations.bearer') }}
+                  </option>
+                  <option value="api_key">
+                    {{ t('inboxIntegrations.apiKey') }}
+                  </option>
+                  <option value="none">
+                    {{ t('inboxIntegrations.noAuth') }}
+                  </option>
+                </select></label
               >
-                <option value="bearer">
-                  {{ t('inboxIntegrations.bearer') }}
-                </option>
-                <option value="api_key">
-                  {{ t('inboxIntegrations.apiKey') }}
-                </option>
-                <option value="none">
-                  {{ t('inboxIntegrations.noAuth') }}
-                </option>
-              </select></label
-            ><template v-if="form.auth_mode !== 'none'"
-              ><p class="inbox-caption mt-3">
-                {{
-                  t(
-                    storedCredential
-                      ? 'inboxIntegrations.secretStored'
-                      : 'inboxIntegrations.secretMissing',
-                  )
-                }}
+              <div
+                v-if="form.auth_mode !== 'none'"
+                class="inbox-integration-protected"
+                data-credential-status
+              >
+                <LockKeyhole class="h-4 w-4 shrink-0" aria-hidden="true" />
+                <div>
+                  <p class="font-medium">
+                    {{ t('inboxIntegrations.storedCredential') }}
+                  </p>
+                  <p class="inbox-caption mt-1">
+                    {{
+                      t(
+                        storedCredential
+                          ? 'inboxIntegrations.secretStored'
+                          : 'inboxIntegrations.secretMissing',
+                      )
+                    }}
+                  </p>
+                </div>
+              </div>
+            </div>
+            <template v-if="form.auth_mode !== 'none'">
+              <p
+                v-if="
+                  storedCredential &&
+                  (originalAuth !== form.auth_mode ||
+                    originalEndpoint !== form.endpoint_key)
+                "
+                class="inbox-information mt-3"
+              >
+                {{ t('inboxIntegrations.replacementRequired') }}
               </p>
               <label
-                v-if="storedCredential && originalAuth === form.auth_mode"
+                v-if="
+                  storedCredential &&
+                  originalAuth === form.auth_mode &&
+                  originalEndpoint === form.endpoint_key
+                "
                 class="inbox-check mt-3"
                 ><input
                   v-model="replaceCredential"
                   type="checkbox"
                   @change="credential = ''"
                 />{{ t('inboxIntegrations.replaceSecret') }}</label
-              ><label
-                v-if="
-                  !storedCredential ||
-                  replaceCredential ||
-                  originalAuth !== form.auth_mode
-                "
-                class="inbox-label mt-3 max-w-lg"
+              ><label v-if="needsCredential" class="inbox-label mt-3 max-w-lg"
                 >{{ t('inboxIntegrations.credential')
                 }}<input
                   v-model="credential"
@@ -807,8 +874,20 @@ onUnmounted(() => {
                     disabled
                   >
                     {{ t('inboxIntegrations.fieldUnavailable') }}
-                  </option>
-                </select></label
+                  </option></select
+                ><span
+                  v-if="selectedField(output.definition_id)"
+                  class="flex flex-wrap items-center gap-2"
+                  data-output-field-meta
+                  ><InboxFieldScope
+                    :scope="selectedField(output.definition_id)!.scope"
+                  /><span class="inbox-caption">{{
+                    t(
+                      'inboxFields.kind.' +
+                        selectedField(output.definition_id)!.kind,
+                    )
+                  }}</span></span
+                ></label
               ><Button
                 type="button"
                 variant="ghost"
@@ -820,32 +899,34 @@ onUnmounted(() => {
                 ><Trash2 class="h-4 w-4" aria-hidden="true"
               /></Button>
             </div>
-            <label class="inbox-label mt-4 max-w-md"
-              ><span :id="referenceId + '-label'">{{
-                t('inboxIntegrations.referenceKey')
-              }}</span
-              ><input
-                v-model="form.reference_key"
-                :aria-labelledby="referenceId + '-label'"
-                :aria-invalid="referenceInvalid ? true : undefined"
-                :aria-describedby="
-                  referenceId +
-                  '-help' +
-                  (referenceInvalid ? ' ' + referenceId + '-error' : '')
-                "
-                pattern="[a-z][a-z0-9_]{0,63}"
-                maxlength="64"
-              /><span :id="referenceId + '-help'" class="inbox-caption">{{
-                t('inboxIntegrations.referenceHelp')
-              }}</span
-              ><span
-                v-if="referenceInvalid"
-                :id="referenceId + '-error'"
-                role="alert"
-                class="text-sm"
-                >{{ t('inboxIntegrations.referenceError') }}</span
-              ></label
-            >
+            <div class="inbox-integration-reference mt-4">
+              <label class="inbox-label"
+                ><span :id="referenceId + '-label'">{{
+                  t('inboxIntegrations.referenceKey')
+                }}</span
+                ><input
+                  v-model="form.reference_key"
+                  :aria-labelledby="referenceId + '-label'"
+                  :aria-invalid="referenceInvalid ? true : undefined"
+                  :aria-describedby="
+                    referenceId +
+                    '-help' +
+                    (referenceInvalid ? ' ' + referenceId + '-error' : '')
+                  "
+                  pattern="[a-z][a-z0-9_]{0,63}"
+                  maxlength="64"
+                /><span :id="referenceId + '-help'" class="inbox-caption">{{
+                  t('inboxIntegrations.referenceHelp')
+                }}</span
+                ><span
+                  v-if="referenceInvalid"
+                  :id="referenceId + '-error'"
+                  role="alert"
+                  class="text-sm"
+                  >{{ t('inboxIntegrations.referenceError') }}</span
+                ></label
+              >
+            </div>
           </section>
           <div class="inbox-form-footer">
             <p v-if="schemaError" role="alert" class="inbox-notice w-full">
@@ -896,23 +977,36 @@ input[aria-invalid='true'] {
 .inbox-integration-schema-row {
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto auto;
-  align-items: end;
+  align-items: start;
   gap: 0.75rem;
   padding-block: 1rem;
   border-bottom: 1px solid hsl(var(--border));
 }
+.inbox-integration-schema-row > .inbox-check,
+.inbox-integration-schema-row > button,
+.inbox-integration-output-row > button {
+  margin-top: 1.7rem;
+}
 .inbox-integration-output-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto;
-  align-items: end;
+  align-items: start;
   gap: 0.75rem;
   padding-block: 1rem;
   border-bottom: 1px solid hsl(var(--border));
 }
 @media (max-width: 640px) {
-  .inbox-integration-schema-row,
+  .inbox-integration-schema-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0.5rem;
+  }
   .inbox-integration-output-row {
     grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .inbox-integration-schema-row > button,
+  .inbox-integration-output-row > button {
+    min-width: 44px;
+    min-height: 44px;
   }
   .inbox-integration-schema-row > label:first-child,
   .inbox-integration-output-row > label:first-child {

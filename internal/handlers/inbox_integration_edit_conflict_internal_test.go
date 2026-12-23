@@ -98,3 +98,42 @@ func TestInboxIntegrationStaleEditCannotUndoDisableOrCredentialRotation(t *testi
 	require.Equal(t, "api_key", current.AuthMode)
 	require.Equal(t, credential, current.Credential)
 }
+
+func TestInboxIntegrationDestinationAndAuthenticationChangesRequireExplicitCredential(t *testing.T) {
+	f := newIntegrationFixture(t)
+	endpoints, err := f.a.integrationEndpoints()
+	require.NoError(t, err)
+	other := endpoints[0]
+	other.Key, other.URL = "other", "https://other.example.invalid/cases"
+	endpoints = append(endpoints, other)
+	raw, err := json.Marshal(endpoints)
+	require.NoError(t, err)
+	f.a.Config.InboxAutomation.IntegrationEndpoints = string(raw)
+	originalCredential := f.d.Credential
+	input := map[string]any{"name": f.d.Name, "description": "Reviewed configuration", "endpoint_key": f.d.EndpointKey, "auth_mode": f.d.AuthMode, "enabled": false, "inputs": f.d.Inputs, "outputs": f.d.Outputs, "reference_key": f.d.ReferenceKey, "updated_at": f.d.UpdatedAt}
+	save := func() int {
+		r := testutil.NewJSONRequest(t, input)
+		testutil.SetAuthContext(r, f.c.OrganizationID, f.actor.ID)
+		testutil.SetPathParam(r, "integration_id", f.d.ID.String())
+		require.NoError(t, f.a.UpdateInboxIntegration(r))
+		require.NotContains(t, string(testutil.GetResponseBody(r)), "synthetic-secret")
+		return testutil.GetResponseStatusCode(r)
+	}
+	for _, change := range []struct{ endpoint, auth string }{{"other", f.d.AuthMode}, {f.d.EndpointKey, "api_key"}} {
+		input["endpoint_key"], input["auth_mode"] = change.endpoint, change.auth
+		require.Equal(t, 409, save())
+		var unchanged models.InboxIntegration
+		require.NoError(t, f.a.DB.First(&unchanged, "id=?", f.d.ID).Error)
+		require.Equal(t, f.d.EndpointKey, unchanged.EndpointKey)
+		require.Equal(t, f.d.AuthMode, unchanged.AuthMode)
+		require.Equal(t, originalCredential, unchanged.Credential)
+		require.True(t, unchanged.UpdatedAt.Equal(f.d.UpdatedAt))
+	}
+	input["credential"] = "replacement-synthetic-credential"
+	require.Equal(t, 200, save())
+	var current models.InboxIntegration
+	require.NoError(t, f.a.DB.First(&current, "id=?", f.d.ID).Error)
+	require.Equal(t, "api_key", current.AuthMode)
+	require.NotEqual(t, originalCredential, current.Credential)
+	require.False(t, current.Enabled)
+}

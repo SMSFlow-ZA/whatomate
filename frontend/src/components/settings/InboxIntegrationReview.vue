@@ -9,6 +9,8 @@ import {
   watch,
 } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
+import { useMediaQuery } from '@vueuse/core'
+import { useInboxSheetViewport } from '@/composables/useInboxSheetViewport'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import {
@@ -38,6 +40,8 @@ import {
 const props = defineProps<{ request?: IntegrationControlReview }>()
 const emit = defineEmits<{ close: []; changed: [runId: string] }>()
 const { t, te } = useI18n()
+const mobile = useMediaQuery('(max-width: 639px)')
+const sheetStyle = useInboxSheetViewport()
 const auth = useAuthStore(),
   viewer = useInboxViewerContext()
 const decision = useInboxRecoveryDecision(() => viewer.value)
@@ -63,7 +67,7 @@ const manualAction = computed(() =>
 const reasonHelpId = 'inbox-recovery-reason-help-' + getCurrentInstance()!.uid
 const reasonErrorId = reasonHelpId + '-error'
 const reasonError = computed(
-  () => /[\r\n\0]/.test(reason.value) || Array.from(reason.value).length > 1000,
+  () => /\p{Cc}/u.test(reason.value) || Array.from(reason.value).length > 1000,
 )
 const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
 type RetryPreview = Awaited<
@@ -157,7 +161,7 @@ const eligible = computed(
     !!result.value.confirmation &&
     (selected.value?.kind !== 'retry' || retryGuarantee.value) &&
     !!reason.value.trim() &&
-    !/[\r\n\0]/.test(reason.value) &&
+    !/\p{Cc}/u.test(reason.value) &&
     Array.from(reason.value).length <= 1000 &&
     !locked.value,
 )
@@ -485,20 +489,23 @@ defineExpose({
     "
   >
     <DialogContent
-      class="inbox-ui max-h-[90dvh] max-w-2xl overflow-y-auto [&>button:last-child]:min-h-11 [&>button:last-child]:min-w-11 [&>button:last-child]:right-2 [&>button:last-child]:top-2 [&>button:last-child]:flex [&>button:last-child]:items-center [&>button:last-child]:justify-center"
+      class="inbox-ui inbox-integration-review max-h-[90dvh] max-w-2xl overflow-y-auto [&>button:last-child]:min-h-11 [&>button:last-child]:min-w-11 [&>button:last-child]:right-2 [&>button:last-child]:top-2 [&>button:last-child]:flex [&>button:last-child]:items-center [&>button:last-child]:justify-center"
+      :class="{ 'inbox-mobile-sheet': mobile }"
+      :style="mobile ? sheetStyle : undefined"
       @open-auto-focus="focusTitle"
       @close-auto-focus="restoreFocus"
       @escape-key-down="locked && $event.preventDefault()"
       @interact-outside="locked && $event.preventDefault()"
     >
-      <DialogHeader>
+      <span v-if="mobile" class="inbox-sheet-handle" aria-hidden="true" />
+      <DialogHeader class="text-left">
         <DialogTitle tabindex="-1" data-inbox-recovery-title class="pr-10">{{
           t(titleKey)
         }}</DialogTitle>
         <DialogDescription>{{ t(helpKey) }}</DialogDescription>
       </DialogHeader>
       <template v-if="selected">
-        <div class="grid gap-1 text-sm">
+        <div class="inbox-integration-reference grid gap-1 text-sm">
           <p class="font-semibold break-words">
             {{ selected.run.workflow_name || t('inboxStop.workflowRun') }}
           </p>
@@ -518,20 +525,20 @@ defineExpose({
               )
             }}: {{ target }}
           </p>
+          <dl
+            v-if="selected.kind === 'cancel' && cancellation"
+            class="grid gap-2 text-sm"
+          >
+            <div>
+              <dt class="inbox-caption">{{ t('inboxStop.caseId') }}</dt>
+              <dd class="break-all">{{ cancellation.case_id }}</dd>
+            </div>
+            <div>
+              <dt class="inbox-caption">{{ t('inboxStop.accountId') }}</dt>
+              <dd class="break-all">{{ cancellation.account_id }}</dd>
+            </div>
+          </dl>
         </div>
-        <dl
-          v-if="selected.kind === 'cancel' && cancellation"
-          class="grid gap-2 text-sm"
-        >
-          <div>
-            <dt class="inbox-caption">{{ t('inboxStop.caseId') }}</dt>
-            <dd class="break-all">{{ cancellation.case_id }}</dd>
-          </div>
-          <div>
-            <dt class="inbox-caption">{{ t('inboxStop.accountId') }}</dt>
-            <dd class="break-all">{{ cancellation.account_id }}</dd>
-          </div>
-        </dl>
         <InboxIntegrationRecoveryForm
           v-if="selected.kind === 'recover' && manualAction && operator"
           v-show="!recoveryPreview"
@@ -623,11 +630,11 @@ defineExpose({
           </p>
           <p
             v-if="cancellation?.provider_outcome_unresolved"
-            class="inbox-notice"
+            class="inbox-warning"
           >
             {{ t('inboxRecovery.unresolvedCancel') }}
           </p>
-          <p v-if="cancellation?.submission_in_progress" class="inbox-notice">
+          <p v-if="cancellation?.submission_in_progress" class="inbox-warning">
             {{ t('inboxRecovery.inFlightCancel') }}
           </p>
           <label class="inbox-label"
@@ -751,8 +758,15 @@ defineExpose({
           </details>
         </section>
         <div
-          class="flex flex-wrap justify-end gap-2 border-t border-border pt-4"
+          class="inbox-integration-review-footer flex flex-wrap justify-end gap-2 border-t border-border pt-4"
         >
+          <Button
+            v-if="mobile"
+            type="button"
+            :disabled="!eligible"
+            @click="confirm"
+            >{{ t(confirmKey) }}</Button
+          >
           <Button
             type="button"
             variant="outline"
@@ -760,9 +774,13 @@ defineExpose({
             @click="close"
             >{{ t('common.cancel') }}</Button
           >
-          <Button type="button" :disabled="!eligible" @click="confirm">{{
-            t(confirmKey)
-          }}</Button>
+          <Button
+            v-if="!mobile"
+            type="button"
+            :disabled="!eligible"
+            @click="confirm"
+            >{{ t(confirmKey) }}</Button
+          >
         </div>
       </template>
     </DialogContent>

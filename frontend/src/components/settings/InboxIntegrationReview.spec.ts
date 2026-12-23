@@ -1015,3 +1015,19 @@ it('does not display or approve an empty or mismatched retry intent', async () =
   expect(button('inboxRecovery.confirmRetry').disabled).toBe(true)
   expect(mock.retry).not.toHaveBeenCalled()
 })
+
+it.each([
+  'tab\there',
+  'escape\u001bhere',
+  'delete\u007fhere',
+  'next\u0085line',
+])(
+  'rejects control characters in an audit reason before confirmation: %s',
+  async (value) => {
+    await mount()
+    await reason(value)
+    expect(button('inboxRecovery.confirmRetry').disabled).toBe(true)
+    expect(dialog().textContent).toContain('inboxRecovery.reasonError')
+    expect(mock.retry).not.toHaveBeenCalled()
+  },
+)

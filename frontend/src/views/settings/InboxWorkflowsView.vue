@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { integrationWorkflowTone } from '@/lib/inboxIntegrationPresentation'
 import {
   computed,
   nextTick,
@@ -1065,9 +1066,11 @@ async function recoveryChanged(runId: string) {
                       <p class="inbox-list-title min-w-0 flex-1">
                         {{ run.workflow_name }}
                       </p>
-                      <span class="inbox-badge">{{
-                        t('inboxRules.runState.' + run.state)
-                      }}</span>
+                      <span
+                        class="inbox-badge inbox-integration-state"
+                        :data-tone="integrationWorkflowTone(run.state)"
+                        >{{ t('inboxRules.runState.' + run.state) }}</span
+                      >
                     </div>
                     <p class="inbox-caption mt-1">
                       {{ run.actor_name || t('inboxQuality.formerUser') }} ·

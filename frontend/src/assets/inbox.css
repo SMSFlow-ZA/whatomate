@@ -1814,3 +1814,109 @@
     width: 100%;
   }
 }
+
+/* Integration outcomes, mapped values and workflow progress are independent. */
+.inbox-integration-protected,
+.inbox-integration-reference {
+  min-width: 0;
+  border-radius: 0.5rem;
+  background: hsl(var(--muted) / 0.6);
+  padding: 0.875rem 1rem;
+  overflow-wrap: anywhere;
+}
+.inbox-integration-protected {
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  font-size: 0.875rem;
+}
+.inbox-integration-outcomes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  font-size: 0.875rem;
+}
+.inbox-integration-outcomes > section {
+  min-width: 0;
+  border-radius: 0.5rem;
+  background: hsl(var(--muted) / 0.6);
+  padding: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.inbox-integration-values {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.5rem;
+}
+.inbox-integration-values table {
+  width: 100%;
+  min-width: 30rem;
+  table-layout: fixed;
+  text-align: left;
+}
+.inbox-integration-values th,
+.inbox-integration-values td {
+  padding: 0.75rem;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+  font-weight: 400;
+}
+.inbox-integration-values thead {
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--muted) / 0.6);
+}
+.inbox-integration-values tbody tr {
+  border-top: 1px solid hsl(var(--border));
+}
+.inbox-integration-values th[scope='row'] {
+  font-weight: 500;
+}
+.inbox-integration-state[data-tone='success'] {
+  color: #166534;
+  background: #dcfce7;
+}
+.inbox-integration-state[data-tone='warning'] {
+  color: #854d0e;
+  background: #fef3c7;
+}
+.inbox-integration-state[data-tone='danger'] {
+  color: #991b1b;
+  background: #fee2e2;
+}
+.dark .inbox-integration-state[data-tone='success'] {
+  color: #bbf7d0;
+  background: #14532d;
+}
+.dark .inbox-integration-state[data-tone='warning'] {
+  color: #fef08a;
+  background: #713f12;
+}
+.dark .inbox-integration-state[data-tone='danger'] {
+  color: #fecaca;
+  background: #7f1d1d;
+}
+@media (max-width: 639px) {
+  .inbox-integration-outcomes {
+    grid-template-columns: 1fr;
+  }
+  .inbox-ui.inbox-mobile-sheet.inbox-integration-review {
+    bottom: var(--inbox-sheet-bottom, 0px);
+    max-height: min(90dvh, var(--inbox-sheet-height, 90dvh));
+    overflow-y: auto;
+  }
+  .inbox-integration-review > * {
+    flex-shrink: 0;
+  }
+  .inbox-integration-review textarea {
+    font-size: 1rem;
+  }
+  .inbox-integration-review-footer {
+    flex-direction: column;
+  }
+  .inbox-integration-review-footer button {
+    width: 100%;
+    min-height: 44px;
+  }
+}

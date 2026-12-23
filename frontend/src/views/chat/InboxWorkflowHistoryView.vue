@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { integrationWorkflowTone } from '@/lib/inboxIntegrationPresentation'
 import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -185,7 +186,11 @@ function state(value: string) {
               <h2 tabindex="-1" class="inbox-list-title min-w-0 flex-1">
                 {{ run.workflow_name }}
               </h2>
-              <span class="inbox-badge self-start">{{ state(run.state) }}</span>
+              <span
+                class="inbox-badge inbox-integration-state self-start"
+                :data-tone="integrationWorkflowTone(run.state)"
+                >{{ state(run.state) }}</span
+              >
             </div>
             <p class="inbox-caption mt-1 break-words">
               {{ run.contact_name }} · {{ run.account_name }}
