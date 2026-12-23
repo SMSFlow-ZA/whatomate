@@ -127,7 +127,7 @@ func TestInboxIntegrationDestinationAndAuthenticationChangesRequireExplicitCrede
 		require.Equal(t, f.d.EndpointKey, unchanged.EndpointKey)
 		require.Equal(t, f.d.AuthMode, unchanged.AuthMode)
 		require.Equal(t, originalCredential, unchanged.Credential)
-		require.True(t, unchanged.UpdatedAt.Equal(f.d.UpdatedAt))
+		require.True(t, unchanged.UpdatedAt.UTC().Truncate(time.Microsecond).Equal(f.d.UpdatedAt.UTC().Truncate(time.Microsecond)))
 	}
 	input["credential"] = "replacement-synthetic-credential"
 	require.Equal(t, 200, save())
