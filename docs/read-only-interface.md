@@ -29,7 +29,8 @@ An already accepted request is not cancelled by subsequently hiding its control.
 
 Mobile page headers grow with wrapped titles and breadcrumbs, and the conversation
 notice leaves space for the source link. The existing theme and source notices
-are preserved.
+are preserved. Wide template columns scroll within their table instead of
+stretching the surrounding notice and filters beyond a mobile viewport.
 
 ## Verification
 

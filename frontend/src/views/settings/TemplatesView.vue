@@ -324,7 +324,7 @@ function getHeaderIcon(type: string) {
       </template>
     </PageHeader>
 
-    <ScrollArea class="flex-1">
+    <ScrollArea contain-content class="min-w-0 flex-1">
       <div class="p-4 sm:p-6 space-y-4">
         <ReadOnlyNotice v-if="!canWrite && !canDelete && !canSync" :description="t('templates.readOnlyDescription', 'You can view templates and preview their content. Your role does not allow creating, editing, publishing, deleting or syncing templates.')" />
         <div>

@@ -2598,7 +2598,7 @@ async function sendMediaMessage() {
             </button>
           </form>
         </div>
-        <div v-else class="border-t border-border bg-background px-4 pt-3 pb-6">
+        <div v-else class="border-t border-border bg-background px-4 pt-3 pb-10">
           <ReadOnlyNotice :description="t('chat.readOnlyDescription', 'You can view this conversation and its delivery status. Your role does not allow replies, reactions or message retries.')" />
         </div>
       </template>
