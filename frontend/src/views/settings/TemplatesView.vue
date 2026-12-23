@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { EmptyState } from '@/components/ui/empty-state'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -362,7 +363,29 @@ function getHeaderIcon(type: string) {
               </div>
             </CardHeader>
             <CardContent>
+              <EmptyState
+                v-if="!isLoading && templates.length === 0"
+                :icon="FileText"
+                :title="$t('templates.noTemplatesFound')"
+                :description="canWrite || canSync ? $t('templates.noTemplatesFoundDesc') : t('templates.readOnlyEmpty', 'No templates are available to view. Ask a workspace administrator to create or sync them.')"
+              >
+                <template #action v-if="canWrite || canSync">
+                  <div class="flex items-center justify-center gap-2">
+                    <Button v-if="canSync" variant="outline" size="sm" @click="syncTemplates" :disabled="!selectedAccount || selectedAccount === 'all'">
+                      <RefreshCw class="h-4 w-4 mr-2" />
+                      {{ $t('templates.syncFromMeta') }}
+                    </Button>
+                    <RouterLink v-if="canWrite" to="/templates/new">
+                      <Button variant="outline" size="sm">
+                        <Plus class="h-4 w-4 mr-2" />
+                        {{ $t('templates.createTemplate') }}
+                      </Button>
+                    </RouterLink>
+                  </div>
+                </template>
+              </EmptyState>
               <DataTable
+                v-else
                 :items="templates"
                 :columns="columns"
                 :is-loading="isLoading"
@@ -427,20 +450,7 @@ function getHeaderIcon(type: string) {
                     />
                   </div>
                 </template>
-                <template #empty-action>
-                  <div class="flex items-center justify-center gap-2">
-                    <Button v-if="canSync" variant="outline" size="sm" @click="syncTemplates" :disabled="!selectedAccount || selectedAccount === 'all'">
-                      <RefreshCw class="h-4 w-4 mr-2" />
-                      {{ $t('templates.syncFromMeta') }}
-                    </Button>
-                    <RouterLink v-if="canWrite" to="/templates/new">
-                      <Button variant="outline" size="sm">
-                        <Plus class="h-4 w-4 mr-2" />
-                        {{ $t('templates.createTemplate') }}
-                      </Button>
-                    </RouterLink>
-                  </div>
-                </template>
+
               </DataTable>
             </CardContent>
           </Card>

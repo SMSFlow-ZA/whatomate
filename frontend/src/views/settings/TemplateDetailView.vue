@@ -298,7 +298,7 @@ function removeButton(index: number) {
 
 const breadcrumbs = computed(() => [
   { label: t('nav.templates', 'Templates'), href: '/templates' },
-  { label: isNew.value ? t('templates.newTemplate', 'New Template') : (template.value?.display_name || template.value?.name || '') },
+  { label: isNew.value ? (canWrite.value ? t('templates.newTemplate', 'New Template') : t('permissions.readOnly', 'Read-only access')) : (template.value?.display_name || template.value?.name || '') },
 ])
 
 const languages = [
@@ -701,7 +701,7 @@ onMounted(async () => {
       </div>
     </template>
 
-    <ReadOnlyNotice v-if="!canWrite" :description="t('templates.readOnlyDetail', 'You can inspect the template and open its preview. Creating, editing and publishing require template write permission.')" />
+    <ReadOnlyNotice v-if="!canWrite" :description="isNew ? t('templates.readOnlyCreate', 'Your role cannot create templates. Return to Templates to view existing ones.') : t('templates.readOnlyDetail', 'You can inspect the template and open its preview. Creating, editing and publishing require template write permission.')" />
     <TemplateReadOnlyDetails v-if="!canWrite && template && !isNew" :template="template" />
     <template v-if="canWrite">
     <!-- Details Card -->

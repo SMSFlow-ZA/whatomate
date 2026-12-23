@@ -851,6 +851,7 @@
     "exportReport": "Export Report"
   },
   "templates": {
+    "readOnlyCreate": "Your role cannot create templates. Return to Templates to view existing ones.",
     "readOnlyDescription": "You can view templates and preview their content. Your role does not allow creating, editing, publishing, deleting or syncing templates.",
     "readOnlyDetail": "You can inspect the template and open its preview. Creating, editing and publishing require template write permission.",
     "readOnlyEmpty": "No templates are available to view. Ask a workspace administrator to create or sync them.",

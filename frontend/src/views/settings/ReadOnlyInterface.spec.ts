@@ -94,6 +94,7 @@ describe('permission-based read-only interface', () => {
   it('gives useful empty-state guidance without impossible actions', async () => {
     empty = true; await mount(TemplatesView, '/templates')
     expect(root.textContent).toContain('Ask a workspace administrator')
+    expect(root.querySelector('table')).toBeNull()
     expect(root.querySelector('a[href="/templates/new"]')).toBeNull()
     expect(api.post).not.toHaveBeenCalled()
   })
@@ -116,6 +117,7 @@ describe('permission-based read-only interface', () => {
   })
   it('does not present a creation form on a direct new-template URL', async () => {
     await mount(TemplateDetailView, '/templates/new')
+    expect(root.textContent).toContain('Your role cannot create templates')
     expect(root.textContent).toContain('Read-only access')
     expect(root.querySelector('input,textarea,select')).toBeNull()
     expect(api.post).not.toHaveBeenCalled()
