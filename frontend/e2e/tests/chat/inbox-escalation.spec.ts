@@ -337,6 +337,9 @@ test('configures and reviews durable internal risk and breach notices without se
       name: 'Response alerts',
       exact: true,
     })
+    // Worker completion and the browser's periodic refresh are independent.
+    // Exercise the explicit freshness control instead of relying on timer phase.
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click()
     await expect(noticeList.locator(':scope > li')).toHaveCount(2)
     await expect(
       noticeList
@@ -347,6 +350,33 @@ test('configures and reviews durable internal risk and breach notices without se
         .first(),
     ).toHaveAttribute('href', new RegExp('case_id=' + opened.id))
     await captures('internal-response-alerts')
+    if (process.env.INBOX_CAPTURE) {
+      // Show the complete lower record and immutable policy details, rather
+      // than treating a viewport crop as evidence of the remaining values.
+      for (const theme of ['light', 'dark']) {
+        await page.setViewportSize({ width: 390, height: 844 })
+        await page.evaluate((value) => {
+          document.documentElement.classList.remove('light', 'dark')
+          document.documentElement.classList.add(value)
+        }, theme)
+        const lower = noticeList.locator(':scope > li').last()
+        await lower.locator('summary').click()
+        await lower
+          .getByRole('button', { name: 'Acknowledge', exact: true })
+          .scrollIntoViewIfNeeded()
+        await expect(
+          lower.getByText('Assigned policy version', { exact: false }),
+        ).toBeVisible()
+        await page.screenshot({
+          path: testInfo.outputPath(
+            'internal-response-alert-details-' + theme + '-390.png',
+          ),
+          animations: 'disabled',
+        })
+        await lower.locator('summary').click()
+      }
+      await page.setViewportSize({ width: 1366, height: 1000 })
+    }
     const acknowledged = page.waitForResponse(
       (response) =>
         response

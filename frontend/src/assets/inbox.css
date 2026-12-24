@@ -1996,6 +1996,16 @@
   color: hsl(var(--muted-foreground));
   pointer-events: none;
 }
+.inbox-ui .inbox-unit-input input,
+.inbox-ui .inbox-search-input input {
+  color-scheme: inherit;
+}
+@media (max-width: 640px) {
+  .inbox-ui .inbox-unit-input input,
+  .inbox-ui .inbox-search-input input {
+    min-height: 44px;
+  }
+}
 .inbox-search-input {
   position: relative;
   display: block;
@@ -2059,10 +2069,9 @@
   }
   .inbox-response-targets .inbox-shift-row {
     display: grid;
-    grid-template-columns: minmax(8rem, 1.2fr) repeat(
-        2,
-        minmax(7rem, 1fr)
-      ) auto auto;
+    grid-template-columns:
+      minmax(8rem, 1.2fr) repeat(2, minmax(7rem, 1fr))
+      auto auto;
     align-items: end;
   }
 }

@@ -163,7 +163,9 @@ test('edits prospective response policies and date exceptions without changing a
     await page
       .getByRole('combobox', { name: 'Value', exact: true })
       .selectOption('high')
-    await page.getByLabel('First reply (minutes)', { exact: true }).fill('10')
+    await page
+      .getByLabel('First human reply (minutes)', { exact: true })
+      .fill('10')
     await page
       .getByRole('button', { name: 'Add date exception', exact: true })
       .click()
@@ -241,11 +243,11 @@ test('edits prospective response policies and date exceptions without changing a
       .getByRole('button', { name: 'Preview this case', exact: true })
       .click()
     await expect(
-      page.getByText(
-        'Policy for a new case with these facts: Priority enquiries',
-        { exact: true },
-      ),
-    ).toBeVisible()
+      page.getByRole('region', {
+        name: 'Policy for a new case with these facts',
+        exact: true,
+      }),
+    ).toContainText('Priority enquiries')
     await expect(
       page.getByText(
         'The sample retains its assigned version: ' + original.sla_policy_id,

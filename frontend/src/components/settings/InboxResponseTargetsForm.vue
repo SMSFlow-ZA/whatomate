@@ -85,6 +85,7 @@ async function removeHours(dateIndex: number, index: number) {
           {{ t('inboxSla.target.' + kind) }}
           <span class="inbox-unit-input"
             ><input
+              class="inbox-input"
               v-model.number="policy[`${kind}_minutes`]"
               type="number"
               min="1"

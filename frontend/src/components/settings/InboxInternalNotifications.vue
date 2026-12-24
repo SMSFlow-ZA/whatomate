@@ -425,6 +425,7 @@ onUnmounted(() => {
               >{{ t('inboxNotice.searchStaff')
               }}<span class="inbox-search-input"
                 ><Search class="size-4" aria-hidden="true" /><input
+                  class="inbox-input"
                   :placeholder="t('inboxNotice.searchPlaceholder')"
                   v-model="search"
                   type="search"
