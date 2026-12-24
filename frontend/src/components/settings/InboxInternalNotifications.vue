@@ -1,7 +1,11 @@
 <script setup lang="ts">
+import InboxInformation from '@/components/shared/InboxInformation.vue'
+
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
+import { Search } from 'lucide-vue-next'
+import { useBrandingStore } from '@/stores/branding'
 import UnsavedChangesDialog from '@/components/shared/UnsavedChangesDialog.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useInboxViewerContext } from '@/composables/useInboxViewerContext'
@@ -19,6 +23,7 @@ const emit = defineEmits<{ busy: [value: boolean] }>()
 const { t } = useI18n(),
   auth = useAuthStore(),
   viewer = useInboxViewerContext()
+const branding = useBrandingStore()
 const context = computed(() => JSON.stringify([viewer.value, props.account]))
 const canRead = computed(() =>
   ['chat', 'contacts', 'settings.general'].every((key) =>
@@ -302,7 +307,15 @@ onUnmounted(() => {
       @leave="confirmDiscard"
     />
     <h3 class="inbox-section-heading">{{ t('inboxNotice.settingsTitle') }}</h3>
-    <p class="inbox-caption mt-2">{{ t('inboxNotice.settingsHelp') }}</p>
+    <InboxInformation class="mt-3" :title="t('inboxNotice.internalOnly')"
+      ><p>
+        {{
+          t('inboxNotice.settingsHelp', {
+            product: branding.current.display_name,
+          })
+        }}
+      </p></InboxInformation
+    >
     <p v-if="!canRead || blocked" class="inbox-notice mt-4" role="alert">
       {{ t('inboxNotice.accessRequired') }}
     </p>
@@ -354,11 +367,16 @@ onUnmounted(() => {
         class="mt-6 border-t pt-5"
         :aria-label="t('inboxNotice.recipients')"
       >
-        <h4 class="inbox-section-heading">{{ t('inboxNotice.recipients') }}</h4>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h4 class="inbox-section-heading">
+            {{ t('inboxNotice.recipients') }}
+          </h4>
+          <span class="inbox-badge" role="status">{{
+            t('inboxNotice.selected', { count: draft.recipient_ids.length })
+          }}</span>
+        </div>
         <p class="inbox-caption mt-2">{{ t('inboxNotice.recipientsHelp') }}</p>
-        <p class="inbox-caption mt-3" role="status">
-          {{ t('inboxNotice.selected', { count: draft.recipient_ids.length }) }}
-        </p>
+
         <ul v-if="draft.recipient_ids.length" class="mt-3 divide-y">
           <li
             v-for="id in draft.recipient_ids"
@@ -405,12 +423,14 @@ onUnmounted(() => {
           <div class="inbox-toolbar mt-4">
             <label class="inbox-label flex-1"
               >{{ t('inboxNotice.searchStaff')
-              }}<input
-                v-model="search"
-                type="search"
-                maxlength="100"
-                :disabled="locked || !canWrite"
-                @keydown.enter.prevent="findPeople()" /></label
+              }}<span class="inbox-search-input"
+                ><Search class="size-4" aria-hidden="true" /><input
+                  :placeholder="t('inboxNotice.searchPlaceholder')"
+                  v-model="search"
+                  type="search"
+                  maxlength="100"
+                  :disabled="locked || !canWrite"
+                  @keydown.enter.prevent="findPeople()" /></span></label
             ><Button
               type="button"
               variant="outline"
@@ -439,7 +459,8 @@ onUnmounted(() => {
             <label
               v-for="person in people"
               :key="person.id"
-              class="inbox-check min-h-[44px]"
+              class="inbox-check inbox-recipient-row"
+              :data-selected="draft.recipient_ids.includes(person.id)"
               ><input
                 type="checkbox"
                 :checked="draft.recipient_ids.includes(person.id)"

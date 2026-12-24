@@ -140,7 +140,18 @@
     "archiveTitle": "Archive this policy?",
     "archiveHelp": "Archive {name} for future case selection. Existing cases keep this policy's assigned version and deadlines.",
     "archive": "Archive policy",
-    "assigned": "Assigned policy: {name}"
+    "assigned": "Assigned policy: {name}",
+    "details": "Policy details",
+    "additionalConditions": "Additional conditions",
+    "snapshotHelp": "Existing cases retain their assigned policy version and calendar snapshot. Changes affect new cases only.",
+    "previewOnly": "Preview only",
+    "sampleUnchanged": "Sample case · Assigned version unchanged",
+    "matchingResult": "Matching result",
+    "eligibility": "Eligibility",
+    "minutesShort": "min",
+    "weeklyHours": "Weekly business hours",
+    "firstPosition": "Already first in the evaluation order",
+    "lastPosition": "Already last in the evaluation order"
   },
   "inboxCalendar": {
     "title": "Date exceptions",
@@ -339,8 +350,8 @@
     "allCases": "Include cases on track",
     "empty": "No matching inbox deadlines on this page.",
     "target": {
-      "first_reply": "First reply",
-      "next_reply": "Next reply",
+      "first_reply": "First human reply",
+      "next_reply": "Next human reply",
       "resolution": "Resolution"
     },
     "state": {
@@ -3821,7 +3832,7 @@
   "inboxNotice": {
     "title": "Response alerts",
     "settingsTitle": "Internal notifications",
-    "settingsHelp": "Notify selected staff inside Whatomate when a response target is at risk or breached. This does not send email or customer messages, change assignments or alter deadlines.",
+    "settingsHelp": "Notify selected staff inside {product} when a response target is at risk or breached. This does not send email or customer messages, change assignments or alter deadlines.",
     "enable": "Enable internal notifications",
     "activationHelp": "Only new threshold crossings are observed after activation. Re-enabling does not backfill older work. Changing recipients does not replay a recorded crossing.",
     "thresholds": "When to notify",
@@ -3880,8 +3891,8 @@
     "acknowledged": "Acknowledged",
     "acknowledgeSuccess": "Notice acknowledged. Customer messages and case status are unchanged.",
     "kind": {
-      "first_reply": "First reply",
-      "next_reply": "Next reply",
+      "first_reply": "First human reply",
+      "next_reply": "Next human reply",
       "resolution": "Resolution"
     },
     "state": {
@@ -3897,7 +3908,12 @@
       "case_access_denied": "Recipient could not access this case",
       "legacy_transfer_covered": "Covered by the existing transfer escalation"
     },
-    "featureDisabled": "Inbox workflows are disabled for this workspace. Ask an administrator to review the setting. Existing notice history is preserved."
+    "featureDisabled": "Inbox workflows are disabled for this workspace. Ask an administrator to review the setting. Existing notice history is preserved.",
+    "internalOnly": "Internal staff notifications only",
+    "searchPlaceholder": "Search staff by name",
+    "suppressed": "Suppressed",
+    "recordedAlert": "Recorded alert",
+    "currentTarget": "Current target"
   },
   "inboxRouting": {
     "title": "Routing policy",

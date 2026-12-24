@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import InboxInformation from '@/components/shared/InboxInformation.vue'
+import InboxStatusBadge from '@/components/shared/InboxStatusBadge.vue'
+
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
@@ -483,7 +486,9 @@ onUnmounted(() => {
           ></template
         >
       </div>
-      <p class="inbox-caption mt-2">{{ t('inboxPolicy.orderHelp') }}</p>
+      <InboxInformation class="mt-4"
+        ><p>{{ t('inboxPolicy.orderHelp') }}</p></InboxInformation
+      >
       <p v-if="message" class="inbox-notice mt-3" role="alert">
         {{ message
         }}<Button
@@ -504,7 +509,10 @@ onUnmounted(() => {
       <form v-else-if="editing" class="inbox-form" @submit.prevent="save">
         <fieldset class="min-w-0 border-0 p-0" :disabled="locked || !canWrite">
           <section class="inbox-form-section">
-            <label class="inbox-label"
+            <h4 class="inbox-section-heading">
+              {{ t('inboxPolicy.details') }}
+            </h4>
+            <label class="inbox-label mt-3"
               >{{ t('inboxPolicy.name')
               }}<input v-model="draft.name" maxlength="100" required
             /></label>
@@ -593,6 +601,7 @@ onUnmounted(() => {
             <InboxConditionBuilder
               v-model="draft.conditions"
               class="mt-4"
+              inline-rows
               :allowed-fields="['priority', 'custom_field']"
               :help="t('inboxPolicy.conditionsHelp')"
               @validity="conditionsReady = $event"
@@ -612,6 +621,9 @@ onUnmounted(() => {
             :disabled="locked || !canWrite"
           />
         </fieldset>
+        <InboxInformation class="mt-5"
+          ><p>{{ t('inboxPolicy.snapshotHelp') }}</p></InboxInformation
+        >
         <footer class="inbox-form-footer">
           <Button
             type="button"
@@ -647,19 +659,17 @@ onUnmounted(() => {
             :data-policy-id="row.id"
             class="flex min-w-0 flex-wrap items-center gap-3 py-4"
           >
-            <span
-              class="w-6 shrink-0 text-center text-sm font-medium tabular-nums"
-              >{{ index + 1 }}</span
-            >
+            <span class="inbox-policy-position">{{ index + 1 }}</span>
             <div class="min-w-0 flex-1">
               <h4 class="break-words font-medium">{{ row.definition.name }}</h4>
-              <p class="inbox-caption mt-1">
-                {{
+              <p
+                class="inbox-caption mt-2 flex flex-wrap items-center gap-x-3 gap-y-2"
+              >
+                <InboxStatusBadge :tone="row.enabled ? 'success' : 'neutral'">{{
                   row.enabled
                     ? t('inboxPolicy.enabled')
                     : t('inboxPolicy.disabled')
-                }}
-                ·
+                }}</InboxStatusBadge>
                 {{
                   t('inboxPolicy.matchCount', {
                     count: row.definition.conditions.predicates?.length ?? 0,
@@ -705,6 +715,11 @@ onUnmounted(() => {
                   type="button"
                   variant="outline"
                   :disabled="locked || index === 0"
+                  :title="
+                    index === 0
+                      ? t('inboxPolicy.firstPosition')
+                      : t('inboxPolicy.moveUp', { name: row.definition.name })
+                  "
                   :aria-label="
                     t('inboxPolicy.moveUp', { name: row.definition.name })
                   "
@@ -715,6 +730,11 @@ onUnmounted(() => {
                   type="button"
                   variant="outline"
                   :disabled="locked || index === rows.length - 1"
+                  :title="
+                    index === rows.length - 1
+                      ? t('inboxPolicy.lastPosition')
+                      : t('inboxPolicy.moveDown', { name: row.definition.name })
+                  "
                   :aria-label="
                     t('inboxPolicy.moveDown', { name: row.definition.name })
                   "

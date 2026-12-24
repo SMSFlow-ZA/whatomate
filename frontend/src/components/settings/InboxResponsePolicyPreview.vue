@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import InboxInformation from '@/components/shared/InboxInformation.vue'
+import InboxStatusBadge from '@/components/shared/InboxStatusBadge.vue'
+
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -147,11 +150,13 @@ onUnmounted(() => {
 })
 </script>
 <template>
-  <section class="mt-5 border-t border-border pt-4">
+  <section class="inbox-review-card mt-5">
     <h4 class="inbox-section-heading">
       {{ t('inboxPolicy.previewTitle') }}
     </h4>
-    <p class="inbox-caption mt-1">{{ t('inboxPolicy.previewHelp') }}</p>
+    <InboxInformation class="mt-3" :title="t('inboxPolicy.previewOnly')"
+      ><p>{{ t('inboxPolicy.previewHelp') }}</p></InboxInformation
+    >
     <form
       class="mt-3 flex flex-wrap items-end gap-2"
       @submit.prevent="loadCases()"
@@ -215,37 +220,54 @@ onUnmounted(() => {
       {{ t('inboxPolicy.previewError') }}
     </p>
     <div v-if="preview" class="mt-4" aria-live="polite">
-      <p class="font-medium">
-        {{ t('inboxPolicy.prospective') }}:
-        {{
-          preview.evaluations.find((item) => item.selected)?.name ||
-          (preview.default_policy
-            ? t('inboxPolicy.default')
-            : t('inboxPolicy.noTargets'))
-        }}
-      </p>
-      <p class="inbox-caption mt-2">
-        {{
-          t('inboxPolicy.retainedVersion', {
-            version:
-              preview.existing_policy_version || t('inboxPolicy.noTargets'),
-          })
-        }}
-      </p>
-      <RouterLink
-        v-if="sample"
-        class="mt-2 inline-block min-h-11 py-2 underline underline-offset-4"
-        :to="{
-          name: 'chat-conversation',
-          params: { contactId: sample.contact_id },
-          query: {
-            inbox_account: sample.account_name,
-            inbox_account_id: account,
-            case_id: sample.id,
-          },
-        }"
-        >{{ t('inboxPolicy.openSample') }}</RouterLink
-      >
+      <div class="grid min-w-0 gap-3 md:grid-cols-2">
+        <section
+          class="inbox-preview-selection"
+          :aria-label="t('inboxPolicy.prospective')"
+        >
+          <h5 class="text-sm font-medium">
+            {{ t('inboxPolicy.prospective') }}
+          </h5>
+          <p class="mt-2 break-words font-semibold">
+            {{
+              preview.evaluations.find((item) => item.selected)?.name ||
+              (preview.default_policy
+                ? t('inboxPolicy.default')
+                : t('inboxPolicy.noTargets'))
+            }}
+          </p>
+        </section>
+        <section
+          class="rounded-lg bg-muted/60 p-4"
+          :aria-label="t('inboxPolicy.sampleUnchanged')"
+        >
+          <h5 class="text-sm font-medium">
+            {{ t('inboxPolicy.sampleUnchanged') }}
+          </h5>
+          <p class="inbox-caption mt-2 break-all">
+            {{
+              t('inboxPolicy.retainedVersion', {
+                version:
+                  preview.existing_policy_version || t('inboxPolicy.noTargets'),
+              })
+            }}
+          </p>
+          <RouterLink
+            v-if="sample"
+            class="mt-1 inline-block min-h-11 py-2 text-sm underline underline-offset-4"
+            :to="{
+              name: 'chat-conversation',
+              params: { contactId: sample.contact_id },
+              query: {
+                inbox_account: sample.account_name,
+                inbox_account_id: account,
+                case_id: sample.id,
+              },
+            }"
+            >{{ t('inboxPolicy.openSample') }}</RouterLink
+          >
+        </section>
+      </div>
       <ol class="divide-y divide-border">
         <li
           v-for="item in preview.evaluations"
@@ -253,26 +275,40 @@ onUnmounted(() => {
           class="py-3"
         >
           <p class="font-medium">{{ item.position + 1 }}. {{ item.name }}</p>
-          <p class="inbox-caption mt-1">
-            {{ t('inboxPolicy.reason.' + item.reason) }}
-          </p>
-          <ul class="mt-2 grid gap-1 text-sm">
-            <li v-for="(condition, index) in item.conditions" :key="index">
-              {{
-                condition.label ||
-                t(
-                  condition.field === 'team'
-                    ? 'inboxPolicy.team'
-                    : 'inboxWorkflow.casePriority',
-                )
-              }}:
-              {{
-                condition.matched
-                  ? t('inboxPolicy.matched')
-                  : t('inboxPolicy.notMatched')
-              }}
-            </li>
-          </ul>
+          <div class="mt-3 grid gap-3 md:grid-cols-2">
+            <div>
+              <h6 class="text-sm font-medium">
+                {{ t('inboxPolicy.matchingResult') }}
+              </h6>
+              <ul class="mt-2 grid gap-1 text-sm">
+                <li v-for="(condition, index) in item.conditions" :key="index">
+                  {{
+                    condition.label ||
+                    t(
+                      condition.field === 'team'
+                        ? 'inboxPolicy.team'
+                        : 'inboxWorkflow.casePriority',
+                    )
+                  }}:
+                  {{
+                    condition.matched
+                      ? t('inboxPolicy.matched')
+                      : t('inboxPolicy.notMatched')
+                  }}
+                </li>
+              </ul>
+            </div>
+            <div>
+              <h6 class="text-sm font-medium">
+                {{ t('inboxPolicy.eligibility') }}
+              </h6>
+              <InboxStatusBadge
+                class="mt-2"
+                :tone="item.selected ? 'success' : 'neutral'"
+                >{{ t('inboxPolicy.reason.' + item.reason) }}</InboxStatusBadge
+              >
+            </div>
+          </div>
         </li>
       </ol>
     </div>

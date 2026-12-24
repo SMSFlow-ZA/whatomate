@@ -15,6 +15,7 @@ const props = defineProps<{
   allowedFields?: InboxPredicate['field'][]
   help?: string
   activeDefinitionsOnly?: boolean
+  inlineRows?: boolean
 }>()
 const emit = defineEmits<{ validity: [value: boolean] }>()
 const allowed = (field: InboxPredicate['field']) =>
@@ -122,9 +123,18 @@ function add() {
 }
 </script>
 <template>
-  <fieldset class="grid gap-3 border-t border-border pt-3">
+  <fieldset
+    class="grid gap-3 border-t border-border pt-3"
+    :class="{ 'inbox-conditions-inline': inlineRows }"
+  >
     <legend class="text-sm font-medium">
-      {{ t('inboxQuality.conditionsTitle') }}
+      {{
+        t(
+          inlineRows
+            ? 'inboxPolicy.additionalConditions'
+            : 'inboxQuality.conditionsTitle',
+        )
+      }}
     </legend>
     <p class="inbox-caption">{{ help || t('inboxQuality.conditionsHelp') }}</p>
     <p class="inbox-caption">{{ t('inboxRefinement.typedFilterHelp') }}</p>
@@ -144,7 +154,7 @@ function add() {
     <div
       v-for="(condition, index) in model.predicates"
       :key="index"
-      class="grid min-w-0 gap-2 rounded-lg border border-border p-3"
+      class="inbox-condition-row grid min-w-0 gap-2 rounded-lg border border-border p-3"
     >
       <label class="inbox-label"
         >{{ t('inboxQuality.conditionField')

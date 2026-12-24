@@ -61,6 +61,38 @@ const result = (
       },
     ],
   })
+
+it('separates a disabled condition match from the selected eligible policy without changing the sample', async () => {
+  const payload = result().data.data
+  payload.evaluations.unshift({
+    ...payload.evaluations[0]!,
+    policy_id: 'disabled-policy',
+    name: 'Disabled priority policy',
+    selected: false,
+    reason: 'disabled',
+    conditions: [{ field: 'priority', label: 'Case priority', matched: true }],
+  } as any)
+  payload.evaluations[1]!.position = 1
+  mock.preview.mockResolvedValueOnce(envelope(payload))
+  const { root } = await mount()
+  await choose(root)
+  button(root, en.inboxPolicy.runPreview).click()
+  await settle()
+  expect(
+    root.querySelector('[aria-label="' + en.inboxPolicy.prospective + '"]')
+      ?.textContent,
+  ).toContain('Proposed next-case policy')
+  expect(
+    root.querySelector('[aria-label="' + en.inboxPolicy.sampleUnchanged + '"]')
+      ?.textContent,
+  ).toContain('retained-version')
+  const disabled = [...root.querySelectorAll('ol > li')].find((row) =>
+    row.textContent?.includes('Disabled priority policy'),
+  )!
+  expect(disabled.textContent).toContain('Case priority: Matched')
+  expect(disabled.textContent).toContain(en.inboxPolicy.reason.disabled)
+  expect(mock.preview).toHaveBeenCalledTimes(1)
+})
 function deferred() {
   let resolve!: (value: any) => void
   const promise = new Promise<any>((done) => {

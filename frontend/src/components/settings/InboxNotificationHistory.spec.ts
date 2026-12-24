@@ -72,8 +72,16 @@ afterEach(() => {
 it('distinguishes retained notices and suppression from human delivery', async () => {
   const { root } = await mount()
   expect(root.textContent).toContain('not delivered to a person')
-  expect(root.textContent).toContain('Available in app: 1')
-  expect(root.textContent).toContain('Suppressed: 1')
+  const counts = [...root.querySelectorAll('dl.inbox-observation-counts > div')]
+  expect(
+    counts.map((row) => [
+      row.querySelector('dt')?.textContent?.trim(),
+      row.querySelector('dd')?.textContent?.trim(),
+    ]),
+  ).toEqual([
+    ['Available in app:', '1'],
+    ['Suppressed:', '1'],
+  ])
   expect(root.textContent).toContain(
     'Covered by the existing transfer escalation',
   )

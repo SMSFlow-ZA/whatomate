@@ -25,6 +25,11 @@ time and per-recipient outcome. Expand an observation for case/policy references
 the routing revision and suppression reasons. This is scoped operational history,
 not proof that a human saw the notice.
 
+Observation cards show **Available in app** and **Suppressed** separately. Amber
+and red badges retain text labels for the originally observed warning or breach;
+colour alone does not communicate the outcome. Recipient search highlights
+selected staff and shows the selected count against the 20-person maximum.
+
 ## Review your notices
 
 Open **Response alerts** from the Chat inbox toolbar or Live inbox. Ordinary agents
@@ -38,6 +43,13 @@ state. **Threshold due** is the observed crossing time (the risk threshold for a
 at-risk notice), not a new reply deadline. Open the case to inspect its response
 deadline and current work. Completed or resolved work is labelled separately from
 the originally observed warning or breach.
+
+Each alert separates **Recorded alert** from **Current target**. An earlier
+at-risk observation can remain amber while the current target is breached in
+red. Its recorded severity is not rewritten. On mobile the outlined Acknowledge
+button spans the card width, separate from the linked enquiry and its timestamps.
+Cards, information banners and status indicators support both themes and the
+workspace's configured branding.
 
 **Acknowledge** changes only your internal notice. It does not send a reply, mark a
 customer message read or resolve the case. A failed acknowledgement retains the

@@ -57,6 +57,27 @@ const list = (rows = [notice()], cursor = '') =>
     next_cursor: cursor,
     delivery: 'in_app',
   })
+
+it('preserves recorded risk independently of current breach and makes acknowledgement secondary', async () => {
+  const original = notice('mixed-state', { target_state: 'breached' })
+  mock.list.mockResolvedValueOnce(list([original]))
+  const root = await mount()
+  const card = root.querySelector('li.inbox-review-card')!
+  expect(card.textContent).toContain('Recorded alert')
+  expect(card.textContent).toContain('Current target')
+  expect(card.querySelector('[data-tone="warning"]')?.textContent).toBe(
+    'At risk',
+  )
+  expect(card.querySelector('[data-tone="danger"]')?.textContent).toBe(
+    'Currently breached',
+  )
+  expect(card.textContent).toContain('First human reply')
+  button(root, 'Acknowledge').click()
+  await settle()
+  expect(mock.read).toHaveBeenCalledExactlyOnceWith('mixed-state')
+  expect(original.threshold).toBe('at_risk')
+  expect(original.target_state).toBe('breached')
+})
 const mounts: { app: ReturnType<typeof createApp>; root: HTMLElement }[] = []
 async function settle() {
   for (let i = 0; i < 20; i++) {

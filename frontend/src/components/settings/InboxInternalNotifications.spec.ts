@@ -12,6 +12,11 @@ const mock = vi.hoisted(() => ({
   recipients: vi.fn(),
 }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => mock.auth }))
+vi.mock('@/stores/branding', () => ({
+  useBrandingStore: () => ({
+    current: { display_name: 'Synthetic branded workspace' },
+  }),
+}))
 vi.mock('@/stores/organizations', () => ({
   useOrganizationsStore: () => mock.org,
 }))
@@ -43,6 +48,17 @@ vi.mock('@/components/shared/UnsavedChangesDialog.vue', () => ({
   },
 }))
 const envelope = (data: unknown) => ({ data: { data } })
+
+it('uses workspace branding and does not enable or save notifications just by reviewing the form', async () => {
+  const { root } = await mount()
+  expect(root.textContent).toContain('inside Synthetic branded workspace')
+  expect(root.textContent).toContain('Internal staff notifications only')
+  const enabled = [...root.querySelectorAll('label')]
+    .find((row) => row.textContent?.trim() === en.inboxNotice.enable)
+    ?.querySelector('input') as HTMLInputElement
+  expect(enabled.checked).toBe(false)
+  expect(mock.save).not.toHaveBeenCalled()
+})
 const settings = (
   account = 'account-a',
   overrides: Record<string, unknown> = {},

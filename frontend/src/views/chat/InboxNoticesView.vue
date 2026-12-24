@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import InboxInformation from '@/components/shared/InboxInformation.vue'
+import InboxStatusBadge from '@/components/shared/InboxStatusBadge.vue'
+
 import '@/assets/inbox.css'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
@@ -208,9 +211,9 @@ onUnmounted(() => {
           }}</RouterLink
         >
         <h1 class="mt-2 text-xl font-semibold">{{ t('inboxNotice.title') }}</h1>
-        <p class="inbox-caption mt-2 max-w-prose">
-          {{ t('inboxNotice.listHelp') }}
-        </p>
+        <InboxInformation class="mt-3"
+          ><p>{{ t('inboxNotice.listHelp') }}</p></InboxInformation
+        >
       </div>
     </header>
     <section
@@ -284,14 +287,41 @@ onUnmounted(() => {
         </p>
         <ol
           v-if="visible.length"
-          class="mt-4 divide-y"
+          class="mt-4 grid gap-3"
           :aria-label="t('inboxNotice.title')"
         >
-          <li v-for="notice in visible" :key="notice.id" class="py-5">
-            <div class="flex flex-wrap items-start justify-between gap-3">
+          <li
+            v-for="notice in visible"
+            :key="notice.id"
+            class="inbox-review-card"
+          >
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <p class="inbox-caption mb-1">
+                  {{ t('inboxNotice.recordedAlert') }}
+                </p>
+                <InboxStatusBadge
+                  :tone="notice.threshold === 'breach' ? 'danger' : 'warning'"
+                  >{{ t('inboxNotice.' + notice.threshold) }}</InboxStatusBadge
+                >
+              </div>
+              <div>
+                <p class="inbox-caption mb-1">
+                  {{ t('inboxNotice.currentTarget') }}
+                </p>
+                <InboxStatusBadge
+                  :tone="
+                    notice.target_state === 'breached' ? 'danger' : 'neutral'
+                  "
+                  >{{
+                    t('inboxNotice.state.' + notice.target_state)
+                  }}</InboxStatusBadge
+                >
+              </div>
+            </div>
+            <div class="mt-4 min-w-0">
               <div class="min-w-0 flex-1 basis-56">
                 <p class="text-sm font-medium">
-                  {{ t('inboxNotice.' + notice.threshold) }} ·
                   {{ t('inboxNotice.kind.' + notice.kind) }}
                 </p>
                 <RouterLink
@@ -313,11 +343,10 @@ onUnmounted(() => {
                   {{ notice.account_name }}
                 </p>
               </div>
-              <span class="inbox-badge">{{
-                t('inboxNotice.state.' + notice.target_state)
-              }}</span>
             </div>
-            <dl class="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+            <dl
+              class="inbox-alert-times mt-3 grid gap-x-6 gap-y-2 border-t border-border pt-3 text-sm sm:grid-cols-2"
+            >
               <div>
                 <dt class="inbox-caption">{{ t('inboxNotice.due') }}</dt>
                 <dd>{{ date(notice.due_at) }}</dd>
@@ -341,6 +370,7 @@ onUnmounted(() => {
             </details>
             <Button
               v-if="!notice.read_at && !acknowledged.has(notice.id)"
+              class="mt-2 w-full sm:w-auto"
               type="button"
               variant="outline"
               :disabled="busy || !!acknowledgeBusy || !!acknowledgeError"

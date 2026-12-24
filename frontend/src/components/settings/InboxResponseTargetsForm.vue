@@ -83,17 +83,24 @@ async function removeHours(dateIndex: number, index: number) {
           class="inbox-label"
         >
           {{ t('inboxSla.target.' + kind) }}
-          <input
-            v-model.number="policy[`${kind}_minutes`]"
-            type="number"
-            min="1"
-            max="43200"
-            required
-            :aria-invalid="!durationValid(policy[`${kind}_minutes`])"
-            :aria-label="
-              t('inboxSla.target.' + kind) + ' (' + t('inboxSla.minutes') + ')'
-            "
-          />
+          <span class="inbox-unit-input"
+            ><input
+              v-model.number="policy[`${kind}_minutes`]"
+              type="number"
+              min="1"
+              max="43200"
+              required
+              :aria-invalid="!durationValid(policy[`${kind}_minutes`])"
+              :aria-label="
+                t('inboxSla.target.' + kind) +
+                ' (' +
+                t('inboxSla.minutes') +
+                ')'
+              "
+            /><span aria-hidden="true">{{
+              t('inboxPolicy.minutesShort')
+            }}</span></span
+          >
         </label>
       </div>
     </section>
@@ -120,7 +127,10 @@ async function removeHours(dateIndex: number, index: number) {
         <datalist :id="id + '-zones'">
           <option v-for="zone in timezones" :key="zone" :value="zone" />
         </datalist>
-        <div class="mt-4 grid gap-3">
+        <h4 class="inbox-section-heading mt-5">
+          {{ t('inboxPolicy.weeklyHours') }}
+        </h4>
+        <div class="mt-3 grid gap-3">
           <fieldset
             v-for="(shift, i) in policy.shifts"
             :key="i"

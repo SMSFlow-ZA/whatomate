@@ -58,6 +58,18 @@ New cases use current settings. Existing cases retain the version assigned when
 they entered the human queue, even when their priority, team or fields later change.
 The expanded case response-target details display that version's policy name.
 
+The numbered list shows evaluation order, with a neutral disabled state and a
+separate enabled-for-new-cases indicator. The first and last reorder controls
+are unavailable at their respective boundaries. Preview separates **Matching
+result** from **Eligibility**: a disabled policy may match without being selected.
+Its two summary panels distinguish the hypothetical new case from the sample's
+unchanged assigned version. Reviewing a preview never enables a policy.
+
+The continuous editor groups policy details, team restriction, additional
+conditions, human reply/resolution durations, working clock, weekly hours and
+local date exceptions. Minute units remain visible beside each target. The
+snapshot reminder above Save applies to both targets and calendar settings.
+
 Leaving an edited form asks whether to keep or discard the draft. Stale revisions
 retain the draft and require refreshing the saved list before another edit. If a
 save's result cannot be confirmed, it may already have succeeded: submission is

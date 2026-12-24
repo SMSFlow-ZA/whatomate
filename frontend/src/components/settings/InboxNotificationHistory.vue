@@ -1,7 +1,11 @@
 <script setup lang="ts">
+import InboxInformation from '@/components/shared/InboxInformation.vue'
+import InboxStatusBadge from '@/components/shared/InboxStatusBadge.vue'
+
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
+import { RotateCw } from 'lucide-vue-next'
 import { useInboxViewerContext } from '@/composables/useInboxViewerContext'
 import { useInboxCursorPage } from '@/composables/useInboxCursorPage'
 import { inboxNoticeService } from '@/services/inboxNotices'
@@ -43,7 +47,9 @@ const date = (value: string) =>
 <template>
   <section :aria-label="t('inboxNotice.history')" :aria-busy="busy">
     <h4 class="inbox-section-heading mb-2">{{ t('inboxNotice.history') }}</h4>
-    <p class="inbox-caption">{{ t('inboxNotice.historyHelp') }}</p>
+    <InboxInformation class="mt-3"
+      ><p>{{ t('inboxNotice.historyHelp') }}</p></InboxInformation
+    >
     <p v-if="denied" class="inbox-notice mt-3" role="alert">
       {{ t('inboxNotice.accessRequired') }}
     </p>
@@ -54,7 +60,9 @@ const date = (value: string) =>
           variant="outline"
           :disabled="busy"
           @click="page.refresh"
-          >{{ t('inboxQuality.refresh') }}</Button
+          ><RotateCw class="mr-2 size-4" aria-hidden="true" />{{
+            t('inboxQuality.refresh')
+          }}</Button
         ><span v-if="page.updatedAt.value" class="inbox-caption">{{
           t('inboxNotice.updated', { at: date(page.updatedAt.value) })
         }}</span>
@@ -77,25 +85,41 @@ const date = (value: string) =>
       </p>
       <ol
         v-if="items.length"
-        class="mt-3 divide-y"
+        class="mt-4 grid gap-3"
         :aria-label="t('inboxNotice.history')"
       >
-        <li v-for="event in items" :key="event.id" class="py-4">
-          <p class="text-sm font-medium">
-            {{ t('inboxNotice.' + event.threshold) }} ·
-            {{ t('inboxNotice.kind.' + event.kind) }}
-          </p>
-          <p class="inbox-caption mt-1">
-            {{ t('inboxNotice.observed', { at: date(event.observed_at) }) }}
-          </p>
-          <p class="inbox-caption mt-1">
-            {{
-              t('inboxNotice.availableSummary', {
-                available: event.available_count,
-                suppressed: event.suppressed_count,
-              })
-            }}
-          </p>
+        <li v-for="event in items" :key="event.id" class="inbox-review-card">
+          <div class="inbox-observation-summary">
+            <div class="min-w-0">
+              <p class="flex flex-wrap items-center gap-2 text-sm font-medium">
+                <InboxStatusBadge
+                  :tone="event.threshold === 'breach' ? 'danger' : 'warning'"
+                  >{{ t('inboxNotice.' + event.threshold) }}</InboxStatusBadge
+                >{{ t('inboxNotice.kind.' + event.kind) }}
+              </p>
+              <p class="inbox-caption mt-2">
+                {{ t('inboxNotice.observed', { at: date(event.observed_at) }) }}
+              </p>
+            </div>
+            <dl class="inbox-observation-counts">
+              <div>
+                <dt class="inbox-caption">
+                  {{ t('inboxNotice.outcome.available') }}:
+                </dt>
+                <dd class="text-lg font-semibold tabular-nums">
+                  {{ event.available_count }}
+                </dd>
+              </div>
+              <div>
+                <dt class="inbox-caption">
+                  {{ t('inboxNotice.suppressed') }}:
+                </dt>
+                <dd class="text-lg font-semibold tabular-nums">
+                  {{ event.suppressed_count }}
+                </dd>
+              </div>
+            </dl>
+          </div>
           <details class="mt-2 text-sm">
             <summary class="min-h-[44px] cursor-pointer py-2 sm:min-h-0">
               {{ t('inboxNotice.observationDetails') }}
