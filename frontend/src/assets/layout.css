@@ -1685,3 +1685,5 @@
     align-items: end;
   } }
 @media (max-width:639px) {.inbox-ui .inbox-macro-back {display:inline-flex} } }
+
+.inbox-ui .inbox-control-fields {align-items:start}

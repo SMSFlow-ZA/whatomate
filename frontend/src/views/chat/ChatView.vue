@@ -119,6 +119,7 @@ const inboxReadOnly=ref(false)
 const inboxCaseState=ref<'ready'|'loading'|'failed'|'historical'>('ready')
 const caseDetails=ref<InstanceType<typeof InboxCaseActions>>()
 function closeInfoPanel(){if(caseDetails.value)caseDetails.value.requestLeave(()=>{isInfoPanelOpen.value=false});else isInfoPanelOpen.value=false}
+function toggleInfoPanel(){if(isInfoPanelOpen.value)closeInfoPanel();else isInfoPanelOpen.value=true}
 function receiveInboxContext(value:{readOnly:boolean;state?:'ready'|'loading'|'failed'|'historical'}){inboxReadOnly.value=value.readOnly;inboxCaseState.value=value.state ?? (value.readOnly?'historical':'ready')}
 
 const isNotesPanelOpen = ref(false)
@@ -2068,7 +2069,7 @@ async function sendMediaMessage() {
               :aria-pressed="isInfoPanelOpen"
               :title="$t('chat.contactInfo')"
               :aria-label="$t('chat.contactInfo')"
-              @click="isInfoPanelOpen = !isInfoPanelOpen"
+              @click="toggleInfoPanel"
             >
               <Info />
             </button>
@@ -2126,7 +2127,7 @@ async function sendMediaMessage() {
                   class="ghost"
                   :popovertarget="moreMenuId"
                   popovertargetaction="hide"
-                  @click="isInfoPanelOpen = !isInfoPanelOpen"
+                  @click="toggleInfoPanel"
                 >
                   <Info />{{ isInfoPanelOpen ? $t('chat.hideContactDetails') : $t('chat.viewContactDetails') }}
                 </button>
