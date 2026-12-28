@@ -329,7 +329,7 @@ onUnmounted(() => {
         <p v-else-if="ready && !enabled">{{ t('inboxFields.enableFirst') }}</p>
         <template v-else-if="ready">
           
-          <template>
+          <div class="inbox-field-body">
             <template v-if="!editing">
               <InboxTabs
                 v-model="tab"
@@ -531,6 +531,7 @@ onUnmounted(() => {
                         >{{ t('inboxFields.appliesTo')
                         }}<select
                           v-model="form.scope"
+                          :aria-label="t('inboxFields.appliesTo')"
                           :disabled="!!selected"
                           aria-describedby="inbox-field-scope-help"
                         >
@@ -686,7 +687,7 @@ onUnmounted(() => {
                 </fieldset>
               </form></template
             >
-          </template>
+          </div>
         </template>
         <p v-else role="status" class="inbox-caption">
           {{ t('common.loading') }}
@@ -694,6 +695,7 @@ onUnmounted(() => {
       </div>
     </div>
     <Modal
+      :prevent-close="busy"
       :open="!!archive"
       @update:open="
         (value) => {
