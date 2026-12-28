@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { createInboxTestContext } from '../../helpers/inbox'
 import { createTestScope } from '../../framework'
 
-test('reviews disabled rules and manual macros without enabling automatic replies', async ({ page, request }) => {
+test('reviews disabled rules and manual macros without enabling automatic replies', async ({ page, request }, testInfo) => {
   page.setDefaultTimeout(15000)
   const scope = createTestScope('inbox-macros')
   const { api } = await createInboxTestContext(request, scope)
@@ -11,6 +11,14 @@ test('reviews disabled rules and manual macros without enabling automatic replie
   const contact = await api.createContact('+12025550195', scope.name('customer'))
   const path = `/api/inbox/accounts/${account.id}/contacts/${contact.id}`
   const definitions: string[] = []
+  async function capture(name: string) {
+    if (!process.env.INBOX_CAPTURE) return
+    const viewport = page.viewportSize()
+    await page.screenshot({ path: testInfo.outputPath(name + '-desktop.png'), animations: 'disabled' })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.screenshot({ path: testInfo.outputPath(name + '-mobile.png'), animations: 'disabled' })
+    if (viewport) await page.setViewportSize(viewport)
+  }
   try {
     expect((await api.put('/api/inbox/workflows', { enabled: true })).ok()).toBeTruthy()
     expect((await (await api.get('/api/inbox/automation')).json()).data.enabled).toBe(false)
@@ -42,16 +50,42 @@ test('reviews disabled rules and manual macros without enabling automatic replie
     await preview.getByRole('combobox', { name: 'Choose a case', exact: true }).selectOption(current.id)
     await preview.getByRole('button', { name: 'Review actions', exact: true }).click()
     await expect(preview.getByText('This case matches the workflow.', { exact: true })).toBeVisible()
+    await capture('inbox-automation')
     expect((await (await api.get(path)).json()).data.case.priority).toBe('normal')
     const name = scope.name('handover')
     const created = await api.post('/api/inbox/workflow-definitions', { kind: 'macro', name, trigger: '', position: 1, conditions: { account_id: account.id }, actions: [{ type: 'note', value: 'Example private handover note' }, { type: 'status', value: 'waiting_customer' }] })
     expect(created.ok()).toBeTruthy()
     definitions.push((await created.json()).data.workflow.id)
+    let release!: () => void, captured!: () => void
+    const held = new Promise<void>(resolve => { release = resolve })
+    const arrived = new Promise<void>(resolve => { captured = resolve })
+    await page.route('**/api/inbox/workflow-definitions?kind=macro', async route => {
+      const response = await route.fetch()
+      captured()
+      await held
+      await route.fulfill({ response })
+    })
+    try {
+      await page.getByRole('tab', { name: 'Macros', exact: true }).click()
+      await arrived
+      await page.getByRole('tab', { name: 'Rules', exact: true }).click()
+      await expect(page.getByText(rule.name, { exact: true })).toBeVisible()
+      const late = page.waitForResponse(r => r.url().includes('workflow-definitions?kind=macro'))
+      release()
+      await late
+      await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+      await expect(page.getByText(rule.name, { exact: true })).toBeVisible()
+      await expect(page.getByText(name, { exact: true })).toBeHidden()
+    } finally {
+      release()
+      await page.unroute('**/api/inbox/workflow-definitions?kind=macro')
+    }
     await page.goto(`/chat/${contact.id}?inbox_account=${encodeURIComponent(account.name)}&inbox_account_id=${account.id}`)
     await page.getByRole('button', { name: 'Macros', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Macros', exact: true })
     await dialog.getByRole('button', { name, exact: true }).click()
     await expect(dialog.getByText('Example private handover note', { exact: true })).toBeVisible()
+    await capture('inbox-macro-review')
     expect((await (await api.get(path)).json()).data.case.status).toBe('open')
     await dialog.getByRole('button', { name: 'Apply macro', exact: true }).click()
     await expect(dialog).not.toBeVisible()
