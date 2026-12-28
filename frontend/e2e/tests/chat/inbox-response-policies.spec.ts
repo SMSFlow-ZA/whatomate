@@ -20,7 +20,7 @@ test("qualifies normal HTTP response-policy selection, preview and scoped edits 
       ["127.0.0.1", "localhost"].includes(host),
   ).toBe(true);
   const scope = createTestScope("response-policies");
-  const { api } = await createInboxTestContext(request, scope);
+  const { api, admin, roles } = await createInboxTestContext(request, scope);
   const data = async (response: APIResponse) => {
     expect(
       response.ok(),
@@ -28,6 +28,7 @@ test("qualifies normal HTTP response-policy selection, preview and scoped edits 
     ).toBe(true);
     return (await response.json()).data;
   };
+  await api.login(admin.email, admin.password);
   const enabledBefore = (await data(await api.get("/api/inbox/workflows")))
     .enabled;
   await data(await api.put("/api/inbox/workflows", { enabled: true }));
@@ -152,15 +153,23 @@ test("qualifies normal HTTP response-policy selection, preview and scoped edits 
       }),
     );
     expect(order.reordered).toBe(true);
-    await api.login("agent@test.com", "password");
+    const agent = { email: scope.email(), password: "InboxAgent123!" };
+    await api.createUser({
+      ...agent,
+      full_name: scope.name("restricted agent"),
+      role_id: roles.find((role) => role.name === "agent")!.id,
+    });
+    await api.login(agent.email, agent.password);
     expect((await api.get(base)).status()).toBe(403);
     expect(
       (await api.post(base + "/preview", { case_id: existing.id })).status(),
     ).toBe(403);
+    await api.login(admin.email, admin.password);
     expect(await data(await api.get("/api/inbox/automation"))).toEqual(
       sendsBefore,
     );
   } finally {
+    await api.login(admin.email, admin.password);
     // Fetch current revisions after every archive because ordering is compacted.
     for (let i = 0; i < 3; i++) {
       const list = await api.get(base);

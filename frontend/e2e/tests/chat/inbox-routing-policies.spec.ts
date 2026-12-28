@@ -33,7 +33,11 @@ test('reviews a named routing policy before applying its copied limits',async({p
  expect((await(await api.get(configuration)).json()).data.configuration).toBeNull()
  for(const width of [1366,390])for(const theme of ['light','dark']){
   await page.setViewportSize({width,height:width===390?844:1000})
-  await page.evaluate(value=>document.documentElement.style.colorScheme=value,theme)
+  await page.evaluate(async value=>{
+    document.documentElement.style.colorScheme=value
+    await new Promise<void>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
+    for(const animation of document.getAnimations()) if(Number.isFinite(animation.effect?.getComputedTiming().endTime)) try{animation.finish()}catch{}
+  },theme)
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true)
   expect((await inboxContrast(page)).filter(row=>row.ratio+.02<row.minimum)).toEqual([])
   if(process.env.INBOX_CAPTURE)await page.screenshot({path:testInfo.outputPath(`routing-policy-review-${theme}-${width}.png`),animations:'disabled'})
