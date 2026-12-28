@@ -91,6 +91,7 @@ test('reviews disabled rules and manual macros without enabling automatic replie
       await page.unroute('**/api/inbox/workflow-definitions?kind=macro')
     }
     await page.goto(`/chat/${contact.id}?inbox_account=${encodeURIComponent(account.name)}&inbox_account_id=${account.id}`)
+    await expect(page.getByRole('button',{name:'Resolve',exact:true})).toBeVisible()
     await page.getByRole('button', { name: 'Macros', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Macros', exact: true })
     await dialog.getByRole('button', { name, exact: true }).click()
