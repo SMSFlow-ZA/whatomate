@@ -36,6 +36,12 @@ type Config struct {
 	ManagedWhatsApp managedwhatsapp.Config `koanf:"managed_whatsapp"`
 	InboxAutomation InboxAutomationConfig  `koanf:"inbox_automation"`
 	Audit           AuditConfig            `koanf:"audit"`
+	AIConnections AIConnectionsConfig `koanf:"ai_connections"`
+}
+
+type AIConnectionsConfig struct {
+ Enabled bool `koanf:"enabled"`
+ Endpoints string `koanf:"endpoints"`
 }
 
 type InboxAutomationConfig struct {

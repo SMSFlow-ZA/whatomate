@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
+	"github.com/shridarpatil/whatomate/internal/aiconnections"
 	"github.com/shridarpatil/whatomate/internal/assignment"
 	"github.com/shridarpatil/whatomate/internal/calling"
 	"github.com/shridarpatil/whatomate/internal/channelapp"
@@ -29,6 +30,7 @@ import (
 type App struct {
 	// Nil uses the hardened HTTP client. Tests may inject a fake provider.
 	InboxIntegrationExecutor inboxintegration.Executor
+	AIConnections *aiconnections.Service
 	ManagedWhatsAppSchema    bool
 	BuildSourceURL           string
 	Config                   *config.Config
