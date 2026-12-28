@@ -343,7 +343,10 @@ func (a *App) UpdateInboxConversation(r *fastglue.Request) error {
 			return gorm.ErrRecordNotFound
 		}
 		if c.ID != uuid.Nil && c.Status != models.InboxCaseResolved {
-			return applyInboxTransition(tx, &c, input, &user, now, "updated")
+			if err := applyInboxTransition(tx, &c, input, &user, now, "updated"); err != nil {
+				return err
+			}
+			return tx.First(&c, "id=? AND organization_id=? AND account_id=?", c.ID, t.org, t.account).Error
 		}
 		if input.Status != models.InboxCaseOpen {
 			return errInboxTransition
@@ -366,7 +369,10 @@ func (a *App) UpdateInboxConversation(r *fastglue.Request) error {
 		if err := tx.Create(&c).Error; err != nil {
 			return err
 		}
-		return appendInboxActivity(tx, c, models.InboxCaseActivity{ActorID: &user, Kind: kind, ToStatus: c.Status, ToPriority: c.Priority})
+		if err := appendInboxActivity(tx, c, models.InboxCaseActivity{ActorID: &user, Kind: kind, ToStatus: c.Status, ToPriority: c.Priority}); err != nil {
+			return err
+		}
+		return tx.First(&c, "id=? AND organization_id=? AND account_id=?", c.ID, t.org, t.account).Error
 	})
 	if err != nil {
 		return a.inboxError(r, err)

@@ -134,3 +134,26 @@ func TestInboxQualityHistoricalAssignmentCannotRestoreRevokedThreadAccess(t *tes
 	require.NoError(t, a.scopeInboxCaseHistory(db.Model(&models.InboxCase{}), agent.ID, org.ID).Count(&count).Error)
 	require.Zero(t, count)
 }
+
+func TestInboxPolicyAssignmentIsReturnedOnImmediateCaseCreation(t *testing.T) {
+	db := testutil.SetupTestDB(t)
+	app := &App{DB: db, Log: testutil.NopLogger()}
+	org := testutil.CreateTestOrganization(t, db)
+	user := testutil.CreateTestUser(t, db, org.ID, testutil.WithSuperAdmin())
+	account := testutil.CreateTestWhatsAppAccount(t, db, org.ID)
+	contact := testutil.CreateTestContact(t, db, org.ID)
+	require.NoError(t, db.Model(org).Update("inbox_workflows_enabled", true).Error)
+	require.NoError(t, db.Create(&models.InboxSLAPolicy{OrganizationID: org.ID, AccountID: account.ID, FirstReplyMinutes: 30, NextReplyMinutes: 60, ResolutionMinutes: 480, Timezone: "UTC"}).Error)
+	r := testutil.NewJSONRequest(t, map[string]any{"status": "open"})
+	testutil.SetAuthContext(r, org.ID, user.ID)
+	testutil.SetPathParam(r, "account_id", account.ID.String())
+	testutil.SetPathParam(r, "id", contact.ID.String())
+	require.NoError(t, app.UpdateInboxConversation(r))
+	require.Equal(t, 200, testutil.GetResponseStatusCode(r))
+	var result struct{ Case models.InboxCase }
+	testutil.ParseEnvelopeResponse(t, r, &result)
+	require.NotNil(t, result.Case.SLAPolicyID)
+	var saved models.InboxCase
+	require.NoError(t, db.First(&saved, "id=?", result.Case.ID).Error)
+	require.Equal(t, saved.SLAPolicyID, result.Case.SLAPolicyID)
+}
