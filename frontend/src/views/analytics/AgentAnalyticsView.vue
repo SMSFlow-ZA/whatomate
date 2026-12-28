@@ -259,7 +259,7 @@ void _displayStats.value // Suppress unused warning
       :description="isAdminOrManager ? $t('agentAnalytics.subtitle') : $t('agentAnalytics.myMetrics')"
       :icon="BarChart3"
     >
-      <template #actions>
+      <template v-if="analyticsTab === 'overview'" #actions>
         <div class="hstack gap-2 items-center flex-wrap justify-end">
           <!-- Agent Filter (Admin/Manager only) -->
           <Combobox

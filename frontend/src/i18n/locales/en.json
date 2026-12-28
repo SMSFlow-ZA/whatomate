@@ -2882,7 +2882,8 @@
     "newField": "New field",
     "noFields": "Add the details your team needs",
     "noFieldsHelp": "Create contact fields for reusable customer details and case fields for a specific enquiry.",
-    "searchFields": "Search fields"
+    "searchFields": "Search fields",
+    "analyticsOverview": "Overview"
   },
   "inboxQueue": {
     "contacts": "Contacts",
