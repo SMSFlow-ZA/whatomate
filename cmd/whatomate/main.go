@@ -276,6 +276,7 @@ func runServer(args []string) {
 	slaCtx, slaCancel := context.WithCancel(context.Background())
 	go slaProcessor.Start(slaCtx)
 	go app.RunInboxSnoozes(slaCtx, time.Minute)
+	go app.RunInboxOverflow(slaCtx, 15*time.Second)
 	go app.RunInboxWorkflows(slaCtx, 3*time.Second)
 	lo.Info("SLA processor started")
 
@@ -639,6 +640,8 @@ func setupRoutes(g *fastglue.Fastglue, app *handlers.App, lo logf.Logger, basePa
 	g.PUT("/api/inbox/workflows", app.UpdateInboxWorkflowSettings)
 	g.GET("/api/inbox/cases", app.ListInboxCaseSummaries)
 	g.GET("/api/inbox/queue", app.ListInboxQueue)
+	g.GET("/api/inbox/teams/{team_id}/capacity/{account_id}", app.GetInboxTeamCapacity)
+	g.PUT("/api/inbox/teams/{team_id}/capacity/{account_id}", app.SetInboxTeamCapacity)
 	g.GET("/api/inbox/workflow-definitions", app.ListInboxWorkflows)
 	g.POST("/api/inbox/workflow-definitions", app.CreateInboxWorkflow)
 	g.PUT("/api/inbox/workflow-definitions/{id}", app.UpdateInboxWorkflow)
