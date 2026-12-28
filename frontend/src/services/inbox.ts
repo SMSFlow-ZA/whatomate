@@ -1,3 +1,15 @@
+export interface MissingInboxField extends FieldDefinition {
+  required_now?: boolean
+  can_edit: boolean
+  editor_path?: string
+  handoff?: string
+}
+export interface FieldRequirement {
+  account_id?: string
+  team_id?: string
+  match?: 'all' | 'any'
+  predicates: InboxPredicate[]
+}
 export interface InboxActionOutcome {
   index: number
   type: string
@@ -19,17 +31,21 @@ export interface InboxPredicate {
 }
 import { api } from "@/services/api";
 
-export type FieldKind = "text" | "number" | "date" | "boolean" | "select";
+export type FieldKind = 'text' | 'email' | 'url' | 'number' | 'date' | 'boolean' | 'select';
 export type FieldValue = string | number | boolean | null;
 export interface FieldDefinition {
-  id: string;
-  scope: "case" | "contact";
-  key: string;
-  label: string;
-  kind: FieldKind;
-  options?: string[];
-  required_on_resolve: boolean;
-  archived_at?: string;
+  id: string
+  scope: 'case' | 'contact'
+  key: string
+  label: string
+  description?: string
+  kind: FieldKind
+  options?: string[]
+  required_on_resolve: boolean
+  archived_at?: string
+  revision?: number
+  conditional_required?: boolean
+  required_when?: FieldRequirement | null
 }
 export interface FieldMatch {
   definition_id: string
@@ -336,19 +352,27 @@ export const inboxService = {
       '/inbox/automation',
       { enabled },
     ),
-  fieldDefinitions: (scope?: FieldDefinition["scope"]) =>
-    api.get<Envelope<{ definitions: FieldDefinition[] }>>("/inbox/fields", {
+  fieldDefinitions: (scope?: FieldDefinition['scope']) =>
+    api.get<Envelope<{ definitions: FieldDefinition[] }>>('/inbox/fields', {
       params: { scope },
     }),
-  createFieldDefinition: (input: Omit<FieldDefinition, "id" | "archived_at">) =>
-    api.post("/inbox/fields", input),
+  createFieldDefinition: (input: Omit<FieldDefinition, 'id' | 'archived_at'>) =>
+    api.post('/inbox/fields', input),
   updateFieldDefinition: (
     id: string,
-    input: { label?: string; required_on_resolve?: boolean; archive?: boolean },
-  ) => api.put("/inbox/fields/" + encodeURIComponent(id), input),
-  fieldValues: (contact: string, account?: string) =>
+    input: {
+      description?: string
+      label?: string
+      required_on_resolve?: boolean
+      required_when?: FieldRequirement | null
+      revision?: number
+      archive?: boolean
+    },
+  ) => api.put('/inbox/fields/' + encodeURIComponent(id), input),
+  fieldValues: (contact: string, account?: string, case_id?: string) =>
     api.get<Envelope<{ subject_id: string; values: FieldMatch[] }>>(
       fieldPath(contact, account),
+      { params: { case_id } },
     ),
   setFieldValue: (
     contact: string,
@@ -358,8 +382,30 @@ export const inboxService = {
     value: FieldValue,
   ) =>
     api.put(
-      fieldPath(contact, account) + "/" + encodeURIComponent(definition),
+      fieldPath(contact, account) + '/' + encodeURIComponent(definition),
       { subject_id, value },
+    ),
+  resolutionRequirements: (account: string, contact: string) =>
+    api.get<
+      Envelope<{
+        case_id: string
+        version: number
+        status?: CaseStatus
+        missing_fields: MissingInboxField[]
+        contact_name?: string
+        account_name?: string
+      }>
+    >(conversationPath(account, contact) + '/resolution'),
+  completeAndResolve: (
+    account: string,
+    contact: string,
+    case_id: string,
+    version: number,
+    values: FieldMatch[],
+  ) =>
+    api.post<Envelope<{ case: InboxCase }>>(
+      conversationPath(account, contact) + '/resolve',
+      { case_id, version, values },
     ),
   settings: () => api.get<Envelope<{ enabled: boolean }>>("/inbox/workflows"),
   queue: (

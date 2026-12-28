@@ -68,15 +68,17 @@ test('assigned agents can complete required case fields without rule administrat
         '&inbox_account_id=' +
         account.id,
     )
-    await page.getByRole('button', { name: 'Resolve', exact: true }).click()
-    const input = page.getByRole('textbox', { name: label, exact: true })
+    await page.getByRole('button', { name: 'Contact info', exact: true }).click()
+    const input = page.locator('#field-input-' + field)
     await expect(input).toBeEditable()
     await input.fill('DEMO-AGENT-REFERENCE')
     const row = page.locator('li').filter({ has: input })
     await row.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(
       row.getByRole('button', { name: 'Save', exact: true }),
-    ).toBeDisabled()
+    ).toBeHidden()
+    const persisted = (await (await api.get(thread + '/fields')).json()).data
+    expect(JSON.stringify(persisted)).toContain('DEMO-AGENT-REFERENCE')
     if (process.env.INBOX_CAPTURE) {
       await expect(page.getByText('Complete the required custom fields before resolving this case.', { exact: true })).toBeHidden()
       await page.setViewportSize({ width: 1680, height: 945 })
@@ -125,10 +127,11 @@ test('authors and archives a typed field through the native settings interface',
     await page.getByRole('button', { name: 'New field', exact: true }).first().click()
     const form = page.locator('#inbox-field-editor')
     await form.getByRole('textbox', { name: 'Field label', exact: true }).fill(label)
+    await form.getByRole('checkbox', { name: 'Advanced: edit the generated field key', exact: true }).check()
     await form.getByRole('textbox', { name: 'Field key', exact: true }).fill('ticket_reference')
     await form.getByRole('combobox', { name: 'Applies to', exact: true }).selectOption('case')
     await form.getByRole('combobox', { name: 'Field type', exact: true }).selectOption('text')
-    await form.getByRole('checkbox', { name: 'Required to resolve', exact: true }).check()
+    await form.getByRole('combobox', { name: 'Requirement', exact: true }).selectOption('always')
     await capture('inbox-field-editor')
     const saved = page.waitForResponse(r => new URL(r.url()).pathname === '/api/inbox/fields' && r.request().method() === 'POST')
     await form.getByRole('button', { name: 'Save', exact: true }).click()

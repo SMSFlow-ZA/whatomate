@@ -17,6 +17,7 @@ import (
 )
 
 var errRequiredInboxFields = errors.New("complete the required fields before resolving")
+var errInboxFieldRevision = errors.New("field definition changed; reload before saving")
 
 func (a *App) ListInboxFieldDefinitions(r *fastglue.Request) error {
 	org, user, ok := a.inboxFeatureAuth(r, models.ActionRead)
@@ -38,9 +39,14 @@ func (a *App) ListInboxFieldDefinitions(r *fastglue.Request) error {
 	}
 	definitions := []models.InboxFieldDefinition{}
 	if err := q.Order("archived_at NULLS FIRST, label, id").Find(&definitions).Error; err != nil {
-		return a.inboxError(r, err)
+		return a.inboxError(r, safeInboxStorageError(err))
 	}
-	return r.SendEnvelope(map[string]any{"definitions": definitions})
+	response := make([]inboxFieldDefinitionResponse, len(definitions))
+	authoring := a.HasPermission(user, models.ResourceSettingsGeneral, models.ActionWrite, org)
+	for i, d := range definitions {
+		response[i] = inboxFieldDefinitionResult(d, authoring)
+	}
+	return r.SendEnvelope(map[string]any{"definitions": response})
 }
 
 func (a *App) CreateInboxFieldDefinition(r *fastglue.Request) error {
@@ -48,18 +54,24 @@ func (a *App) CreateInboxFieldDefinition(r *fastglue.Request) error {
 	if err != nil {
 		return nil
 	}
-	var input models.InboxFieldDefinition
+	var input struct {
+		models.InboxFieldDefinition
+		RequiredWhen *models.InboxFieldRequirement `json:"required_when"`
+	}
 	if a.decodeRequest(r, &input) != nil {
 		return nil
 	}
 	d := models.InboxFieldDefinition{BaseModel: models.BaseModel{ID: uuid.New()},
 		OrganizationID: org, Scope: input.Scope, Key: input.Key, Label: strings.TrimSpace(input.Label),
-		Kind: input.Kind, Options: input.Options, RequiredOnResolve: input.RequiredOnResolve}
+		Description: strings.TrimSpace(input.Description), Kind: input.Kind, Options: input.Options, RequiredOnResolve: input.RequiredOnResolve, RequiredWhen: input.RequiredWhen}
 	if err := d.Validate(); err != nil {
 		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, err.Error(), nil, "")
 	}
-	err = a.DB.Transaction(func(tx *gorm.DB) error {
+	err = privateInboxStorageDB(a.DB).Transaction(func(tx *gorm.DB) error {
 		if err := lockInboxFieldDefinitions(tx, org); err != nil {
+			return err
+		}
+		if err := validateInboxFieldRequirement(tx, d); err != nil {
 			return err
 		}
 		var existing int64
@@ -73,9 +85,9 @@ func (a *App) CreateInboxFieldDefinition(r *fastglue.Request) error {
 		return tx.Create(&d).Error
 	})
 	if err != nil {
-		return a.inboxError(r, err)
+		return a.inboxError(r, safeInboxStorageError(err))
 	}
-	return r.SendEnvelope(map[string]any{"definition": d})
+	return r.SendEnvelope(map[string]any{"definition": inboxFieldDefinitionResult(d, true)})
 }
 
 func lockInboxFieldDefinitions(tx *gorm.DB, org uuid.UUID) error {
@@ -93,15 +105,18 @@ func (a *App) UpdateInboxFieldDefinition(r *fastglue.Request) error {
 		return nil
 	}
 	var input struct {
-		Label             *string `json:"label"`
-		RequiredOnResolve *bool   `json:"required_on_resolve"`
-		Archive           bool    `json:"archive"`
+		Revision          *int64          `json:"revision"`
+		Description       *string         `json:"description"`
+		Label             *string         `json:"label"`
+		RequiredOnResolve *bool           `json:"required_on_resolve"`
+		RequiredWhen      json.RawMessage `json:"required_when"`
+		Archive           bool            `json:"archive"`
 	}
 	if a.decodeRequest(r, &input) != nil {
 		return nil
 	}
 	var d models.InboxFieldDefinition
-	err = a.DB.Transaction(func(tx *gorm.DB) error {
+	err = privateInboxStorageDB(a.DB).Transaction(func(tx *gorm.DB) error {
 		if err := lockInboxFieldDefinitions(tx, org); err != nil {
 			return err
 		}
@@ -111,9 +126,17 @@ func (a *App) UpdateInboxFieldDefinition(r *fastglue.Request) error {
 		if d.ArchivedAt != nil {
 			return errInboxConflict
 		}
+		// Legacy non-conditional updates remain compatible. New conditional
+		// editors must identify the exact definition they reviewed.
+		if (input.Revision != nil && *input.Revision != d.Revision) || (len(input.RequiredWhen) > 0 && input.Revision == nil) {
+			return errInboxFieldRevision
+		}
 		if input.Archive {
 			now := time.Now().UTC()
 			d.ArchivedAt = &now
+		}
+		if input.Description != nil {
+			d.Description = strings.TrimSpace(*input.Description)
 		}
 		if input.Label != nil {
 			d.Label = strings.TrimSpace(*input.Label)
@@ -121,20 +144,30 @@ func (a *App) UpdateInboxFieldDefinition(r *fastglue.Request) error {
 		if input.RequiredOnResolve != nil {
 			d.RequiredOnResolve = *input.RequiredOnResolve
 		}
+		if len(input.RequiredWhen) > 0 {
+			if json.Unmarshal(input.RequiredWhen, &d.RequiredWhen) != nil {
+				return errInboxTransition
+			}
+			if err := validateInboxFieldRequirement(tx, d); err != nil {
+				return err
+			}
+		}
 		if err := d.Validate(); err != nil {
 			return errInboxTransition
 		}
+		d.Revision++
 		return tx.Save(&d).Error
 	})
 	if err != nil {
-		return a.inboxError(r, err)
+		return a.inboxError(r, safeInboxStorageError(err))
 	}
-	return r.SendEnvelope(map[string]any{"definition": d})
+	return r.SendEnvelope(map[string]any{"definition": inboxFieldDefinitionResult(d, true)})
 }
 
 type inboxFieldSubject struct {
 	org, user, account, contact, id uuid.UUID
 	scope                           string
+	caseID                          *uuid.UUID
 }
 
 func (a *App) fieldSubject(r *fastglue.Request, action string, isCase bool) (inboxFieldSubject, error) {
@@ -151,6 +184,18 @@ func (a *App) fieldSubject(r *fastglue.Request, action string, isCase bool) (inb
 	if isCase {
 		s.scope = "case"
 		s.account, err = parsePathUUID(r, "account_id", "WhatsApp account")
+		if err == nil && action == models.ActionRead {
+			if raw := string(r.RequestCtx.QueryArgs().Peek("case_id")); raw != "" {
+				var id uuid.UUID
+				id, err = uuid.Parse(raw)
+				if err != nil {
+					_ = r.SendErrorEnvelope(fasthttp.StatusBadRequest, "Invalid case identifier", nil, "")
+				}
+				if err == nil {
+					s.caseID = &id
+				}
+			}
+		}
 	} else {
 		_, _, err = a.requireAuth(r, models.ResourceContacts, action)
 	}
@@ -166,6 +211,14 @@ func (a *App) accessInboxFieldSubject(db *gorm.DB, subject inboxFieldSubject) (u
 		return contact.ID, nil
 	}
 	thread := inboxThread{subject.org, subject.account, subject.contact}
+	if subject.caseID != nil {
+		if _, err := a.inboxThreadAccess(db, thread, subject.user); err != nil {
+			return uuid.Nil, err
+		}
+		var selected models.InboxCase
+		err := a.scopeInboxCaseHistory(thread.query(db.Model(&models.InboxCase{})), subject.user, subject.org).First(&selected, "inbox_cases.id=?", *subject.caseID).Error
+		return selected.ID, err
+	}
 	c, err := thread.latest(db)
 	if err != nil {
 		return uuid.Nil, err
@@ -184,12 +237,12 @@ func (a *App) readInboxFieldValues(r *fastglue.Request, isCase bool) error {
 	}
 	id, err := a.accessInboxFieldSubject(a.DB, s)
 	if err != nil {
-		return a.inboxError(r, err)
+		return a.inboxError(r, safeInboxStorageError(err))
 	}
 	values := []models.InboxFieldValue{}
 	defs := a.DB.Model(&models.InboxFieldDefinition{}).Select("id").Where("organization_id = ? AND scope = ?", s.org, s.scope)
 	if err := a.DB.Where("organization_id = ? AND subject_id = ? AND definition_id IN (?)", s.org, id, defs).Find(&values).Error; err != nil {
-		return a.inboxError(r, err)
+		return a.inboxError(r, safeInboxStorageError(err))
 	}
 	return r.SendEnvelope(map[string]any{"values": values, "subject_id": id})
 }
@@ -213,7 +266,7 @@ func (a *App) writeInboxFieldValue(r *fastglue.Request, isCase bool) error {
 	if len(input.Value) == 0 || len(input.Value) > 32768 {
 		return a.inboxError(r, errInboxTransition)
 	}
-	err = a.DB.Transaction(func(tx *gorm.DB) error {
+	err = privateInboxStorageDB(a.DB).Transaction(func(tx *gorm.DB) error {
 		enabled, err := inboxWorkflowEnabled(tx, s.org, true)
 		if err != nil {
 			return err
@@ -245,7 +298,7 @@ func (a *App) writeInboxFieldValue(r *fastglue.Request, isCase bool) error {
 		return tx.Clauses(clause.OnConflict{UpdateAll: true}).Create(&value).Error
 	})
 	if err != nil {
-		return a.inboxError(r, err)
+		return a.inboxError(r, safeInboxStorageError(err))
 	}
 	return r.SendEnvelope(map[string]bool{"saved": true})
 }
@@ -268,17 +321,11 @@ func emptyInboxField(value json.RawMessage) bool {
 }
 
 func checkInboxRequiredFields(tx *gorm.DB, c models.InboxCase) error {
-	var missing int64
-	err := tx.Model(&models.InboxFieldDefinition{}).
-		Where("organization_id = ? AND required_on_resolve AND archived_at IS NULL", c.OrganizationID).
-		Where("NOT EXISTS (SELECT 1 FROM inbox_field_values v WHERE v.organization_id = inbox_field_definitions.organization_id "+
-			"AND v.definition_id = inbox_field_definitions.id AND v.subject_id = CASE WHEN inbox_field_definitions.scope = 'case' THEN ?::uuid ELSE ?::uuid END)",
-			c.ID, c.ContactID).
-		Count(&missing).Error
+	missing, err := inboxMissingDefinitions(tx, c)
 	if err != nil {
 		return err
 	}
-	if missing != 0 {
+	if len(missing) != 0 {
 		return errRequiredInboxFields
 	}
 	return nil
