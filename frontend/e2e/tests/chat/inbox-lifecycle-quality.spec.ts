@@ -47,6 +47,10 @@ test('native lifecycle keeps history stable and historical messaging read-only',
   await page.getByRole('button',{name:'Start new case',exact:true}).click()
   await expect(status).toHaveValue('open')
   const current=(await(await api.get(path)).json()).data.case.id;expect(current).not.toBe(old)
+  await page.getByRole('button',{name:'Case details',exact:true}).click()
+  await page.getByText('Case activity',{exact:true}).click()
+  await expect(page.locator('.inbox-case-timeline')).toBeVisible()
+  if(process.env.INBOX_CAPTURE){await page.setViewportSize({width:1680,height:945});await page.screenshot({path:testInfo.outputPath('inbox-lifecycle-activity-desktop.png'),animations:'disabled'});await page.setViewportSize({width:1280,height:720})}
   await page.goto(url+'&case_id='+old)
   await expect(page.getByRole('link',{name:'Return to current case',exact:true})).toBeVisible()
   await expect(page.getByRole('textbox',{name:'Type a message',exact:true})).toHaveCount(0)

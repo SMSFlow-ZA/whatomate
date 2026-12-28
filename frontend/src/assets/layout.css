@@ -1836,3 +1836,5 @@
   .inbox-workload-row > .inbox-list-copy {
     grid-column: 1 / -1;
   } } }
+
+.inbox-ui .inbox-control-fields {align-items:start}
