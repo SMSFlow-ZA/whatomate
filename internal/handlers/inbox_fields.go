@@ -285,25 +285,18 @@ func checkInboxRequiredFields(tx *gorm.DB, c models.InboxCase) error {
 }
 
 func queryInboxFieldMatchers(q *gorm.DB, org uuid.UUID, matches []models.InboxFieldMatch, allowContact bool) (*gorm.DB, error) {
+	predicates := make([]models.InboxPredicate, 0, len(matches))
 	for _, match := range matches {
-		if match.DefinitionID == uuid.Nil || !json.Valid(match.Value) || len(match.Value) > 32768 {
-			return nil, errInboxTransition
-		}
-		q = q.Where("EXISTS (SELECT 1 FROM inbox_field_definitions d WHERE d.organization_id = ? AND d.id = ? AND d.deleted_at IS NULL "+
-			"AND (d.scope = 'case' OR ?) AND EXISTS (SELECT 1 FROM inbox_field_values v WHERE v.organization_id = d.organization_id "+
-			"AND v.definition_id = d.id AND v.subject_id = CASE WHEN d.scope = 'case' THEN inbox_cases.id ELSE inbox_cases.contact_id END "+
-			"AND v.value = ?::jsonb))", org, match.DefinitionID, allowContact, string(bytes.TrimSpace(match.Value)))
+		id := match.DefinitionID
+		predicates = append(predicates, models.InboxPredicate{Field: "custom_field", DefinitionID: &id, Operator: match.Operator, Value: match.Value})
 	}
-	return q, nil
+	return applyInboxPredicates(q, q, org, models.InboxQueueFilter{Predicates: predicates}, allowContact)
 }
 
 func validateInboxFieldMatchers(db *gorm.DB, org uuid.UUID, matches []models.InboxFieldMatch, allowContact bool) error {
 	for _, match := range matches {
-		var d models.InboxFieldDefinition
-		if err := db.First(&d, "id = ? AND organization_id = ? AND (scope = 'case' OR ?)", match.DefinitionID, org, allowContact).Error; err != nil {
-			return err
-		}
-		if err := d.ValidateValue(match.Value); err != nil || emptyInboxField(match.Value) {
+		id := match.DefinitionID
+		if _, _, err := inboxPredicateSQL(db, org, models.InboxPredicate{Field: "custom_field", DefinitionID: &id, Operator: match.Operator, Value: match.Value}, allowContact); err != nil {
 			return fmt.Errorf("%w: invalid field match", errInboxTransition)
 		}
 	}

@@ -1,3 +1,9 @@
+export interface InboxPredicate {
+  field: 'custom_field' | 'status' | 'priority' | 'tag'
+  definition_id?: string
+  operator: string
+  value?: FieldValue
+}
 import { api } from "@/services/api";
 
 export type FieldKind = "text" | "number" | "date" | "boolean" | "select";
@@ -13,8 +19,9 @@ export interface FieldDefinition {
   archived_at?: string;
 }
 export interface FieldMatch {
-  definition_id: string;
-  value: FieldValue;
+  definition_id: string
+  value: FieldValue
+  operator?: string
 }
 
 export interface InboxAction {
@@ -133,6 +140,9 @@ export interface InboxSLAHistoryRow {
 }
 
 export interface InboxCase {
+  next_reply_from?: string
+  first_human_reply_at?: string
+  last_inbound_at?: string
   routing_reason?: string;
   sla?: InboxSLA;
   opened_at?: string;
@@ -314,22 +324,52 @@ export const inboxService = {
       { subject_id, value },
     ),
   settings: () => api.get<Envelope<{ enabled: boolean }>>("/inbox/workflows"),
-  queue: (filters: InboxFilters, offset = 0) =>
-    api.get<Envelope<{ cases: QueueCase[]; has_more: boolean }>>(
-      "/inbox/queue",
-      {
-        params: { filters: JSON.stringify(filters), offset },
+  queue: (
+    filters: InboxFilters,
+    offset = 0,
+    include_counts = false,
+    view_id?: string,
+  ) =>
+    api.get<
+      Envelope<{
+        cases: QueueCase[]
+        has_more: boolean
+        counts?: Record<string, number>
+      }>
+    >('/inbox/queue', {
+      params: {
+        filters: JSON.stringify(filters),
+        offset,
+        include_counts,
+        view_id,
       },
-    ),
-  views: () => api.get<Envelope<{ views: SavedInboxView[] }>>("/inbox/views"),
+    }),
+  views: () =>
+    api.get<
+      Envelope<{
+        views: SavedInboxView[]
+        publish_teams?: { id: string; name: string }[]
+      }>
+    >('/inbox/views'),
   saveView: (name: string, filters: InboxFilters, team_id?: string) =>
-    api.post<Envelope<{ view: SavedInboxView }>>("/inbox/views", {
+    api.post<Envelope<{ view: SavedInboxView }>>('/inbox/views', {
+      name,
+      filters,
+      team_id,
+    }),
+  updateView: (
+    id: string,
+    name: string,
+    filters: InboxFilters,
+    team_id?: string,
+  ) =>
+    api.put('/inbox/views/' + encodeURIComponent(id), {
       name,
       filters,
       team_id,
     }),
   deleteView: (id: string) =>
-    api.delete("/inbox/views/" + encodeURIComponent(id)),
+    api.delete('/inbox/views/' + encodeURIComponent(id)),
   bulk: (
     action: BulkInboxAction,
     items: { id: string; version: number }[],
@@ -337,12 +377,12 @@ export const inboxService = {
     override_reason?: string,
   ) =>
     api.post<Envelope<{ results: { id: string; result: BulkInboxResult }[] }>>(
-      "/inbox/cases/bulk",
+      '/inbox/cases/bulk',
       {
         action,
         items,
-        tag: action === "tag" ? value : undefined,
-        assignee_id: action === "assign" ? value : undefined,
+        tag: action === 'tag' ? value : undefined,
+        assignee_id: action === 'assign' ? value : undefined,
         override_reason,
       },
     ),
@@ -380,28 +420,32 @@ export type BulkInboxResult =
   | "capacity";
 
 export interface InboxFilters {
-  queue?: InboxQueue;
-  account_id?: string;
-  team_id?: string;
-  assignee_id?: string;
-  status?: CaseStatus;
-  priority?: CasePriority;
-  tags?: string[];
-  fields?: FieldMatch[];
+  queue?: InboxQueue
+  account_id?: string
+  team_id?: string
+  assignee_id?: string
+  status?: CaseStatus
+  priority?: CasePriority
+  tags?: string[]
+  fields?: FieldMatch[]
+  match?: 'all' | 'any'
+  predicates?: InboxPredicate[]
+  message_contains?: string
 }
 
 export interface QueueCase extends InboxCase {
-  account_name: string;
-  contact_name: string;
-  assignee_name?: string;
-  team_name?: string;
-  message_preview?: string;
+  account_name: string
+  contact_name: string
+  message_preview?: string
+  assignee_name?: string
+  team_name?: string
 }
 
 export interface SavedInboxView {
-  id: string;
-  owner_id: string;
-  team_id?: string;
-  name: string;
-  filters: InboxFilters;
+  id: string
+  owner_id: string
+  team_id?: string
+  name: string
+  filters: InboxFilters
+  capabilities?: { edit: boolean; remove: boolean; share: boolean }
 }

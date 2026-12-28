@@ -128,7 +128,7 @@ const isBusinessCallingEnabled = computed(() =>
 
 const organizationsStore = useOrganizationsStore()
 const inboxEnabled = ref(false)
-const showInboxQueues = ref(false)
+const showInboxQueues = ref(true)
 const queueAccountId = computed(() => typeof route.query.inbox_account_id === 'string' ? route.query.inbox_account_id : undefined)
 const queueAccount = computed(() => typeof route.query.inbox_account === 'string' ? route.query.inbox_account : undefined)
 const inboxSummaries = ref<Record<string, InboxCase>>({})
@@ -137,6 +137,24 @@ const inboxAccountId = computed<string | undefined>(() =>
   orgAccounts.value.find(account => account.name === selectedAccount.value)?.id ??
   (selectedAccount.value === queueAccount.value ? queueAccountId.value : undefined)
 )
+const inboxNavigationKey=computed(()=>['inbox-conversation',authStore.user?.id,inboxOrg.value].join(':'))
+watch(()=>[contactsStore.currentContact?.id,inboxAccountId.value,selectedAccount.value],([contact,accountId,accountName])=>{
+ if(!inboxEnabled.value||!contact||!accountId||!accountName)return
+ try{localStorage.setItem(inboxNavigationKey.value,JSON.stringify({contact,accountId,accountName}))}catch{/* Browser storage is optional. */}
+})
+async function restoreInboxConversation(){
+ if(contactId.value||!inboxEnabled.value)return
+ const context=inboxNavigationKey.value
+ try{
+  const raw=localStorage.getItem(context);if(!raw)return
+  const saved=JSON.parse(raw)
+  if(!orgAccounts.value.some(account=>account.id===saved.accountId&&account.name===saved.accountName)){localStorage.removeItem(context);return}
+  const reply=await inboxService.conversation(saved.accountId,saved.contact)
+  if(!reply.data.data.case){localStorage.removeItem(context);return}
+  if(contactId.value||context!==inboxNavigationKey.value)return
+  await router.replace({name:'chat-conversation',params:{contactId:saved.contact},query:{inbox_account:saved.accountName,inbox_account_id:saved.accountId}})
+ }catch{localStorage.removeItem(context)}
+}
 const inboxContactIds = computed(() => [...new Set([...contactsStore.sortedContacts.map(contact => contact.id), contactsStore.currentContact?.id].filter(Boolean))].join(','))
 const inboxCaseKey = (contactId: string, accountId: string) => contactId + '/' + accountId
 
@@ -193,6 +211,7 @@ watch(inboxOrg, () => {
   inboxSummaries.value = {}
   void refreshInboxSettings()
 }, { immediate: true })
+watch([inboxEnabled, orgAccounts], () => { void restoreInboxConversation() })
 watch([inboxEnabled, inboxContactIds], () => { void refreshInboxSummaries() })
 const inboxRefresh = setInterval(() => {
   if (document.visibilityState !== 'visible') return
@@ -1757,10 +1776,11 @@ async function sendMediaMessage() {
       <InboxQueues
         v-if="inboxEnabled"
         :key="inboxOrg"
+        :context-key="[authStore.user?.id, inboxOrg].join('/')"
         :active="showInboxQueues"
         :selected-contact="contactsStore.currentContact?.id"
         :selected-account="inboxAccountId || undefined"
-        @open="row => router.push({ name: 'chat-conversation', params: { contactId: row.contact_id }, query: { inbox_account: row.account_name, inbox_account_id: row.account_id } })"
+        @open="row => router.push({ name: 'chat-conversation', params: { contactId: row.contact_id }, query: { inbox_account: row.account_name, inbox_account_id: row.account_id, case_id: row.id } })"
         @changed="refreshInboxSummaries"
       />
       <template v-if="!inboxEnabled || !showInboxQueues">
