@@ -48,7 +48,11 @@
       "assigned_team": "Team assigned",
       "unassigned": "Assignment removed",
       "workflow_skipped": "Rule conditions not matched"
-    }
+    },
+    "loadError": "Could not load this case. Try again.",
+    "retry": "Retry",
+    "loading": "Loading case…",
+    "case": "Case"
   },
   "dateRange": {
     "from": "From",
@@ -2910,7 +2914,8 @@
     "agentUnavailable": "The selected agent is unavailable to review. Ask a workspace administrator to check this macro.",
     "removeTargets": "Remove targets",
     "removeTargetsHelp": "Stop applying response targets to this inbox. Conversation and case history will be retained.",
-    "workloadTab": "Workload"
+    "workloadTab": "Workload",
+    "chooseTeam": "Choose a team"
   },
   "inboxQueue": {
     "contacts": "Contacts",
@@ -3064,7 +3069,8 @@
       "conditions_not_matched": "Conditions did not match this event",
       "conditions_unavailable": "A condition is no longer available. Review custom fields and the rule author's permissions.",
       "workflow_access_changed": "Access to this macro changed. Choose an available macro and review it again."
-    }
+    },
+    "any": "Any"
   },
   "inboxCapacity": {
     "title": "Inbox workload",
@@ -3086,7 +3092,9 @@
       "permission_required": "Waiting for an agent with chat access",
       "invalid_config": "Routing settings need administrator review",
       "priority_wait": "A higher-priority or older case is first in this team's queue"
-    }
+    },
+    "teamSettings": "Team settings",
+    "updated": "Capacity updated"
   },
   "inboxFields": {
     "title": "Custom fields",

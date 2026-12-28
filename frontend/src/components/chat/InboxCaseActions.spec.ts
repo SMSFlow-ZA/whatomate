@@ -102,7 +102,7 @@ describe('case controls preserve the current conversation', () => {
     mount()
     await settle()
     Array.from(container.querySelectorAll('button'))
-      .find((button) => button.textContent?.includes('inboxUX.resolveAction'))!
+      .find((button) => button.textContent?.includes('inboxQueue.resolve'))!
       .click()
     context.contactId = 'b'
     await settle()
