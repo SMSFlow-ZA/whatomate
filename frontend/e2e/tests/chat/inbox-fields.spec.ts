@@ -77,10 +77,15 @@ test('assigned agents can complete required case fields without rule administrat
     await expect(
       row.getByRole('button', { name: 'Save', exact: true }),
     ).toBeDisabled()
-    if (process.env.INBOX_CAPTURE)
+    if (process.env.INBOX_CAPTURE) {
+      await expect(page.getByText('Complete the required custom fields before resolving this case.', { exact: true })).toBeHidden()
+      await page.setViewportSize({ width: 1680, height: 945 })
       await page.screenshot({
         path: testInfo.outputPath('inbox-assigned-agent-required-fields.png'),
+        animations: 'disabled',
       })
+      await page.setViewportSize({ width: 1280, height: 720 })
+    }
     await page.getByRole('button', { name: 'Resolve', exact: true }).click()
     await expect(
       page.getByRole('combobox', { name: 'Case status', exact: true }),
