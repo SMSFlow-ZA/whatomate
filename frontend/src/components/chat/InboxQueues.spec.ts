@@ -387,6 +387,9 @@ it('retains recoverable rows and restores queue focus after Retry succeeds', asy
   await f.state.refresh()
   await settleDiscovery()
   expect(f.state.rows[0]?.id).toBe('retained')
+  f.state.pager.changed.value = true
+  await settleDiscovery()
+  expect(f.root.querySelector('[data-queue-refresh-notice]')).toBeNull()
   const retry = f.root.querySelector<HTMLButtonElement>(
     '.inbox-queue-load-error button',
   )!

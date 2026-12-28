@@ -169,6 +169,10 @@ test('qualifies queue discovery through normal HTTP while preserving legacy queu
             page.locator('input[aria-label="Entered human queue — From"]'),
           ).toHaveCSS('color-scheme', theme)
         }
+        if (name === 'queue-stale-page' || name === 'queue-refresh-failed')
+          await page.locator('.inbox-queue-tools').evaluate((element) => {
+            element.scrollTop = element.scrollHeight
+          })
         const overlay = page.getByRole('dialog')
         if (await overlay.count()) {
           const bounds = await overlay.last().boundingBox()
@@ -567,6 +571,7 @@ test('qualifies queue discovery through normal HTTP while preserving legacy queu
         .getByRole('alert')
         .filter({ hasText: 'The current search has not completed.' }),
     ).toBeVisible()
+    await expect(page.locator('[data-queue-refresh-notice]')).toHaveCount(0)
     await expect(page.getByText('Page 2', { exact: true })).toBeVisible()
     expect(await page.locator('.inbox-queue-row').allTextContents()).toEqual(
       retainedRows,

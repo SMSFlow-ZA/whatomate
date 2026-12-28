@@ -1368,7 +1368,7 @@ async function applyBulk() {
       </p>
     </div>
     <div
-      v-if="pager.changed.value"
+      v-if="pager.changed.value && !failed"
       role="status"
       data-queue-refresh-notice
       class="inbox-queue-refresh"
