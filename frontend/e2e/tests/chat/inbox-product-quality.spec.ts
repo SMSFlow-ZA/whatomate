@@ -263,8 +263,10 @@ test('qualifies queues, routing previews, required resolution, workload presets 
     await capacity
       .getByRole('combobox', { name: 'WhatsApp account', exact: true })
       .selectOption(account.id)
-    await page.getByText('Capacity presets', { exact: true }).first().click()
-    await page.getByRole('button', { name: 'Add', exact: true }).click()
+    const presets = capacity.locator('.inbox-capacity-presets')
+    await presets.locator('summary').click()
+    await expect(presets).toHaveAttribute('open', '')
+    await presets.getByRole('button', { name: 'Add', exact: true }).click()
     const presetForm = page
       .locator('form')
       .filter({ has: page.getByLabel('Preset name', { exact: true }) })

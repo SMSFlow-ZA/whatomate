@@ -1,9 +1,20 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { Client } from 'pg'
 import { randomUUID } from 'node:crypto'
 import { ApiHelper } from '../../helpers/api'
 import { createTestScope } from '../../framework'
 import { inboxContrast } from '../../helpers/inbox-contrast'
+
+async function openMacros(page: Page) {
+  const sections = page.getByRole('combobox', {
+    name: 'Inbox workflows',
+    exact: true,
+  })
+  const tab = page.getByRole('tab', { name: 'Macros', exact: true })
+  await expect(sections.or(tab).filter({ visible: true })).toBeVisible()
+  if (await sections.isVisible()) await sections.selectOption('macro')
+  else await tab.click()
+}
 
 test('configures approved integration actions with held dispatch and responsive review', async ({
   page,
@@ -106,15 +117,25 @@ test('configures approved integration actions with held dispatch and responsive 
       expect(geometry.actionTop).toBeGreaterThanOrEqual(
         geometry.proseBottom - 1,
       )
-      const sections = page.getByRole('combobox', { name: 'Inbox workflows', exact: true })
+      const sections = page.getByRole('combobox', {
+        name: 'Inbox workflows',
+        exact: true,
+      })
       await expect(sections).toBeVisible()
       await sections.focus()
       await page.keyboard.press('End')
       await expect(sections).toHaveValue('sla')
       await expect(sections).toBeFocused()
-      await expect(page.getByRole('heading', { name: 'Response targets', exact: true })).toBeVisible()
+      await expect(
+        page.getByRole('heading', {
+          name: 'Inbox response targets',
+          exact: true,
+        }),
+      ).toBeVisible()
       await sections.selectOption('integrations')
-      await expect(page.getByRole('heading', { name: 'Integrations', exact: true })).toBeVisible()
+      await expect(
+        page.getByRole('heading', { name: 'Integrations', exact: true }),
+      ).toBeVisible()
     }
     await page.setViewportSize({ width: 1366, height: 900 })
     const newButton = page.getByRole('button', {
@@ -185,8 +206,7 @@ test('configures approved integration actions with held dispatch and responsive 
         await expect(page.locator('input[type=password]')).toHaveCount(0)
         await expect(
           page.getByRole('checkbox', {
-            name: 'Enable this definition',
-            exact: true,
+            name: /^Enable this definition\b/,
           }),
         ).not.toBeChecked()
         await expect
@@ -302,11 +322,11 @@ test('configures approved integration actions with held dispatch and responsive 
       }
     }
     await page.setViewportSize({ width: 1366, height: 900 })
-    await page.getByRole('tab', { name: 'Macros', exact: true }).click()
+    await openMacros(page)
     await page.getByRole('button', { name: 'New macro', exact: true }).click()
     const macroName = scope.name('Service request macro')
     await page
-      .getByRole('textbox', { name: 'Workflow name', exact: true })
+      .getByRole('textbox', { name: 'Macro name', exact: true })
       .fill(macroName)
     await page
       .getByRole('combobox', { name: 'Action', exact: true })
@@ -374,7 +394,7 @@ test('configures approved integration actions with held dispatch and responsive 
         )
         await page.goto('/settings/inbox-workflows')
         await page.reload()
-        await page.getByRole('tab', { name: 'Macros', exact: true }).click()
+        await openMacros(page)
         await page
           .locator('.inbox-list-row')
           .filter({ hasText: macroName })

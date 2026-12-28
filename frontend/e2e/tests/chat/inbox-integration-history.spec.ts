@@ -210,7 +210,9 @@ test('reviews recorded integration truth and cursor history without dispatching'
           operations.getByText('Succeeded', { exact: true }),
         ).toBeVisible()
         await expect(
-          operations.getByText('No output disposition recorded', { exact: true }).last(),
+          operations
+            .getByText('No output disposition recorded', { exact: true })
+            .last(),
         ).toBeVisible()
         await expect(
           row.getByText('Remaining actions stopped', { exact: true }),
@@ -382,6 +384,7 @@ test('reviews recorded integration truth and cursor history without dispatching'
         .filter({
           has: page.getByRole('heading', { name: 'Action 1', exact: true }),
         })
+        .locator('dd')
         .getByText('Manual investigation', { exact: true }),
     ).toBeVisible()
     await expect(

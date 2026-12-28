@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { expectCaseStatus, chooseCaseStatus } from '../../helpers/inbox-case-controls'
+import {
+  expectCaseStatus,
+  chooseCaseStatus,
+} from '../../helpers/inbox-case-controls'
 import { ApiHelper } from '../../helpers/api'
 import { createTestScope } from '../../framework'
 
@@ -52,7 +55,7 @@ test('starts, snoozes and resolves a case inside the chat thread', async ({
       .toISOString()
       .slice(0, 16)
     await page.getByLabel('Snooze until').fill(localDate)
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await page.getByRole('button', { name: 'Snooze case', exact: true }).click()
     await expectCaseStatus(page, 'snoozed')
     if (process.env.INBOX_CAPTURE)
       await page.screenshot({
@@ -62,14 +65,16 @@ test('starts, snoozes and resolves a case inside the chat thread', async ({
     await page.getByRole('button', { name: 'Resolve', exact: true }).click()
     await page
       .getByRole('dialog')
-      .getByRole('button', { name: 'Resolve', exact: true })
+      .getByRole('button', { name: 'Resolve case', exact: true })
       .click()
     await expectCaseStatus(page, 'resolved')
     if (process.env.INBOX_CAPTURE)
       await page.screenshot({
         path: testInfo.outputPath('inbox-case-mobile.png'),
       })
-    await page.getByRole('button', { name: 'Start new case', exact: true }).click()
+    await page
+      .getByRole('button', { name: 'Start new case', exact: true })
+      .click()
     await expectCaseStatus(page, 'open')
   } finally {
     await api.put('/api/inbox/workflows', { enabled: wasEnabled })

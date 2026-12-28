@@ -172,7 +172,7 @@ test('manages inbox settings with keyboard navigation, safe defaults and respons
     expect(savedField.ok()).toBeTruthy()
     field = (await savedField.json()).data.definition.id
     const row = page
-      .locator('li')
+      .getByRole('row')
       .filter({ has: page.getByText(label, { exact: true }) })
     await row.getByRole('button', { name: 'Edit', exact: true }).click()
     await expect(page.getByLabel('Field key', { exact: true })).toBeDisabled()
