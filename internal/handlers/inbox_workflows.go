@@ -1,6 +1,8 @@
 package handlers
 
 import (
+"github.com/shridarpatil/whatomate/internal/inboxtext"
+"github.com/shridarpatil/whatomate/internal/inboxintegration"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -33,15 +35,37 @@ func validInboxWorkflow(w models.InboxWorkflow) bool {
 	default:
 		return false
 	}
-	if w.Conditions.Queue != "" || !validateInboxFilter(w.Conditions) {
+	if w.Conditions.Search != "" || w.Conditions.Queue != "" || !validateInboxFilter(w.Conditions) {
 		return false
 	}
 	sends := 0
 	for _, action := range w.Actions {
+		if action.Type != "integration" && len(action.IntegrationInputs) != 0 {
+			return false
+		}
 		if !validInboxPersonalisation(action) {
 			return false
 		}
 		switch action.Type {
+		case "integration":
+			if id, err := uuid.Parse(action.Value); err != nil || id == uuid.Nil {
+				return false
+			}
+			if len(action.IntegrationInputs) > 32 {
+				return false
+			}
+			texts := []string{}
+			total := 0
+			for key, value := range action.IntegrationInputs {
+				if !inboxintegration.Identifier(key) {
+					return false
+				}
+				texts = append(texts, value)
+				total += len(value)
+			}
+			if _, err := inboxtext.KeysForTexts(texts); err != nil || total > inboxintegration.MaxBody {
+				return false
+			}
 		case "snooze":
 			if action.DurationMinutes < 1 || action.DurationMinutes > 43200 || action.Value != "" {
 				return false

@@ -2,6 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import { CheckCircle2, AlertCircle, Info } from '@/lib/icons'
 import type { InboxAction, InboxWorkflowPreview } from '@/services/inbox'
+import InboxIntegrationIntent from './InboxIntegrationIntent.vue'
 const props = defineProps<{
   purpose?: 'workflow' | 'reply' | 'sequence'
   startIndex?: number
@@ -11,8 +12,18 @@ const props = defineProps<{
   teams?: { id: string; name: string }[]
   users?: { id: string; full_name: string }[]
 }>()
-const { t } = useI18n()
-function actionReason(index:number){const outcome=props.preview.action_outcomes?.[index];return outcome?t('inboxQuality.preflight.'+outcome.reason):''}
+const { t, te } = useI18n()
+function actionReason(index: number) {
+  const outcome = props.preview.action_outcomes?.[index]
+  if (!outcome) return ''
+  if (
+    outcome.type !== 'integration' &&
+    outcome.reason !== 'prior_integration_result_requires_review'
+  )
+    return t('inboxQuality.preflight.' + outcome.reason)
+  const key = 'inboxIntegrations.reason.' + outcome.reason
+  return te?.(key) ? t(key) : t('inboxIntegrations.reviewUnavailable')
+}
 function actionValue(action: InboxAction, index: number) {
   if (
     ['assign', 'assign_team'].includes(action.type) &&
@@ -134,7 +145,7 @@ function actionValue(action: InboxAction, index: number) {
             </p>
             <p
               v-if="
-                !['send_text', 'send_template'].includes(
+                !['send_text', 'send_template', 'integration'].includes(
                   action.type,
                 )
               "
@@ -142,7 +153,12 @@ function actionValue(action: InboxAction, index: number) {
             >
               {{ actionValue(action, index) }}
             </p>
-            
+            <InboxIntegrationIntent
+              v-if="
+                action.type === 'integration' && preview.integrations?.[index]
+              "
+              :intent="preview.integrations[index]!"
+            />
             <p
               v-if="preview.action_outcomes?.[index]"
               class="inbox-caption mt-1"
@@ -184,7 +200,14 @@ function actionValue(action: InboxAction, index: number) {
       </li>
     </ul>
     <div class="border-t border-border pt-4 text-sm">
-      
+      <p
+        v-if="preview.reply?.deferred_variables?.length"
+        role="status"
+        class="inbox-notice"
+      >
+        {{ t('inboxIntegrations.deferredReply') }}
+        {{ preview.reply.deferred_variables.join(', ') }}
+      </p>
       <dl class="inbox-reply-recipient">
         <div>
           <dt>

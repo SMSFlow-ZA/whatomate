@@ -37,6 +37,8 @@ type Config struct {
 }
 
 type InboxAutomationConfig struct {
+IntegrationDispatchEnabled bool `koanf:"integration_dispatch_enabled"`
+IntegrationEndpoints string `koanf:"integration_endpoints"`
 	DispatchEnabled bool `koanf:"dispatch_enabled"`
 }
 

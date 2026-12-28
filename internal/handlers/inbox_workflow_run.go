@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"sort"
 	"strings"
 	"time"
 
@@ -28,6 +29,8 @@ const (
 )
 
 type inboxWorkflowPreview struct {
+	Integrations          map[int]preparedInboxIntegration
+	DeferredActions       map[int][]string
 	ConditionOutcomes     []models.InboxConditionOutcome
 	ActionOutcomes        []models.InboxActionOutcome
 	ActionsEligible       bool
@@ -49,38 +52,64 @@ func workflowDigest(value any) string {
 }
 
 func (a *App) evaluateInboxWorkflow(tx *gorm.DB, w models.InboxWorkflow, c models.InboxCase, account models.WhatsAppAccount, contact models.Contact, user uuid.UUID, now time.Time, triggeringText ...string) (inboxWorkflowPreview, error) {
-	out := inboxWorkflowPreview{Matches: workflowMatchesCase(w.Conditions, c, contact)}
-	if out.Matches && (len(w.Conditions.Fields) > 0 || len(w.Conditions.Predicates) > 0) {
-		var matches int64
-		q, err := queryInboxFieldMatchers(tx.Model(&models.InboxCase{}).
-			Joins("JOIN contacts c ON c.id=inbox_cases.contact_id AND c.organization_id=inbox_cases.organization_id AND c.deleted_at IS NULL").
-			Where("inbox_cases.id = ? AND inbox_cases.organization_id = ?", c.ID, c.OrganizationID),
-			c.OrganizationID, w.Conditions.Fields, a.HasPermission(user, models.ResourceContacts, models.ActionRead, c.OrganizationID))
-		if err != nil {
-			return out, err
-		}
-		q, err = applyInboxPredicates(tx, q, c.OrganizationID, w.Conditions, a.HasPermission(user, models.ResourceContacts, models.ActionRead, c.OrganizationID))
-		if err != nil {
-			return out, err
-		}
-		if err := q.Count(&matches).Error; err != nil {
-			return out, err
-		}
-		out.Matches = matches == 1
-	}
-	if w.Conditions.MessageContains != "" {
-		out.Matches = out.Matches && len(triggeringText) == 1 && strings.Contains(strings.ToLower(triggeringText[0]), strings.ToLower(w.Conditions.MessageContains))
-	}
+	out := inboxWorkflowPreview{Matches: true}
 	var err error
-	out.ActionOutcomes, out.ActionsEligible, err = a.preflightInboxActions(tx, w, c, user, now)
+	out.ConditionOutcomes, err = a.inboxConditionOutcomes(tx, w, c, contact, user, triggeringText)
 	if err != nil {
 		return out, err
 	}
-	for _, action := range w.Actions {
+	hasAny, anyMatched := false, false
+	for _, condition := range out.ConditionOutcomes {
+		if condition.Group == "any" {
+			hasAny = true
+			anyMatched = anyMatched || condition.Matched
+		} else {
+			out.Matches = out.Matches && condition.Matched
+		}
+	}
+	if hasAny {
+		out.Matches = out.Matches && anyMatched
+	}
+	out.Integrations = map[int]preparedInboxIntegration{}
+	out.ActionOutcomes, out.ActionsEligible, err = a.preflightInboxActions(tx, w, c, user, now, out.Integrations)
+	if err != nil {
+		return out, err
+	}
+	out.DeferredActions = map[int][]string{}
+	plannedVariables := map[string]bool{}
+	for index, action := range w.Actions {
+		if prepared, exists := out.Integrations[index]; exists {
+			pending := map[string]bool{}
+			for _, keys := range prepared.Intent.DeferredInputs {
+				for _, key := range keys {
+					pending[key] = true
+				}
+			}
+			for key := range pending {
+				out.DeferredActions[index] = append(out.DeferredActions[index], key)
+			}
+			sort.Strings(out.DeferredActions[index])
+			if prepared.Intent.Available {
+				for _, output := range prepared.Intent.Outputs {
+					plannedVariables[output.Key] = true
+				}
+			}
+		}
 		if action.Type != "send_text" && action.Type != "send_template" {
 			continue
 		}
-		reply, err := a.previewInboxReplyForActor(tx, c, account, contact, action, now, user)
+		pending, err := inboxDeferredDependencies(inboxActionPersonalisationTexts(action), plannedVariables)
+		if err != nil {
+			return out, err
+		}
+		if len(pending) != 0 {
+			out.DeferredActions[index] = pending
+			if out.ActionOutcomes[index].Status != "blocked" {
+				out.ActionOutcomes[index].Status, out.ActionOutcomes[index].Reason = "deferred", "prior_integration_result_requires_review"
+			}
+		}
+		reply, err := a.previewInboxReplyForActor(tx, c, account, contact, action, now, user, plannedVariables)
+		reply.DeferredVariables = pending
 		if errors.Is(err, errInboxSendIneligible) {
 			out.SendUnavailable = true
 			out.SendUnavailableReason = inboxEligibilityReason(err)
@@ -89,18 +118,24 @@ func (a *App) evaluateInboxWorkflow(tx *gorm.DB, w models.InboxWorkflow, c model
 			return out, err
 		} else {
 			out.Reply = &reply
-			out.Digest = inboxReplyFingerprint(c, account, contact, reply)
+			if len(pending) == 0 {
+				out.Digest = inboxReplyFingerprint(c, account, contact, reply)
+			}
 		}
 	}
-	out.ConditionOutcomes, err = a.inboxConditionOutcomes(tx, w, c, contact, user, triggeringText)
-	if err != nil {
-		return out, err
-	}
+
 	stateDigest, err := inboxSendCaseDigest(tx, c)
 	if err != nil {
 		return out, err
 	}
-	out.Confirmation = workflowDigest([]any{stateDigest, w.ID, w.UpdatedAt, c.ID, c.Version, user, out.Digest, out.SendUnavailable, out.ActionOutcomes})
+	confirmationParts := []any{stateDigest, w.ID, w.UpdatedAt, c.ID, c.Version, user, out.Digest, out.SendUnavailable, out.ActionOutcomes}
+	if len(out.Integrations) > 0 {
+		confirmationParts = append(confirmationParts, inboxSequenceApprovals(out.Integrations))
+	}
+	if len(out.DeferredActions) != 0 {
+		confirmationParts = append(confirmationParts, out.DeferredActions)
+	}
+	out.Confirmation = inboxPreviewConfirmation(confirmationParts)
 	return out, nil
 }
 
@@ -133,7 +168,7 @@ func (a *App) runInboxWorkflowActions(tx *gorm.DB, c *models.InboxCase, contact 
 	for index, action := range w.Actions {
 		switch action.Type {
 		case "assign":
-			if !a.HasPermission(actor, models.ResourceContacts, models.ActionWrite, c.OrganizationID) {
+			if !a.currentInboxPermission(actor, models.ResourceContacts, models.ActionWrite, c.OrganizationID) {
 				return errInboxTransition
 			}
 			assignee, err := uuid.Parse(action.Value)
@@ -144,7 +179,7 @@ func (a *App) runInboxWorkflowActions(tx *gorm.DB, c *models.InboxCase, contact 
 				return err
 			}
 		case "assign_team":
-			if !a.HasPermission(actor, models.ResourceContacts, models.ActionWrite, c.OrganizationID) {
+			if !a.currentInboxPermission(actor, models.ResourceContacts, models.ActionWrite, c.OrganizationID) {
 				return errInboxTransition
 			}
 			id, err := uuid.Parse(action.Value)
@@ -184,7 +219,7 @@ func (a *App) runInboxWorkflowActions(tx *gorm.DB, c *models.InboxCase, contact 
 				return err
 			}
 		case "tag":
-			if !a.HasPermission(actor, models.ResourceContacts, models.ActionWrite, c.OrganizationID) {
+			if !a.currentInboxPermission(actor, models.ResourceContacts, models.ActionWrite, c.OrganizationID) {
 				return errInboxTransition
 			}
 			if err := tagInboxCase(tx, c, contact, actor, action.Value); err != nil {
@@ -268,7 +303,8 @@ func (a *App) ExecuteInboxMacro(r *fastglue.Request) error {
 			if run.OrganizationID != org || run.ActorID != user || run.CaseID != input.CaseID || run.WorkflowID != id || run.Kind != "macro" {
 				return errInboxConflict
 			}
-			return nil
+			var scoped models.InboxCase
+			return a.scopeInboxCases(tx.Model(&scoped), user, org).First(&scoped, "inbox_cases.id=?", run.CaseID).Error
 		}
 		if !errors.Is(lookup, gorm.ErrRecordNotFound) {
 			return lookup
@@ -304,22 +340,25 @@ func (a *App) ExecuteInboxMacro(r *fastglue.Request) error {
 		if err != nil {
 			return err
 		}
-		if !preview.Matches || !preview.ActionsEligible || preview.Confirmation != input.Confirmation || preview.SendUnavailable {
+		if !preview.Matches || !preview.ActionsEligible || !inboxPreviewMatches(preview.Confirmation, input.Confirmation) || preview.SendUnavailable {
 			return errInboxConflict
 		}
-		if preview.Digest != "" && !a.inboxDispatchAllowed() {
+		if preview.Reply != nil && !a.inboxDispatchAllowed() {
 			return errInboxSendIneligible
+		}
+  if inboxWorkflowHasIntegration(workflow) {
+   latest.Version++
+   if err:=tx.Model(&latest).Update("version",latest.Version).Error;err!=nil{return err}
+
+			run = newInboxWorkflowRun(input.RunID, workflow, latest, user)
+			return a.queueInboxSequence(tx, latest, &run, preview, preview.Reply != nil, "")
 		}
 		actualOutcomes := append([]models.InboxActionOutcome{}, preview.ActionOutcomes...)
 		if err := a.runInboxWorkflowActions(tx, &latest, &contact, user, workflow, now, &actualOutcomes); err != nil {
 			return err
 		}
-		// Consume the reviewed case revision once, including note-only or queued
-		// reply macros. Another run ID cannot reuse the same confirmation.
-		latest.Version++
-		if err := tx.Model(&latest).Update("version", latest.Version).Error; err != nil {
-			return err
-		}
+  latest.Version++
+  if err:=tx.Model(&latest).Update("version",latest.Version).Error;err!=nil{return err}
 		run = newInboxWorkflowRun(input.RunID, workflow, latest, user)
 		run.ActionOutcomes, run.ConditionsMatched = actualOutcomes, &preview.Matches
 		run.ConditionOutcomes = preview.ConditionOutcomes
@@ -352,7 +391,9 @@ func saveInboxWorkflowRun(tx *gorm.DB, c models.InboxCase, run *models.InboxWork
 	}
 	for i := range run.ActionOutcomes {
 		item := &run.ActionOutcomes[i]
-		if run.State == inboxRunFailed {
+		if run.Sequenced {
+			item.Status = "pending"
+		} else if run.State == inboxRunFailed {
 			item.Status = "rolled_back"
 		} else if run.ConditionsMatched != nil && !*run.ConditionsMatched {
 			item.Status = "not_applied"
@@ -402,8 +443,8 @@ func (a *App) ListInboxWorkflowRuns(r *fastglue.Request) error {
 	q := a.DB.Model(&models.InboxWorkflowRun{}).
 		Joins("JOIN inbox_cases case_context ON case_context.id=inbox_workflow_runs.case_id AND case_context.organization_id=inbox_workflow_runs.organization_id AND case_context.account_id=inbox_workflow_runs.account_id AND case_context.contact_id=inbox_workflow_runs.contact_id AND case_context.deleted_at IS NULL").
 		Where("inbox_workflow_runs.organization_id = ? AND inbox_workflow_runs.case_id IN (?)", org, cases)
-	if !a.HasPermission(user, models.ResourceSettingsGeneral, models.ActionWrite, org) {
-		q = q.Where("actor_id = ? AND kind = 'macro'", user)
+	if !a.currentInboxPermission(user, models.ResourceSettingsGeneral, models.ActionWrite, org) {
+		q = q.Where("(actor_id = ? OR initiated_by_id = ?) AND kind = 'macro'", user, user)
 	}
 	if id := strings.TrimSpace(string(r.RequestCtx.QueryArgs().Peek("case_id"))); id != "" {
 		caseID, err := uuid.Parse(id)
