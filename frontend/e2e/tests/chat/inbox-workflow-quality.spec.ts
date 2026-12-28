@@ -15,6 +15,7 @@ test('reviews disabled rules and manual macros without enabling automatic replie
     if (!process.env.INBOX_CAPTURE) return
     await expect(page.getByText('Settings saved', { exact: true })).toBeHidden()
     const viewport = page.viewportSize()
+    await page.setViewportSize({width:1680,height:945})
     await page.screenshot({ path: testInfo.outputPath(name + '-desktop.png'), animations: 'disabled' })
     await page.setViewportSize({ width: 390, height: 844 })
     const macroLayout = page.locator('.inbox-macro-layout')
@@ -106,7 +107,7 @@ test('reviews disabled rules and manual macros without enabling automatic replie
     await dialog.getByRole('button', { name: replyName, exact: true }).click()
     await expect(dialog.getByText('Synthetic reply preview only', { exact: true })).toBeVisible()
     await expect(dialog.getByText(account.name, { exact: false })).toBeVisible()
-    await expect(dialog.getByRole('button', { name: 'Apply macro', exact: true })).toBeDisabled()
+    await expect(dialog.getByRole('button', { name: 'Confirm reply and apply', exact: true })).toBeDisabled()
     await page.keyboard.press('Escape')
     expect((await (await api.get('/api/inbox/automation')).json()).data.enabled).toBe(false)
   } finally {

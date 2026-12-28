@@ -237,7 +237,7 @@ const restoreDialogFocus = useInboxDialogFocus(open)
             v-if="selected && !applying"
             type="button"
            
-            class="ghost mb-3 sm:hidden"
+            class="ghost inbox-macro-back"
             :disabled="busy"
             @click="backToMacros"
             ><ArrowLeft class="mr-2 h-4 w-4" aria-hidden="true" />{{
