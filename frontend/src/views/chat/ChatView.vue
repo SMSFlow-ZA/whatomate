@@ -8,6 +8,8 @@ import { useOrganizationsStore } from '@/stores/organizations'
 import { inboxService, type InboxCase } from '@/services/inbox'
 import InboxMacroPicker from '@/components/chat/InboxMacroPicker.vue'
 import InboxAssignmentDialog from '@/components/chat/InboxAssignmentDialog.vue'
+import InboxPersonalisedReply, {type PersonalisedReply} from '@/components/chat/InboxPersonalisedReply.vue'
+import InboxMessageVariables from '@/components/chat/InboxMessageVariables.vue'
 import InboxCaseActions from '@/components/chat/InboxCaseActions.vue'
 import InboxQueues from '@/components/chat/InboxQueues.vue'
 import { useUsersStore } from '@/stores/users'
@@ -136,6 +138,48 @@ const isBusinessCallingEnabled = computed(() =>
 
 const organizationsStore = useOrganizationsStore()
 const inboxEnabled = ref(false)
+const personaliseReply = ref(false)
+const personalisationError = ref('')
+const personalisationReview = ref<InstanceType<typeof InboxPersonalisedReply>>()
+const personalisedCanned = ref<CannedResponse>()
+watch(()=>[contactsStore.currentContact?.id,selectedAccount.value,organizationsStore.selectedOrgId],()=>{personaliseReply.value=false;personalisedCanned.value=undefined;personalisationError.value=''})
+async function insertReplyVariable(token: string) {
+  const start = messageInputRef.value?.selectionStart ?? messageInput.value.length
+  const end = messageInputRef.value?.selectionEnd ?? start
+  const next = messageInput.value.slice(0, start) + token + messageInput.value.slice(end)
+  if (next.length > 4096) return
+  messageInput.value = next
+  await nextTick()
+  messageInputRef.value?.focus({ preventScroll: true })
+  messageInputRef.value?.setSelectionRange(start + token.length, start + token.length)
+  autoResizeTextarea()
+}
+async function sendPersonalisedReply(reply: PersonalisedReply) {
+  if (inboxReadOnly.value || isSending.value || !contactsStore.currentContact) return
+  isSending.value = true
+  personalisationError.value = ''
+  const contact = contactsStore.currentContact.id, account = selectedAccount.value, organization = inboxOrg.value, authored = messageInput.value, cannedId = personalisedCanned.value?.id
+  const sameContext = () => contact === contactsStore.currentContact?.id && account === selectedAccount.value && organization === inboxOrg.value && authored === messageInput.value && cannedId === personalisedCanned.value?.id
+  try {
+    await contactsStore.sendMessage(contact, reply.interactive ? 'interactive' : 'text', { body: reply.body }, contactsStore.replyingTo?.id, account || undefined,
+      { ...(reply.interactive ? { interactive: reply.interactive } : {}), client_message_id: reply.client_message_id, personalisation: reply.personalisation })
+    if (cannedId) cannedResponsesService.use(cannedId).catch(() => {})
+    if (!sameContext()) return
+    personalisationReview.value?.close()
+    personalisedCanned.value = undefined
+    if (!cannedId) {
+      messageInput.value = ''
+      personaliseReply.value = false
+    }
+    contactsStore.clearReplyingTo()
+    resetTextareaHeight()
+    await nextTick()
+    scrollToBottom()
+  } catch (error) {
+    if (sameContext()) personalisationError.value = getErrorMessage(error, t('chat.sendMessageFailed'))
+  } finally { isSending.value = false }
+}
+
 watch(inboxEnabled,enabled=>{inboxReadOnly.value=enabled;inboxCaseState.value=enabled?'loading':'ready'})
 watch(()=>[route.query.case_id,route.params.contactId,route.query.inbox_account_id],()=>{inboxReadOnly.value=inboxEnabled.value;inboxCaseState.value=inboxEnabled.value?'loading':'ready';isAssignDialogOpen.value=false;templateDialogOpen.value=false})
 
@@ -784,6 +828,7 @@ async function switchAccount(accountName: string) {
 }
 
 async function sendMessage() {
+  if(inboxEnabled.value&&inboxAccountId.value&&personaliseReply.value&&!inboxReadOnly.value){personalisedCanned.value=undefined;await nextTick();void personalisationReview.value?.review();return}
   if(inboxReadOnly.value)return
   if (!messageInput.value.trim() || !contactsStore.currentContact) return
 
@@ -959,7 +1004,15 @@ const cannedPreviewButtons = computed(() => {
   }))
 })
 
-function handleCannedSelect(response: CannedResponse) {
+async function handleCannedSelect(response: CannedResponse) {
+  if(inboxReadOnly.value)return
+  if(response.personalise){
+   cannedPickerOpen.value=false
+   if(!inboxEnabled.value||!inboxAccountId.value){toast.error(t('inboxPersonalisation.cannedUnavailable'));return}
+   personalisedCanned.value=response;personalisationError.value='';await nextTick();void personalisationReview.value?.review();return
+  }
+  personalisedCanned.value=undefined
+
   selectedCannedResponse.value = response
   const tokens = extractCannedTokensFromResponse(response).filter(
     t => !AUTO_RESOLVED_CONTEXT_TOKENS.has(t)
@@ -2564,6 +2617,7 @@ async function sendMediaMessage() {
             </button>
           </div>
 
+          <div v-if="inboxEnabled && inboxAccountId" class="inbox-ui inbox-personalisation-tools"><InboxMessageVariables :disabled="isSending" @insert="insertReplyVariable"/><label class="inbox-check"><input v-model="personaliseReply" type="checkbox" :disabled="isSending"/>{{$t('inboxPersonalisation.enabled')}}</label><p v-if="personaliseReply" class="inbox-caption">{{$t('inboxPersonalisation.composerHelp')}}</p></div>
           <!-- Message Input -->
           <!-- Only the textarea and Send live in the <form>: picker search boxes
                must not trigger implicit submission (Enter would send the draft). -->
@@ -2623,6 +2677,8 @@ async function sendMediaMessage() {
             <form class="flex-1 min-w-0 flex items-center gap-1" @submit.prevent="sendMessage">
               <textarea
                 ref="messageInputRef"
+                id="inbox-reply-composer"
+                maxlength="4096"
                 v-model="messageInput"
                 class="flex-1 min-w-0 min-h-0"
                 :placeholder="$t('chat.typeMessage') + '...'"
@@ -2785,6 +2841,7 @@ async function sendMediaMessage() {
       </template>
     </Modal>
 
+    <InboxPersonalisedReply v-if="inboxEnabled && inboxAccountId && contactsStore.currentContact && !inboxReadOnly" ref="personalisationReview" :account="inboxAccountId" :contact="contactsStore.currentContact.id" :text="messageInput" :viewer="inboxOrg+'/'+authStore.user?.id" :sending="isSending" :send-error="personalisationError" :canned-response-id="personalisedCanned?.id" @confirm="sendPersonalisedReply"/>
     <!-- Assign Contact Dialog -->
     <InboxAssignmentDialog v-if="canAssignContacts && !inboxReadOnly && inboxEnabled && inboxAccountId && contactsStore.currentContact" v-model="isAssignDialogOpen" :account="inboxAccountId" :contact="contactsStore.currentContact.id" @assigned="updateInboxSummary($event);refreshInboxSummaries()"/>
     <Modal

@@ -596,8 +596,10 @@ func (a *App) markMessagesAsRead(orgID uuid.UUID, contactID uuid.UUID, contact *
 
 // SendMessageRequest represents a send message request
 type SendMessageRequest struct {
-	Type    models.MessageType `json:"type"`
-	Content struct {
+	Personalisation *inboxMessageConfirmation `json:"personalisation,omitempty"`
+	ClientMessageID string                    `json:"client_message_id,omitempty"`
+	Type            models.MessageType        `json:"type"`
+	Content         struct {
 		Body string `json:"body"`
 	} `json:"content"`
 	ReplyToMessageID string `json:"reply_to_message_id,omitempty"`
@@ -667,6 +669,25 @@ func (a *App) SendMessage(r *fastglue.Request) error {
 		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, "Failed to resolve WhatsApp account", nil, "")
 	}
 
+	var personalisationID uuid.UUID
+	reviewedDigest := ""
+	if req.Personalisation != nil {
+		if req.Type != models.MessageTypeText && req.Type != models.MessageTypeInteractive {
+			return a.inboxError(r, errInboxTransition)
+		}
+		personalisationID, err = uuid.Parse(req.ClientMessageID)
+		if err != nil || personalisationID == uuid.Nil {
+			return a.inboxError(r, errInboxTransition)
+		}
+		rendered, err := a.confirmInboxReply(a.DB, orgID, userID, *account, contact, *req.Personalisation)
+		if err != nil {
+			return a.inboxError(r, err)
+		}
+		if rendered.Text != req.Content.Body || workflowDigest(rendered.Interactive) != workflowDigest(req.Interactive) || string(req.Type) != rendered.Type {
+			return a.inboxError(r, errInboxConflict)
+		}
+		reviewedDigest = workflowDigest([]any{userID, req.Type, req.Content.Body, req.Interactive})
+	}
 	// Handle reply context
 	var replyToMessage *models.Message
 	if req.ReplyToMessageID != "" {
@@ -681,11 +702,13 @@ func (a *App) SendMessage(r *fastglue.Request) error {
 
 	// Build request and send using unified sender
 	msgReq := OutgoingMessageRequest{
-		Account:        account,
-		Contact:        &contact,
-		Type:           req.Type,
-		Content:        req.Content.Body,
-		ReplyToMessage: replyToMessage,
+		ReviewedPayloadDigest: reviewedDigest,
+		IdempotencyKey:        personalisationID,
+		Account:               account,
+		Contact:               &contact,
+		Type:                  req.Type,
+		Content:               req.Content.Body,
+		ReplyToMessage:        replyToMessage,
 	}
 
 	// Handle interactive messages

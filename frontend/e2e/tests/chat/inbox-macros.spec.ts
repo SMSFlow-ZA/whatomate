@@ -21,7 +21,9 @@ test('reviews disabled rules and manual macros without enabling automatic replie
     if (await macroLayout.count()) {
       const list = await page.locator('.inbox-macro-list').boundingBox()
       const review = await page.locator('.inbox-macro-review').boundingBox()
-      expect(list && review && review.y >= list.y + list.height).toBeTruthy()
+      expect(list).toBeNull()
+      expect(review && review.x >= 0 && review.width <= 390).toBeTruthy()
+      await expect(page.getByRole('button', {name:'Back to macros',exact:true})).toBeVisible()
     }
     await page.screenshot({ path: testInfo.outputPath(name + '-mobile.png'), animations: 'disabled' })
     if (viewport) await page.setViewportSize(viewport)
@@ -37,7 +39,7 @@ test('reviews disabled rules and manual macros without enabling automatic replie
     await page.goto('/settings/inbox-workflows')
     await page.getByRole('button', { name: 'New rule', exact: true }).first().click()
     const form = page.locator('#inbox-workflow-editor')
-    await form.getByLabel('Workflow name').fill(scope.name('triage'))
+    await form.getByRole('textbox', { name: 'Rule name', exact: true }).fill(scope.name('triage'))
     await form.getByRole('combobox', { name: 'WhatsApp account', exact: true }).selectOption(account.id)
     await form.getByRole('combobox', { name: 'Action', exact: true }).selectOption('priority')
     await form.getByRole('combobox', { name: 'Action value', exact: true }).selectOption('high')
@@ -102,8 +104,9 @@ test('reviews disabled rules and manual macros without enabling automatic replie
     definitions.push((await reply.json()).data.workflow.id)
     await page.getByRole('button', { name: 'Macros', exact: true }).click()
     await dialog.getByRole('button', { name: replyName, exact: true }).click()
-    await expect(dialog.getByRole('alert')).toContainText('currently ineligible')
-    await expect(dialog.getByRole('button', { name: 'Apply macro', exact: true })).toBeDisabled()
+    await expect(dialog.getByText('Synthetic reply preview only', { exact: true })).toBeVisible()
+    await expect(dialog.getByText(account.name, { exact: false })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Confirm reply and apply', exact: true })).toBeDisabled()
     await page.keyboard.press('Escape')
     expect((await (await api.get('/api/inbox/automation')).json()).data.enabled).toBe(false)
   } finally {

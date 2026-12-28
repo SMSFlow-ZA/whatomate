@@ -6,8 +6,9 @@ import { useAuthStore } from '@/stores/auth'
 import { cannedResponsesService, type CannedResponse } from '@/services/api'
 import { toast } from '@/lib/toast'
 import { getErrorMessage } from '@/lib/api-utils'
-import { validateWhatsAppButtons } from '@/lib/whatsappButtons'
+import { validateWhatsAppButtons, validatePersonalisedCannedButtons } from '@/lib/whatsappButtons'
 import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard'
+import InboxMessageText from '@/components/settings/InboxMessageText.vue'
 import DetailPageLayout from '@/components/shared/DetailPageLayout.vue'
 import MetadataPanel from '@/components/shared/MetadataPanel.vue'
 import AuditLogPanel from '@/components/shared/AuditLogPanel.vue'
@@ -42,6 +43,7 @@ const form = ref({
   name: '',
   shortcut: '',
   content: '',
+  personalise:false,
   category: '',
   is_active: true,
   buttons: [] as ButtonConfig[],
@@ -84,6 +86,7 @@ function syncForm() {
     name: response.value.name,
     shortcut: response.value.shortcut || '',
     content: response.value.content,
+    personalise:!!response.value.personalise,
     category: response.value.category || '',
     is_active: response.value.is_active,
     buttons: (response.value.buttons || []).map(b => ({ ...b })),
@@ -96,7 +99,7 @@ watch(form, () => {
 
 // The button combination rules live in @/lib/whatsappButtons so the chatbot
 // greeting/fallback editor enforces exactly the same set.
-const buttonsValidationError = computed(() => validateWhatsAppButtons(form.value.buttons, t))
+const buttonsValidationError = computed(() => (form.value.personalise?validatePersonalisedCannedButtons:validateWhatsAppButtons)(form.value.buttons,t))
 
 const canSave = computed(() => !buttonsValidationError.value)
 
@@ -116,6 +119,7 @@ async function save() {
         name: form.value.name,
         shortcut: form.value.shortcut || undefined,
         content: form.value.content,
+        personalise:form.value.personalise,
         category: form.value.category || undefined,
         buttons: form.value.buttons,
       })
@@ -133,6 +137,7 @@ async function save() {
         name: form.value.name,
         shortcut: form.value.shortcut,
         content: form.value.content,
+        personalise:form.value.personalise,
         category: form.value.category,
         is_active: form.value.is_active,
         buttons: form.value.buttons,
@@ -228,11 +233,9 @@ onMounted(() => { loadResponse() })
               </label>
             </div>
           </div>
-          <label data-field>
-            {{ $t('cannedResponses.content') }} *
-            <textarea v-model="form.content" :placeholder="$t('cannedResponses.contentPlaceholder')" rows="6" :disabled="!canWrite" />
-            <small data-hint>{{ $t('cannedResponses.placeholderHint') }}</small>
-          </label>
+          <label data-field><input v-model="form.personalise" type="checkbox" :disabled="!canWrite||isSaving" aria-describedby="canned-personalisation-help"/>{{$t('inboxPersonalisation.cannedMode')}}</label><p id="canned-personalisation-help" class="text-light">{{$t('inboxPersonalisation.cannedModeHelp')}}</p>
+          <InboxMessageText v-if="form.personalise" v-model="form.content" :label="$t('cannedResponses.content')" :rows="6" variables :disabled="!canWrite||isSaving"/>
+          <label v-else data-field>{{$t('cannedResponses.content')}} *<textarea v-model="form.content" rows="6" :disabled="!canWrite"/><small data-hint>{{$t('cannedResponses.placeholderHint')}}</small></label>
           <template v-if="!isNew">
             <hr>
             <label data-field>
@@ -253,6 +256,7 @@ onMounted(() => { loadResponse() })
         <div class="vstack gap-4">
           <MessageButtonsEditor
             :buttons="form.buttons"
+            :personalisation="form.personalise"
             :allowed-types="['reply', 'url', 'voice_call', 'flow']"
             :disabled="!canWrite"
             @update:buttons="form.buttons = $event"
