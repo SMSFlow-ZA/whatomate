@@ -1432,6 +1432,7 @@ func (a *App) extractMessageContent(ctx context.Context, msg IncomingTextMessage
 					a.Log.Error("Failed to parse WhatsApp Flow response", "code", "invalid_flow_response")
 				} else {
 					extracted.FlowResponseData = responseData
+					a.Log.Info("Parsed WhatsApp Flow response", "field_count", len(extracted.FlowResponseData))
 				}
 			}
 		}
