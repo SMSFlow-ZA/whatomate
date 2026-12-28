@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/shridarpatil/whatomate/internal/inboxquality"
 	"github.com/shridarpatil/whatomate/internal/models"
 	"github.com/valyala/fasthttp"
 	"github.com/zerodha/fastglue"
@@ -70,7 +71,11 @@ func appendInboxActivity(tx *gorm.DB, c models.InboxCase, event models.InboxCase
 	case event.Kind == "updated" && event.ActorID != nil && event.FromStatus != event.ToStatus:
 		event.WorkflowTrigger = "status_changed"
 	}
-	return tx.Create(&event).Error
+	event.AssigneeID, event.TeamID = c.AssigneeID, c.TeamID
+	if err := tx.Create(&event).Error; err != nil {
+		return err
+	}
+	return inboxquality.Sync(tx, &c, time.Now().UTC())
 }
 
 func inboxWorkflowEnabled(db *gorm.DB, orgID uuid.UUID, lock bool) (bool, error) {
@@ -229,7 +234,11 @@ func (a *App) GetInboxConversation(r *fastglue.Request) error {
 	if c.AssigneeID != nil && *c.AssigneeID != user && !a.HasPermission(user, models.ResourceContacts, models.ActionRead, t.org) {
 		return a.inboxError(r, gorm.ErrRecordNotFound)
 	}
-	return r.SendEnvelope(map[string]any{"case": c, "activity": activities})
+	sla, err := a.inboxSLASnapshots(t.org, []models.InboxCase{c}, time.Now().UTC())
+	if err != nil {
+		return a.inboxError(r, err)
+	}
+	return r.SendEnvelope(map[string]any{"case": inboxSLACase{InboxCase: c, SLA: sla[c.ID]}, "activity": activities})
 }
 
 type inboxCaseUpdate struct {
@@ -261,7 +270,7 @@ func (input inboxCaseUpdate) valid(now time.Time) bool {
 }
 
 func applyInboxTransition(tx *gorm.DB, c *models.InboxCase, input inboxCaseUpdate, actor *uuid.UUID, now time.Time, kind string) error {
-	event := models.InboxCaseActivity{ActorID: actor, Kind: kind, FromStatus: c.Status, FromPriority: c.Priority}
+	event := models.InboxCaseActivity{ActorID: actor, OccurredAt: &now, Kind: kind, FromStatus: c.Status, FromPriority: c.Priority}
 	if input.Status != "" {
 		if input.Status == models.InboxCaseResolved && c.Status != models.InboxCaseResolved {
 			if err := checkInboxRequiredFields(tx, *c); err != nil {
@@ -334,7 +343,10 @@ func (a *App) UpdateInboxConversation(r *fastglue.Request) error {
 			return gorm.ErrRecordNotFound
 		}
 		if c.ID != uuid.Nil && c.Status != models.InboxCaseResolved {
-			return applyInboxTransition(tx, &c, input, &user, now, "updated")
+			if err := applyInboxTransition(tx, &c, input, &user, now, "updated"); err != nil {
+				return err
+			}
+			return tx.First(&c, "id=? AND organization_id=? AND account_id=?", c.ID, t.org, t.account).Error
 		}
 		if input.Status != models.InboxCaseOpen {
 			return errInboxTransition
@@ -357,7 +369,10 @@ func (a *App) UpdateInboxConversation(r *fastglue.Request) error {
 		if err := tx.Create(&c).Error; err != nil {
 			return err
 		}
-		return appendInboxActivity(tx, c, models.InboxCaseActivity{ActorID: &user, Kind: kind, ToStatus: c.Status, ToPriority: c.Priority})
+		if err := appendInboxActivity(tx, c, models.InboxCaseActivity{ActorID: &user, Kind: kind, ToStatus: c.Status, ToPriority: c.Priority}); err != nil {
+			return err
+		}
+		return tx.First(&c, "id=? AND organization_id=? AND account_id=?", c.ID, t.org, t.account).Error
 	})
 	if err != nil {
 		return a.inboxError(r, err)
@@ -451,6 +466,9 @@ func (a *App) recordInboxEntry(account *models.WhatsAppAccount, contact *models.
 					return err
 				}
 				kind = "customer_replied"
+			}
+			if c.LastHumanReplyAt != nil && received.After(*c.LastHumanReplyAt) && (c.NextReplyFrom == nil || received.Before(*c.NextReplyFrom)) {
+				c.NextReplyFrom = &received
 			}
 			c.Version++
 			if err := tx.Save(&c).Error; err != nil {
@@ -565,6 +583,9 @@ func (a *App) recordInboxHumanReply(account *models.WhatsAppAccount, message *mo
 			c.FirstHumanReplyAt = &at
 		}
 		c.LastHumanReplyAt = &at
+		if c.NextReplyFrom != nil && !c.NextReplyFrom.After(at) {
+			c.NextReplyFrom = nil
+		}
 		c.Version++
 		if err := tx.Save(&c).Error; err != nil {
 			return err

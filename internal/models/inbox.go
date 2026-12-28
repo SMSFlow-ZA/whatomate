@@ -46,10 +46,17 @@ type InboxCase struct {
 	LastInboundAt        *time.Time        `json:"last_inbound_at,omitempty"`
 	FirstHumanReplyAt    *time.Time        `json:"first_human_reply_at,omitempty"`
 	LastHumanReplyAt     *time.Time        `json:"last_human_reply_at,omitempty"`
+	NextReplyFrom        *time.Time        `json:"next_reply_from,omitempty"`
+	SLAPolicyID          *uuid.UUID        `gorm:"type:uuid;index" json:"sla_policy_id,omitempty"`
+	SLALegacy            bool              `gorm:"not null;default:false" json:"sla_legacy"`
+	SLAProjectionVersion int64             `gorm:"not null;default:0" json:"-"`
+	SLAPolicyAssigned    bool              `gorm:"not null;default:false" json:"-"`
 }
 
 type InboxCaseActivity struct {
 	BaseModel
+	AssigneeID          *uuid.UUID        `gorm:"type:uuid" json:"assignee_id,omitempty"`
+	TeamID              *uuid.UUID        `gorm:"type:uuid" json:"team_id,omitempty"`
 	OccurredAt          *time.Time        `json:"occurred_at,omitempty"`
 	OrganizationID      uuid.UUID         `gorm:"type:uuid;not null;uniqueIndex:idx_inbox_event,priority:1" json:"-"`
 	AccountID           uuid.UUID         `gorm:"type:uuid;not null;uniqueIndex:idx_inbox_event,priority:2" json:"-"`

@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/shridarpatil/whatomate/internal/config"
+	"github.com/shridarpatil/whatomate/internal/inboxquality"
 	"github.com/shridarpatil/whatomate/internal/models"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/driver/postgres"
@@ -75,6 +76,9 @@ func GetMigrationModels() []MigrationModel {
 		{"InboxCaseActivity", &models.InboxCaseActivity{}},
 		{"InboxSavedView", &models.InboxSavedView{}},
 		{"InboxAgentCapacity", &models.InboxAgentCapacity{}},
+		{"InboxSLAPolicy", &models.InboxSLAPolicy{}},
+		{"InboxSLAVersion", &models.InboxSLAVersion{}},
+		{"InboxSLAObligation", &models.InboxSLAObligation{}},
 		{"InboxWorkflow", &models.InboxWorkflow{}},
 		{"InboxWorkflowRun", &models.InboxWorkflowRun{}},
 		{"InboxFieldDefinition", &models.InboxFieldDefinition{}},
@@ -134,7 +138,10 @@ func AutoMigrate(db *gorm.DB) error {
 			return err
 		}
 	}
-	return MigrateInboxWorkflowAuthority(db)
+	if err := MigrateInboxWorkflowAuthority(db); err != nil {
+		return err
+	}
+	return inboxquality.Backfill(db)
 }
 
 // RunMigrationWithProgress runs migrations with a progress bar display
@@ -173,6 +180,9 @@ func RunMigrationWithProgress(db *gorm.DB, adminCfg *config.DefaultAdminConfig) 
 	}
 
 	if err := MigrateInboxWorkflowAuthority(silentDB); err != nil {
+		return err
+	}
+	if err := inboxquality.Backfill(silentDB); err != nil {
 		return err
 	}
 
