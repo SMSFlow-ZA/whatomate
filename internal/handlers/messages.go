@@ -2,7 +2,9 @@ package handlers
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -19,6 +21,7 @@ import (
 	"github.com/shridarpatil/whatomate/pkg/whatsapp"
 	"github.com/valyala/fasthttp"
 	"github.com/zerodha/fastglue"
+	"gorm.io/gorm"
 )
 
 // ============================================================================
@@ -27,6 +30,7 @@ import (
 
 // OutgoingMessageRequest contains all parameters for sending any type of message
 type OutgoingMessageRequest struct {
+	ReviewedPayloadDigest string
 	// A durable workflow can reserve the message UUID before dispatch. A duplicate
 	// UUID fails during insert, before any call to WhatsApp.
 	IdempotencyKey uuid.UUID
@@ -150,14 +154,68 @@ func SLASendOptions() MessageSendOptions {
 func (a *App) SendOutgoingMessage(ctx context.Context, req OutgoingMessageRequest, opts MessageSendOptions) (*models.Message, error) {
 	// 1. Create message record
 	msg := a.createOutgoingMessage(req, opts)
+	replayed := false
 	if req.IdempotencyKey != uuid.Nil {
 		msg.ID = req.IdempotencyKey
+		// Hash only message input, never account credentials or mutable account
+		// configuration. JSON map encoding is canonical for string keys.
+		payload, err := json.Marshal(struct {
+			Type                                                                                               models.MessageType
+			Content, MediaID, MediaURL, Caption, InteractiveType, BodyText, ButtonText, URL, FlowID, FlowToken string
+			Buttons                                                                                            []whatsapp.Button
+		}{req.Type, req.Content, req.MediaID, req.MediaURL, req.Caption, req.InteractiveType, req.BodyText, req.ButtonText, req.URL, req.FlowID, req.FlowToken, req.Buttons})
+		if err != nil {
+			return nil, err
+		}
+		var templateID, replyID uuid.UUID
+		if req.Template != nil {
+			templateID = req.Template.ID
+		}
+		if req.ReplyToMessage != nil {
+			replyID = req.ReplyToMessage.ID
+		}
+		payload = append(payload, []byte(workflowDigest([]any{templateID, replyID, req.BodyParams, req.HeaderParams, req.ButtonURLParams}))...)
+		if req.ReviewedPayloadDigest != "" {
+			payload = append(payload, []byte("\x00reviewed-payload:v1\x00"+req.ReviewedPayloadDigest)...)
+		}
+		if msg.Metadata == nil {
+			msg.Metadata = models.JSONB{}
+		}
+		msg.Metadata["bot_payload_hash"] = fmt.Sprintf("%x", sha256.Sum256(payload))
 	}
 
 	// Save to database
-	if err := a.DB.Create(msg).Error; err != nil {
-		a.Log.Error("Failed to create message", "error", err)
-		return nil, fmt.Errorf("failed to create message: %w", err)
+	if err := privateInboxStorageDB(a.DB).Transaction(func(tx *gorm.DB) error {
+		if req.IdempotencyKey != uuid.Nil {
+			if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?,0))", msg.ID.String()).Error; err != nil {
+				return err
+			}
+			var existing models.Message
+			if err := tx.First(&existing, "id = ?", msg.ID).Error; err == nil {
+				if existing.OrganizationID != msg.OrganizationID || existing.ContactID != msg.ContactID || existing.WhatsAppAccount != msg.WhatsAppAccount || existing.MessageType != msg.MessageType || existing.Content != msg.Content {
+					return errInboxConflict
+				}
+				if hash, ok := existing.Metadata["bot_payload_hash"]; !ok || hash != msg.Metadata["bot_payload_hash"] {
+					return errInboxConflict
+				}
+				*msg = existing
+				replayed = true
+				return nil
+			} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+				return err
+			}
+		}
+		if err := tx.Create(msg).Error; err != nil {
+			return err
+		}
+
+		return nil
+	}); err != nil {
+		a.Log.Error("Failed to create message", "error", safeInboxStorageError(err))
+		return nil, fmt.Errorf("failed to create message: %w", safeInboxStorageError(err))
+	}
+	if replayed {
+		return msg, nil
 	}
 
 	// 2. Define the send function based on message type

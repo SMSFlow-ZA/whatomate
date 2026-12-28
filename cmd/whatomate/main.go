@@ -637,6 +637,8 @@ func setupRoutes(g *fastglue.Fastglue, app *handlers.App, lo logf.Logger, basePa
 
 	// Inbox workflows
 	g.GET("/api/inbox/workflows", app.GetInboxWorkflowSettings)
+	g.GET("/api/inbox/message-variables", app.ListInboxMessageVariables)
+	g.POST("/api/inbox/message-preview", app.PreviewInboxMessage)
 	g.GET("/api/inbox/capacity-presets", app.ListInboxCapacityPresets)
 	g.POST("/api/inbox/capacity-presets", app.SaveInboxCapacityPreset)
 	g.PUT("/api/inbox/capacity-presets/{id}", app.SaveInboxCapacityPreset)

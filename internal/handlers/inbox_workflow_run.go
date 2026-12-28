@@ -80,7 +80,7 @@ func (a *App) evaluateInboxWorkflow(tx *gorm.DB, w models.InboxWorkflow, c model
 		if action.Type != "send_text" && action.Type != "send_template" {
 			continue
 		}
-		reply, err := previewInboxReplyWithDB(tx, c, account, contact, action, now)
+		reply, err := a.previewInboxReplyForActor(tx, c, account, contact, action, now, user)
 		if errors.Is(err, errInboxSendIneligible) {
 			out.SendUnavailable = true
 			out.SendUnavailableReason = inboxEligibilityReason(err)
@@ -105,7 +105,11 @@ func (a *App) evaluateInboxWorkflow(tx *gorm.DB, w models.InboxWorkflow, c model
 }
 
 func inboxReplyFingerprint(c models.InboxCase, account models.WhatsAppAccount, contact models.Contact, reply inboxReplyPreview) string {
-	return workflowDigest([]any{c.OrganizationID, account.ID, account.Name, account.PhoneID, contact.ID, contact.PhoneNumber, reply})
+	payload := []any{c.OrganizationID, account.ID, account.Name, account.PhoneID, contact.ID, contact.PhoneNumber, reply, reply.TemplateRevision}
+	if reply.CannedRevision != "" {
+		payload = append(payload, reply.CannedRevision)
+	}
+	return workflowDigest(payload)
 }
 
 func (a *App) workflowActorActive(db *gorm.DB, org, user uuid.UUID) bool {

@@ -1,3 +1,11 @@
+export interface InboxMessageVariable {
+  key: string
+  label: string
+  scope: string
+  kind: string
+  archived?: boolean
+}
+import type {messagesService} from '@/services/api'
 export interface CapacityChange {
   agent_id: string
   name: string
@@ -65,6 +73,9 @@ export interface FieldMatch {
 }
 
 export interface InboxAction {
+  personalise?:boolean
+  body_parameters?:Record<string,string>
+  header_parameters?:Record<string,string>
   type:
     | 'assign'
     | 'assign_team'
@@ -127,6 +138,11 @@ export interface InboxWorkflowPreview {
   recipient: { name: string; phone: string }
   account: string
   reply?: {
+    canned_response_id?: string
+    canned_name?: string
+    interactive?: Parameters<typeof messagesService.send>[1]['interactive']
+    missing_variables?: { key: string; reason: string }[]
+    deferred_variables?: string[]
     text: string
     header?: string
     footer?: string
@@ -496,6 +512,20 @@ export const inboxService = {
         offset,
       },
     }),
+  previewMessage: (
+    case_id: string,
+    text: string,
+    canned_response_id?: string,
+  ) =>
+    api.post<Envelope<InboxWorkflowPreview>>('/inbox/message-preview', {
+      case_id,
+      text,
+      ...(canned_response_id ? { canned_response_id } : {}),
+    }),
+  messageVariables: () =>
+    api.get<Envelope<{ variables: InboxMessageVariable[] }>>(
+      '/inbox/message-variables',
+    ),
   settings: () => api.get<Envelope<{ enabled: boolean }>>("/inbox/workflows"),
   queue: (
     filters: InboxFilters,

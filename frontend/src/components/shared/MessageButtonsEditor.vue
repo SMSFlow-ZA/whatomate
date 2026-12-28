@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import InboxMessageVariables from '@/components/chat/InboxMessageVariables.vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Reply, ExternalLink, Phone, PhoneCall, Workflow, Trash2 } from '@/lib/icons'
 import type { ButtonConfig } from '@/types/flow-preview'
@@ -16,6 +17,7 @@ const props = withDefaults(
     maxButtons?: number
     disabled?: boolean
     showIdField?: boolean
+    personalisation?: boolean
   }>(),
   {
     allowedTypes: () => ['reply', 'url', 'phone'],
@@ -102,6 +104,17 @@ function updateButton(index: number, patch: Partial<ButtonConfig>) {
   emitButtons(next)
 }
 
+const variableInputs=new Map<string,HTMLInputElement>()
+const editor=ref<HTMLElement>()
+function rememberInput(index:number,field:'title'|'url',event:FocusEvent){variableInputs.set(`${index}/${field}`,event.target as HTMLInputElement)}
+async function insertVariable(index:number,field:'title'|'url',token:string){
+ if(props.disabled||!props.personalisation)return
+ const button=props.buttons[index];if(!button)return
+ const input=editor.value?.querySelector<HTMLInputElement>(`[data-inbox-variable-input="${index}/${field}"]`),remembered=variableInputs.get(`${index}/${field}`),value=button[field]||''
+ const start=remembered===input?input?.selectionStart??value.length:value.length,end=remembered===input?input?.selectionEnd??start:start
+ const next=value.slice(0,start)+token+value.slice(end);if(Array.from(next).length>4096)return
+ updateButton(index,{[field]:next});await nextTick();input?.focus();input?.setSelectionRange(start+token.length,start+token.length)
+}
 function canAdd(type: ButtonType): boolean {
   if (props.disabled) return false
   if (isExclusive.value) return false
@@ -131,7 +144,7 @@ function typeIcon(type?: string) {
 </script>
 
 <template>
-  <div class="vstack gap-4">
+  <div ref="editor" class="vstack gap-4">
     <div class="hstack justify-between flex-wrap gap-2">
       <strong>
         {{ $t('flowBuilder.buttonOptions', 'Buttons') }} ({{ buttons.length }}/{{ effectiveMax }})
@@ -203,9 +216,11 @@ function typeIcon(type?: string) {
           </span>
           <input
             :value="btn.title"
+            :data-inbox-variable-input="`${idx}/title`"
+            @focus="rememberInput(idx,'title',$event)"
             :placeholder="$t('flowBuilder.buttonTitle', 'Button title')"
             :aria-label="$t('flowBuilder.buttonTitle', 'Button title')"
-            :maxlength="MAX_BUTTON_TITLE_LENGTH"
+            :maxlength="personalisation?4096:MAX_BUTTON_TITLE_LENGTH"
             class="flex-1"
             :disabled="disabled"
             @input="updateButton(idx, { title: ($event.target as HTMLInputElement).value })"
@@ -223,14 +238,18 @@ function typeIcon(type?: string) {
           </button>
         </div>
 
-        <input
-          v-if="btn.type === 'url'"
+        <InboxMessageVariables v-if="personalisation" :disabled="disabled" @insert="insertVariable(idx,'title',$event)"/>
+        <div v-if="btn.type==='url'">        <input
+          
           :value="btn.url"
+          :maxlength="personalisation?4096:undefined"
+          :data-inbox-variable-input="`${idx}/url`"
+          @focus="rememberInput(idx,'url',$event)"
           :placeholder="$t('flowBuilder.exampleUrlPlaceholder', 'https://example.com')"
           :aria-label="$t('flowBuilder.urlButton', 'URL')"
           :disabled="disabled"
           @input="updateButton(idx, { url: ($event.target as HTMLInputElement).value })"
-        >
+        ><InboxMessageVariables v-if="personalisation" :disabled="disabled" @insert="insertVariable(idx,'url',$event)"/></div>
         <input
           v-else-if="btn.type === 'phone'"
           :value="btn.phone_number"

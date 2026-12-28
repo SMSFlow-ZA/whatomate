@@ -246,7 +246,7 @@ export const useContactsStore = defineStore('contacts', () => {
     content: any,
     replyToMessageId?: string,
     whatsappAccount?: string,
-    extra?: { interactive?: Parameters<typeof messagesService.send>[1]['interactive'] },
+    extra?: Pick<Parameters<typeof messagesService.send>[1],'interactive'|'client_message_id'|'personalisation'>,
   ) {
     try {
       const response = await messagesService.send(contactId, {
@@ -254,7 +254,7 @@ export const useContactsStore = defineStore('contacts', () => {
         content,
         reply_to_message_id: replyToMessageId,
         whatsapp_account: whatsappAccount,
-        ...(extra?.interactive ? { interactive: extra.interactive } : {}),
+        ...extra,
       })
       // API returns { status: "success", data: { ... } }
       const newMessage = response.data.data || response.data

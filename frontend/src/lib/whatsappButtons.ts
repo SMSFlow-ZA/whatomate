@@ -174,3 +174,11 @@ function isAbsoluteHttpUrl(raw?: string): boolean {
   }
   return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && !!parsed.host
 }
+
+export function validatePersonalisedCannedButtons(buttons: ButtonConfig[], t: Translate): string | null {
+  return validateWhatsAppButtons(buttons.map(button => ({
+    ...button,
+    title: button.title.includes('{{') ? 'Value' : button.title,
+    url: button.url?.includes('{{') ? 'https://example.invalid/' : button.url,
+  })), t)
+}

@@ -264,6 +264,8 @@ export const messagesService = {
       content: any
       reply_to_message_id?: string
       whatsapp_account?: string
+      client_message_id?: string
+      personalisation?: { case_id: string; version: number; authored_text: string; canned_response_id?: string; confirmation: string }
       // Interactive payload. Mirrors backend InteractiveContent.
       interactive?: {
         type: 'button' | 'cta_url' | 'list' | 'voice_call' | 'flow'
@@ -428,6 +430,7 @@ export interface CannedResponseButton {
 }
 
 export interface CannedResponse {
+  personalise?:boolean
   id: string
   name: string
   shortcut: string
@@ -441,6 +444,7 @@ export interface CannedResponse {
 }
 
 interface CannedResponseUpsertPayload {
+  personalise?: boolean
   name?: string
   shortcut?: string
   content?: string

@@ -6,6 +6,7 @@ import (
 
 // CannedResponse represents a pre-defined response text for quick insertion in chat
 type CannedResponse struct {
+	Personalise bool `gorm:"not null;default:false" json:"personalise,omitempty"`
 	BaseModel
 	OrganizationID uuid.UUID `gorm:"type:uuid;index;not null" json:"organization_id"`
 	Name           string    `gorm:"size:100;not null" json:"name"`

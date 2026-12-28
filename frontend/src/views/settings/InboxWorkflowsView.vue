@@ -93,7 +93,7 @@ const teams = ref<{ id: string; name: string }[]>([])
 const users = ref<{ id: string; full_name: string }[]>([])
 const tags = ref<{ name: string }[]>([])
 const templates = ref<
-  { id: string; name: string; language: string; whats_app_account?: string }[]
+  { id: string; name: string; language: string; body_content?: string; header_content?: string; whats_app_account?: string }[]
 >([])
 const statuses = ['open', 'pending', 'waiting_customer', 'snoozed', 'resolved']
 const priorities = ['low', 'normal', 'high', 'urgent']
