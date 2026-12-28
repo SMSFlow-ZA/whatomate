@@ -3,8 +3,11 @@ import Modal from "@/components/oat/Modal.vue";
 import { computed, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { toast } from "@/lib/toast";
+import InboxTabs from "@/components/shared/InboxTabs.vue";
 import UnsavedChangesDialog from "@/components/shared/UnsavedChangesDialog.vue";
 import InboxResponseTargetsForm from "./InboxResponseTargetsForm.vue";
+import InboxResponsePolicies from "./InboxResponsePolicies.vue";
+import InboxInternalNotifications from "./InboxInternalNotifications.vue";
 import { useInboxDraftGuard } from "@/composables/useInboxDraftGuard";
 import { useInboxViewerContext } from "@/composables/useInboxViewerContext";
 import { useAuthStore } from "@/stores/auth";
@@ -26,23 +29,28 @@ const canWrite = computed(() =>
 const accounts = ref<{ id: string; name: string }[]>([]),
   policies = ref<InboxSLAPolicy[]>([]);
 const selected = ref(""),
+  mode = ref("default"),
   policy = ref(defaultInboxTargets(""));
 const baseline = ref(""),
   loading = ref(false),
   failed = ref(false),
   busy = ref(false),
+  childBusy = ref(false),
   removeOpen = ref(false);
 const unconfirmed = ref(false),
   accessLost = ref(false),
   error = ref("");
+const child = ref<{ confirmLeave: (action: () => void) => void }>();
 let loadGeneration = 0,
   mutationGeneration = 0;
 const existing = computed(() =>
   policies.value.some((item) => item.account_id === selected.value),
 );
-const locked = computed(() => busy.value);
+const locked = computed(() => busy.value || childBusy.value);
 const dirty = () =>
-  !!selected.value && JSON.stringify(policy.value) !== baseline.value;
+  mode.value === "default" &&
+  !!selected.value &&
+  JSON.stringify(policy.value) !== baseline.value;
 const { discardOpen, confirmDiscard, cancelDiscard, requestDiscard } =
   useInboxDraftGuard(dirty);
 function resetDraft() {
@@ -55,10 +63,12 @@ function resetDraft() {
 }
 function confirmLeave(action: () => void) {
   if (locked.value) return;
-  requestDiscard(() => {
-    baseline.value = JSON.stringify(policy.value);
-    action();
-  });
+  if (mode.value !== "default" && child.value) child.value.confirmLeave(action);
+  else
+    requestDiscard(() => {
+      baseline.value = JSON.stringify(policy.value);
+      action();
+    });
 }
 defineExpose({ confirmLeave });
 function selectAccount(event: Event) {
@@ -71,7 +81,13 @@ function selectAccount(event: Event) {
     else resetDraft();
   });
 }
-
+function selectMode(next: string) {
+  if (mode.value === next) return;
+  confirmLeave(() => {
+    resetDraft();
+    mode.value = next;
+  });
+}
 async function load() {
   const generation = ++loadGeneration,
     context = viewer.value;
@@ -174,7 +190,9 @@ watch(
     accounts.value = [];
     policies.value = [];
     selected.value = "";
+    mode.value = "default";
     busy.value = false;
+    childBusy.value = false;
     accessLost.value = false;
     unconfirmed.value = false;
     removeOpen.value = false;
@@ -227,16 +245,35 @@ onUnmounted(() => {
             </option>
           </select></label
         >
-        <p class="inbox-caption mt-3">
+        <p v-if="mode !== 'notifications'" class="inbox-caption mt-3">
           {{ t("inboxUX.slaPolicyHelp") }}
         </p>
-        <p v-if="selected" class="inbox-notice mt-3">
+        <p
+          v-if="selected && mode !== 'notifications'"
+          class="inbox-notice mt-3"
+        >
           {{ t("inboxQuality.policyFutureOnly") }}
         </p>
+        <InboxTabs
+          v-if="selected"
+          class="mt-4"
+          :model-value="mode"
+          :items="[
+            { value: 'default', label: t('inboxPolicy.default') },
+            { value: 'conditional', label: t('inboxPolicy.title') },
+            { value: 'notifications', label: t('inboxNotice.settingsTitle') },
+          ]"
+          :label="t('inboxPolicy.navigation')"
+          @update:model-value="selectMode"
+        />
       </fieldset>
       <template v-if="selected">
-        <form class="inbox-form" @submit.prevent="save()">
-          <p class="inbox-caption mt-4">{{ t("inboxSla.defaultHelp") }}</p>
+        <form
+          v-if="mode === 'default'"
+          class="inbox-form"
+          @submit.prevent="save()"
+        >
+          <p class="inbox-caption mt-4">{{ t("inboxPolicy.defaultHelp") }}</p>
           <p v-if="!canWrite" class="inbox-notice">
             {{ t("inboxPolicy.readOnly") }}
           </p>
@@ -283,12 +320,30 @@ onUnmounted(() => {
             </button>
           </footer>
         </form>
+        <InboxResponsePolicies
+          v-else-if="mode === 'conditional'"
+          :key="selected + viewer"
+          ref="child"
+          :account="selected"
+          :default-targets="
+            policies.find((item) => item.account_id === selected)
+          "
+          @busy="childBusy = $event"
+        />
+        <InboxInternalNotifications
+          v-else-if="mode === 'notifications'"
+          :key="selected + viewer"
+          ref="child"
+          :account="selected"
+          @busy="childBusy = $event"
+        />
       </template>
     </template>
     <Modal
       v-model:open="removeOpen"
       :title="t('inboxUX.removeTargets')"
       :description="t('inboxPolicy.removeDefaultHelp')"
+      class="inbox-ui"
       alert
       ><template #footer
         ><button type="button" @click="removeOpen = false" class="outline">

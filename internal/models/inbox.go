@@ -28,6 +28,7 @@ const (
 // InboxCase tracks an episode of human work on a WhatsApp thread. The thread
 // and its message history remain attached to the existing contact and account.
 type InboxCase struct {
+	SLASelection *InboxPolicyDecision `gorm:"serializer:json;type:jsonb" json:"sla_selection,omitempty"`
 	BaseModel
 	OrganizationID       uuid.UUID         `gorm:"type:uuid;not null;index:idx_inbox_cases_thread,priority:1" json:"-"`
 	AccountID            uuid.UUID         `gorm:"type:uuid;not null;index:idx_inbox_cases_thread,priority:2" json:"account_id"`
