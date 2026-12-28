@@ -1766,11 +1766,11 @@ async function sendMediaMessage() {
     <!-- Contacts List -->
     <article v-show="!isNarrow || !contactsStore.currentContact" data-testid="contacts" class="card p-4 flex flex-col min-h-0 gap-2 chat-col">
       <div v-if="inboxEnabled" class="flex gap-2">
-        <button type="button" class="small" :class="showInboxQueues ? 'ghost' : 'outline'" :aria-pressed="!showInboxQueues" @click="showInboxQueues = false">
-          {{ $t('inboxQueue.contacts') }}
-        </button>
         <button type="button" class="small" :class="showInboxQueues ? 'outline' : 'ghost'" :aria-pressed="showInboxQueues" @click="showInboxQueues = true">
           {{ $t('inboxQueue.title') }}
+        </button>
+        <button type="button" class="small" :class="showInboxQueues ? 'ghost' : 'outline'" :aria-pressed="!showInboxQueues" @click="showInboxQueues = false">
+          {{ $t('inboxQueue.contacts') }}
         </button>
       </div>
       <InboxQueues

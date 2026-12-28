@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useInboxPopover } from '@/composables/useInboxPopover'
 import { useId as useInboxPopoverId } from 'vue'
 import { isInboxAccessFailure } from '@/lib/inboxAccess'
 import InboxAgentSelect from '@/components/shared/InboxAgentSelect.vue'
@@ -25,6 +26,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useTeamsStore } from '@/stores/teams'
 import { toast } from '@/lib/toast'
 
+const { onPopoverToggle } = useInboxPopover()
 const props = defineProps<{
   contextKey?: string
   active: boolean
@@ -497,7 +499,7 @@ const inboxPopover2=useInboxPopoverId()
               }}</button><div
             class="inbox-ui inbox-filter-popover"
            
-             :id="inboxPopover1" popover><h2 class="inbox-section-heading mb-4">
+             :id="inboxPopover1" popover @toggle="onPopoverToggle"><h2 class="inbox-section-heading mb-4">
               {{ t('inboxUX.queueFilters') }}
             </h2>
             <div class="grid gap-3">
@@ -602,7 +604,7 @@ const inboxPopover2=useInboxPopoverId()
               }}</button><div
             class="inbox-ui inbox-filter-popover"
            
-             :id="inboxPopover2" popover><h2 class="inbox-section-heading mb-3">
+             :id="inboxPopover2" popover @toggle="onPopoverToggle"><h2 class="inbox-section-heading mb-3">
               {{ t('inboxQueue.savedViews') }}
             </h2>
             <label class="inbox-label"
@@ -855,7 +857,7 @@ const inboxPopover2=useInboxPopoverId()
             "
           /><button
             type="button"
-            class="inbox-queue-open"
+            class="inbox-queue-open ghost"
             :aria-current="isCurrent(row) ? 'page' : undefined"
             @click="emit('open', row)"
           >

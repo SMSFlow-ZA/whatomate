@@ -255,6 +255,10 @@ func (a *App) UpdateInboxSavedView(r *fastglue.Request) error {
 		} else if view.OwnerID != user {
 			return gorm.ErrRecordNotFound
 		}
+		sameTeam := (view.TeamID == nil && input.TeamID == nil) || (view.TeamID != nil && input.TeamID != nil && *view.TeamID == *input.TeamID)
+		if view.OwnerID != user && !sameTeam {
+			return gorm.ErrRecordNotFound
+		}
 		if input.TeamID != nil {
 			permitted, err := a.canPublishInboxView(org, user, *input.TeamID)
 			if err != nil {

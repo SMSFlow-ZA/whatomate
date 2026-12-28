@@ -72,3 +72,44 @@ func TestInboxBulkPrivacyFailurePreventsMutation(t *testing.T) {
 	require.Equal(t, models.InboxCaseOpen, saved.Status)
 	require.NotContains(t, string(r.RequestCtx.Response.Body()), contact.PhoneNumber)
 }
+
+func TestInboxSavedViewCapabilitiesMatchCurrentTeamAuthority(t *testing.T) {
+	db := testutil.SetupTestDB(t)
+	app := &App{DB: db, Log: testutil.NopLogger()}
+	org := testutil.CreateTestOrganization(t, db)
+	owner := testutil.CreateTestUser(t, db, org.ID, testutil.WithSuperAdmin())
+	role := testutil.CreateTestRoleWithKeys(t, db, org.ID, "view-reader", []string{"chat:read", "contacts:read"})
+	reader := testutil.CreateTestUser(t, db, org.ID, testutil.WithRoleID(&role.ID))
+	team := &models.Team{BaseModel:models.BaseModel{ID:uuid.New()}, OrganizationID:org.ID,Name:"Synthetic reviewed team",IsActive:true};require.NoError(t,db.Create(team).Error)
+	require.NoError(t, db.Model(org).Update("inbox_workflows_enabled", true).Error)
+	member := models.TeamMember{TeamID: team.ID, UserID: reader.ID, Role: models.TeamRoleAgent}
+	require.NoError(t, db.Create(&member).Error)
+	view := models.InboxSavedView{OrganizationID: org.ID, OwnerID: owner.ID, TeamID: &team.ID, Name: "Synthetic team view", Filters: models.InboxQueueFilter{TeamID: &team.ID}}
+	require.NoError(t, db.Create(&view).Error)
+	list := testutil.NewGETRequest(t)
+	testutil.SetAuthContext(list, org.ID, reader.ID)
+	require.NoError(t, app.ListInboxSavedViews(list))
+	var result struct {
+		Views []struct {
+			ID           uuid.UUID
+			Capabilities map[string]bool
+		}
+	}
+	testutil.ParseEnvelopeResponse(t, list, &result)
+	require.Len(t, result.Views, 1)
+	require.False(t, result.Views[0].Capabilities["edit"])
+	require.False(t, result.Views[0].Capabilities["share"])
+	update := func(target *uuid.UUID) int {
+		r := testutil.NewJSONRequest(t, map[string]any{"name": "Reviewed team view", "team_id": target, "filters": models.InboxQueueFilter{}})
+		testutil.SetAuthContext(r, org.ID, reader.ID)
+		testutil.SetPathParam(r, "id", view.ID.String())
+		require.NoError(t, app.UpdateInboxSavedView(r))
+		return testutil.GetResponseStatusCode(r)
+	}
+	require.Equal(t, 404, update(&team.ID))
+	require.NoError(t, db.Model(&member).Update("role", models.TeamRoleManager).Error)
+	require.Equal(t, 200, update(&team.ID))
+	require.Equal(t, 404, update(nil))
+	require.NoError(t, db.First(&view, "id=?", view.ID).Error)
+	require.Equal(t, team.ID, *view.TeamID)
+}
