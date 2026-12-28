@@ -1,3 +1,14 @@
+export interface CapacityChange {
+  agent_id: string
+  name: string
+  before: number
+  after: number
+}
+export interface CapacityPreset {
+  id: string
+  name: string
+  max_active: number
+}
 export interface MissingInboxField extends FieldDefinition {
   required_now?: boolean
   can_edit: boolean
@@ -133,11 +144,12 @@ export type CaseStatus =
 export type CasePriority = "low" | "normal" | "high" | "urgent";
 
 export interface InboxCapacity {
-  agent_id: string;
-  name: string;
-  max_active: number;
-  active: number;
-  available: boolean;
+  agent_id: string
+  name: string
+  max_active: number
+  active: number
+  available: boolean
+  inactive?: boolean
 }
 export interface InboxSLAPolicy {
   account_id: string;
@@ -412,6 +424,78 @@ export const inboxService = {
       conversationPath(account, contact) + '/resolve',
       { case_id, version, values },
     ),
+  capacityPresets: () =>
+    api.get<Envelope<{ presets: CapacityPreset[] }>>('/inbox/capacity-presets'),
+  saveCapacityPreset: (
+    input: { name: string; max_active: number },
+    id?: string,
+  ) =>
+    id
+      ? api.put('/inbox/capacity-presets/' + encodeURIComponent(id), input)
+      : api.post('/inbox/capacity-presets', input),
+  deleteCapacityPreset: (id: string) =>
+    api.delete('/inbox/capacity-presets/' + encodeURIComponent(id)),
+  previewCapacityPreset: (
+    id: string,
+    input: { team_id: string; account_id: string; agent_ids: string[] },
+  ) =>
+    api.post<Envelope<{ changes: CapacityChange[]; confirmation: string }>>(
+      '/inbox/capacity-presets/' + encodeURIComponent(id) + '/preview',
+      input,
+    ),
+  applyCapacityPreset: (
+    id: string,
+    input: {
+      team_id: string
+      account_id: string
+      agent_ids: string[]
+      confirmation: string
+    },
+  ) =>
+    api.post(
+      '/inbox/capacity-presets/' + encodeURIComponent(id) + '/apply',
+      input,
+    ),
+  assignmentOptions: (account: string, contact: string) =>
+    api.get<
+      Envelope<{
+        case: InboxCase
+        agents: InboxCapacity[]
+        can_override: boolean
+      }>
+    >(conversationPath(account, contact) + '/assignment'),
+  assignConversation: (
+    account: string,
+    contact: string,
+    case_id: string,
+    version: number,
+    assignee_id: string | null,
+    override_reason?: string,
+  ) =>
+    api.post<Envelope<{ case: InboxCase }>>(
+      conversationPath(account, contact) + '/assignment',
+      { case_id, version, assignee_id, override_reason },
+    ),
+  workload: (team_id?: string, account_id?: string, offset = 0) =>
+    api.get<
+      Envelope<{
+        agents: (InboxCapacity & {
+          team_id: string
+          team_name: string
+          account_id: string
+          account_name: string
+        })[]
+        has_more: boolean
+        updated_at: string
+        unique_agents: number
+      }>
+    >('/inbox/workload', {
+      params: {
+        team_id: team_id || undefined,
+        account_id: account_id || undefined,
+        offset,
+      },
+    }),
   settings: () => api.get<Envelope<{ enabled: boolean }>>("/inbox/workflows"),
   queue: (
     filters: InboxFilters,
