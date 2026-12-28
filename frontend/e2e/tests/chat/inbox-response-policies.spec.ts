@@ -20,7 +20,7 @@ test('qualifies normal HTTP response-policy selection, preview and scoped edits 
       ['127.0.0.1', 'localhost'].includes(host),
   ).toBe(true)
   const scope = createTestScope('response-policies')
-  const {api}=await createInboxTestContext(request,scope)
+  const {api,admin}=await createInboxTestContext(request,scope)
   const data = async (response: APIResponse) => {
     expect(
       response.ok(),
@@ -28,6 +28,7 @@ test('qualifies normal HTTP response-policy selection, preview and scoped edits 
     ).toBe(true)
     return (await response.json()).data
   }
+  await api.login(admin.email,admin.password)
   const enabledBefore = (await data(await api.get('/api/inbox/workflows')))
     .enabled
   await data(await api.put('/api/inbox/workflows', { enabled: true }))
@@ -157,11 +158,13 @@ test('qualifies normal HTTP response-policy selection, preview and scoped edits 
     expect(
       (await api.post(base + '/preview', { case_id: existing.id })).status(),
     ).toBe(403)
-      expect(await data(await api.get('/api/inbox/automation'))).toEqual(
+    await api.login(admin.email,admin.password)
+    expect(await data(await api.get('/api/inbox/automation'))).toEqual(
       sendsBefore,
     )
   } finally {
-      // Fetch current revisions after every archive because ordering is compacted.
+    await api.login(admin.email,admin.password)
+    // Fetch current revisions after every archive because ordering is compacted.
     for (let i = 0; i < 3; i++) {
       const list = await api.get(base)
       if (!list.ok()) break

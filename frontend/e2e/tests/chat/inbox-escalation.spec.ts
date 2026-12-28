@@ -28,7 +28,7 @@ test('configures and reviews durable internal risk and breach notices without se
         ['localhost', '127.0.0.1'].includes(address),
     ).toBe(true)
   const scope=createTestScope('internal-notices')
- const {api}=await createInboxTestContext(request,scope)
+ const {api,admin}=await createInboxTestContext(request,scope)
   const data = async (response: APIResponse) => {
     expect(
       response.ok(),
@@ -36,6 +36,7 @@ test('configures and reviews durable internal risk and breach notices without se
     ).toBe(true)
     return (await response.json()).data
   }
+  await api.login(admin.email,admin.password)
   const feature = (await data(await api.get('/api/inbox/workflows'))).enabled
   await data(await api.put('/api/inbox/workflows', { enabled: true }))
   const automatic = await data(await api.get('/api/inbox/automation'))
@@ -477,7 +478,8 @@ test('configures and reviews durable internal risk and breach notices without se
       agentPage.getByText('Synthetic internal notice enquiry', { exact: true }),
     ).toHaveCount(0)
     await captures('internal-response-alerts-agent-empty', undefined, agentPage)
-      await data(
+    await api.login(admin.email,admin.password)
+    await data(
       await api.put(base, {
         revision: settings.revision,
         enabled: false,
@@ -510,7 +512,8 @@ test('configures and reviews durable internal risk and breach notices without se
     }
   } finally {
     await agentContext?.close()
-      const current = await api.get(base)
+    await api.login(admin.email,admin.password)
+    const current = await api.get(base)
     if (current.ok()) {
       const settings = (await current.json()).data.settings
       await api.put(base, {
