@@ -710,6 +710,25 @@
 .inbox-ui .p-5 { padding:1.25rem; }
 .inbox-ui .cursor-pointer { cursor:pointer; }
 .inbox-ui .-ml-2 { margin-left:-.5rem; }
+.inbox-fields-panel {
+  border-top: 1px solid var(--border);
+  padding-top: 1rem;
+}
+.inbox-fields-panel li {
+  padding-block: 0.375rem;
+}
+.inbox-fields-panel input {
+  flex: 1;
+}
+.inbox-fields-panel select {
+  flex: 1;
+}
+.inbox-ui .break-all { overflow-wrap:anywhere; }
+.inbox-ui .rounded-md { border-radius:.375rem; }
+.inbox-ui .border { border:1px solid var(--border); }
+.inbox-ui .border-input { border-color:var(--input); }
+.inbox-ui .bg-background { background:var(--background); }
+.inbox-ui .min-w-20 { min-width:5rem; }
 .inbox-queue-open > strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .inbox-queue-open > span { display:block; }
 .inbox-queue-open > span:last-of-type { display:flex; gap:.375rem; flex-wrap:wrap; }
@@ -766,6 +785,18 @@
     border-left: 0;
     border-top: 1px solid var(--border);
     padding: 1rem 0 0;
+  }
+  .inbox-ui button:not([role='tab']) {
+    min-height: 2.75rem;
+  }
+  .inbox-action-controls button {
+    min-width: 2.75rem;
+  }
+  .inbox-case-select select {
+    min-height: 1.75rem;
+  }
+  .inbox-queue-shortcuts button {
+    min-height: 2.25rem;
   } .inbox-ui button { min-height: 2.75rem; } }
 @media (max-width:40rem) { .inbox-ui button { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) {
