@@ -319,3 +319,45 @@ Supervisors with the relevant team permissions can inspect **Agent Analytics →
 ![Synthetic field editor on desktop](/whatomate/images/inbox-field-editor-desktop.png)
 
 ![Synthetic field editor on mobile](/whatomate/images/inbox-field-editor-mobile.png)
+
+
+## Reviewed macros and rules
+
+Rules and macros share an ordered action editor. A rule starts disabled. An
+administrator must separately enable automation and the installation must permit
+workflow dispatch before an automatic reply can leave the inbox.
+
+A macro is an agent-requested action sequence. Use **Macros** beside the composer,
+or Control+Alt+M when focus is outside an editor, and search by name. Review the
+case, account, actions and exact authored reply before confirming. The mobile
+picker shows one focused review and provides **Back to macros**. Returning clears
+the old confirmation. Escape and backdrop close are held while an apply is busy.
+
+Definitions have descriptions and can be cloned. Cloned rules start disabled.
+Macros can be personal, team or organization-visible; visibility never expands
+execution permissions. A team assignment uses normal routing and atomic capacity
+checks. A full team leaves the case visibly unassigned. Snooze needs an explicitly
+authored duration; no global duration is introduced.
+
+Dry run evaluates conditions and predicts each action without making changes or
+sending messages. Message-content conditions inspect only the triggering inbound
+text, case-insensitively, without regular expressions. Existing conditions retain
+their meaning. Preflight includes assignment eligibility, capacity, permissions
+and resolution requirements. Execution checks current state again. Stale reviews
+are rejected, and one reviewed case revision cannot be reused with a different
+run identifier. Repeating the same run identifier returns its recorded result.
+
+A blocked reply still shows the intended customer, account and authored text,
+with a separate reason such as a closed service window or held dispatch. Service
+text requires the open WhatsApp window; an explicitly selected approved utility
+template is checked again at dispatch. Uncertain submissions remain held for
+reconciliation, never silently retried as a new message.
+
+Activity history is paginated, scoped to the current viewer and links to the
+selected case. It records the actor, conditions, action results and safe send
+state. Bot replies, delivery receipts and automation-origin changes do not
+trigger another rule. Rules run in order with at most one automatic send per
+triggering event.
+
+![Native workflow dry run](/images/inbox-automation-desktop.png)
+![Mobile macro review](/images/inbox-macro-review-mobile.png)
