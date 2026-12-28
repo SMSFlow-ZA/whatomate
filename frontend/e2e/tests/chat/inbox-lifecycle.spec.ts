@@ -47,6 +47,7 @@ test('starts, snoozes and resolves a case inside the chat thread', async ({ page
     await page.setViewportSize({ width: 390, height: 844 })
     if (process.env.INBOX_CAPTURE) await page.screenshot({ path: testInfo.outputPath('inbox-case-mobile.png') })
     await page.getByRole('button', { name: 'Start new case', exact: true }).click()
+    await expect.poll(async () => (await (await api.get(thread)).json()).data.case.id).not.toBe(original.id)
     const next = (await (await api.get(thread)).json()).data.case
     expect(next.id).not.toBe(original.id)
     expect(next.status).toBe('open')
