@@ -40,7 +40,7 @@ test('reviews disabled rules and manual macros without enabling automatic replie
     await page.goto('/settings/inbox-workflows')
     await page.getByRole('button', { name: 'New rule', exact: true }).first().click()
     const form = page.locator('#inbox-workflow-editor')
-    await form.getByLabel('Workflow name').fill(scope.name('triage'))
+    await form.getByRole('textbox', { name: 'Rule name', exact: true }).fill(scope.name('triage'))
     await form.getByRole('combobox', { name: 'WhatsApp account', exact: true }).selectOption(account.id)
     await form.getByRole('combobox', { name: 'Action', exact: true }).selectOption('priority')
     await form.getByRole('combobox', { name: 'Action value', exact: true }).selectOption('high')

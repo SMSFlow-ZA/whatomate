@@ -83,8 +83,9 @@ test('assigned agents can complete required case fields without rule administrat
     }
     await dialog.getByRole('button',{name:'Save and resolve',exact:true}).click()
     await expect(dialog).not.toBeVisible()
-    await expect(page.getByRole('combobox',{name:'Case status',exact:true})).toHaveValue('resolved')
-    await expect(page.getByRole('button',{name:'Reopen',exact:true})).toBeFocused()
+    await expect(page.getByRole('combobox',{name:'Case status',exact:true})).toHaveCount(0)
+    await expect(page.getByRole('button',{name:'Start new case',exact:true})).toBeFocused()
+    expect((await (await api.get(thread)).json()).data.case.status).toBe('resolved')
     expect(
       (await (await api.get('/api/inbox/automation')).json()).data.enabled,
     ).toBe(false)
