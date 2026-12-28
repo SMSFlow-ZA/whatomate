@@ -28,7 +28,7 @@ test('configures and reviews durable internal risk and breach notices without se
         ['localhost', '127.0.0.1'].includes(address),
     ).toBe(true)
   const scope=createTestScope('internal-notices')
- const {api,admin}=await createInboxTestContext(request,scope)
+ const {api,admin,roles}=await createInboxTestContext(request,scope)
   const data = async (response: APIResponse) => {
     expect(
       response.ok(),
@@ -450,7 +450,9 @@ test('configures and reviews durable internal risk and breach notices without se
       recipient_ids: [],
     })
     expect(stale.status()).toBe(409)
-    await api.login('agent@test.com', 'password')
+    const agent = {email:scope.email(),password:'InboxAgent123!'}
+await api.createUser({...agent, full_name:scope.name('restricted agent'),role_id:roles.find(role=>role.name==='agent')!.id})
+await api.login(agent.email,agent.password)
     expect((await data(await api.get(listURL))).notices).toHaveLength(0)
     expect(
       (

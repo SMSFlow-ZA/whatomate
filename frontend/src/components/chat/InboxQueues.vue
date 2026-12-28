@@ -474,6 +474,7 @@ const inboxPopover2=useInboxPopoverId()
     :aria-label="t('inboxQueue.title')"
   >
     <div class="inbox-queue-tools">
+<RouterLink class="inbox-notice-entry" to="/inbox/notices">{{ t('inboxNotices.title') }}</RouterLink>
       <nav class="inbox-queue-shortcuts" :aria-label="t('inboxQueue.title')">
         <button
           v-for="queue in queues"

@@ -275,7 +275,7 @@ test('edits prospective response policies and date exceptions without changing a
           height: width === 390 ? 844 : 1000,
         })
         await setTheme(theme)
-        await expect(page.locator('.inbox-ui').last()).toBeVisible()
+        await expect(page.locator('.inbox-ui:visible').last()).toBeVisible()
         expect(
           await page.evaluate(
             () => document.documentElement.scrollWidth <= innerWidth + 1,

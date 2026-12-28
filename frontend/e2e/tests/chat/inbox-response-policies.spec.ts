@@ -20,7 +20,7 @@ test('qualifies normal HTTP response-policy selection, preview and scoped edits 
       ['127.0.0.1', 'localhost'].includes(host),
   ).toBe(true)
   const scope = createTestScope('response-policies')
-  const {api,admin}=await createInboxTestContext(request,scope)
+  const {api,admin,roles}=await createInboxTestContext(request,scope)
   const data = async (response: APIResponse) => {
     expect(
       response.ok(),
@@ -153,7 +153,9 @@ test('qualifies normal HTTP response-policy selection, preview and scoped edits 
       }),
     )
     expect(order.reordered).toBe(true)
-    await api.login('agent@test.com', 'password')
+    const agent = {email:scope.email(),password:'InboxAgent123!'}
+await api.createUser({...agent, full_name:scope.name('restricted agent'),role_id:roles.find(role=>role.name==='agent')!.id})
+await api.login(agent.email,agent.password)
     expect((await api.get(base)).status()).toBe(403)
     expect(
       (await api.post(base + '/preview', { case_id: existing.id })).status(),
