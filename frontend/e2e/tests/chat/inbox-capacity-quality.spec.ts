@@ -67,9 +67,10 @@ test('reviews limits and read-only workload, rejecting an over-capacity assignme
       await page.setViewportSize({ width: 1280, height: 720 })
     }
     await page.goto('/analytics/agents')
+    await expect(page.getByRole('tab',{name:'Workload',exact:true})).toHaveCount(0)
     await page.getByRole('tab', { name: 'Live inbox', exact: true }).click()
     await page.getByRole('tab',{name:'Agent workload',exact:true}).click()
-    await expect(page.getByRole('tab', { name: 'Overview', exact: true })).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'Performance overview', exact: true })).toBeVisible()
     await expect(page.locator('.inbox-workload-row').getByText('E2E Support agent',{exact:true})).toBeVisible()
     await expect(page.getByRole('spinbutton')).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Team settings', exact: true })).toHaveAttribute('href', '/settings/teams/' + team.id)
