@@ -1521,3 +1521,6 @@
       auto auto;
     align-items: end;
   } } }
+
+.inbox-ui .inbox-macro-back {display:none;margin-block-end:var(--space-3)}
+@media (max-width:639px) {.inbox-ui .inbox-macro-back {display:inline-flex}}

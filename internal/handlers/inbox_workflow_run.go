@@ -310,6 +310,12 @@ func (a *App) ExecuteInboxMacro(r *fastglue.Request) error {
 		if err := a.runInboxWorkflowActions(tx, &latest, &contact, user, workflow, now, &actualOutcomes); err != nil {
 			return err
 		}
+		// Consume the reviewed case revision once, including note-only or queued
+		// reply macros. Another run ID cannot reuse the same confirmation.
+		latest.Version++
+		if err := tx.Model(&latest).Update("version", latest.Version).Error; err != nil {
+			return err
+		}
 		run = newInboxWorkflowRun(input.RunID, workflow, latest, user)
 		run.ActionOutcomes, run.ConditionsMatched = actualOutcomes, &preview.Matches
 		run.ConditionOutcomes = preview.ConditionOutcomes
