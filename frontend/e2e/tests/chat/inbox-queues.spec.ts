@@ -68,16 +68,20 @@ test('filters queues, saves a view, and reviews a bulk resolve', async ({
     await page.getByRole('button', { name: 'Bulk actions', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Resolve', exact: true }).click()
     await expect(
-      page.getByText('Apply this change to 2 selected cases?'),
+      page.getByRole('heading', { name: 'Review changes to 2 cases', exact: true }),
     ).toBeVisible()
     if (process.env.INBOX_CAPTURE)
       await page.screenshot({
         path: testInfo.outputPath('inbox-queue-review.png'),
       })
     await page
-      .getByRole('button', { name: 'Apply changes', exact: true })
+      .getByRole('button', { name: 'Resolve 2 cases', exact: true })
       .click()
-    await expect(page.getByText('Updated 2 of 2 cases')).toBeVisible()
+    const results = page.getByRole('dialog', { name: 'Bulk action results', exact: true })
+    await expect(results).toContainText('Selected: 2. Updated: 2. Need attention: 0.')
+    await expect(results.getByText('All cases updated', { exact: true })).toBeVisible()
+    for (const name of names) await expect(results.getByText(name, { exact: true })).toBeVisible()
+    await results.getByRole('button', { name: 'Close', exact: true }).click()
     await expect(page.getByText('No cases match these filters.')).toBeVisible()
   } finally {
     const views = await api.get('/api/inbox/views')
