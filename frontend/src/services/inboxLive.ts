@@ -231,7 +231,7 @@ export class InboxLiveClient {
       this.sequence = 0;
       this.versions.clear();
       this.transmit();
-    }, 30_000);
+    }, 20_000);
   }
 
   private transmit() {

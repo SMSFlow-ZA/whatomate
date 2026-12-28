@@ -255,6 +255,10 @@ func (c *Client) handleMessage(data []byte) {
 		c.handleSetContact(msg.Payload)
 	case TypePing:
 		c.sendPong()
+	case TypeInboxAuth:
+		if !c.renewInboxAuthentication(msg.Payload) && c.conn != nil {
+			_ = c.conn.Close()
+		}
 	case TypeInboxWatch:
 		c.handleInboxWatch(msg.Payload)
 	}

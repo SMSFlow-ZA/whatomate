@@ -39,26 +39,15 @@ func (a *App) WebSocketHandler(r *fastglue.Request) error {
 	up := a.wsUpgrader()
 	err := up.Upgrade(r.RequestCtx, func(conn *websocket.Conn) {
 		// Create unauthenticated client — auth happens via first message
-		authenticate := a.validateWSTokenFn()
-		var socketClaims *middleware.JWTClaims
-		validate := func(encoded string) (uuid.UUID, uuid.UUID, error) {
-			user, org, err := authenticate(encoded)
-			if err != nil {
-				return user, org, err
-			}
-			token, err := jwt.ParseWithClaims(encoded, &middleware.JWTClaims{}, func(token *jwt.Token) (any, error) { return []byte(a.Config.JWT.Secret), nil }, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}))
-			if err != nil || !token.Valid {
-				return uuid.Nil, uuid.Nil, jwt.ErrTokenInvalidClaims
-			}
-			socketClaims = token.Claims.(*middleware.JWTClaims)
-			return user, org, nil
-		}
+		validate, currentClaims := a.inboxSocketAuthenticator()
+
 		client := ws.NewUnauthenticatedClient(a.WSHub, conn, validate)
 		client.SetInboxAuthorizer(func(ctx context.Context, scope inboxlive.WatchScope, event *inboxlive.Event) (inboxlive.Decision, error) {
-			if socketClaims == nil {
+			claims := currentClaims()
+			if claims == nil {
 				return inboxlive.Decision{}, errInboxViewerUnauthenticated
 			}
-			return a.inboxLiveAuthorizer(socketClaims.OrganizationID, socketClaims.UserID, socketClaims)(ctx, scope, event)
+			return a.inboxLiveAuthorizer(claims.OrganizationID, claims.UserID, claims)(ctx, scope, event)
 		})
 
 		// Start pumps in goroutines
