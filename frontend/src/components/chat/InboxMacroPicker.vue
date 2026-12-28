@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import Modal from '@/components/oat/Modal.vue'
-import { computed, ref, watch } from 'vue'
+import { inboxTextEntry } from '@/lib/inboxInteraction'
+import { useInboxDialogFocus } from '@/composables/useInboxDialogFocus'
+import { computed, ref, watch, onMounted, nextTick, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from '@/lib/toast'
 import { Zap, Search } from '@/lib/icons'
@@ -20,9 +22,11 @@ const emit = defineEmits<{ applied: [] }>()
 const { t } = useI18n()
 const open = ref(false)
 const busy = ref(false)
+const applying = ref(false)
 const definitions = ref<InboxWorkflow[]>([])
 const selected = ref('')
 const query = ref('')
+const searchInput = ref<HTMLInputElement>()
 const filtered = computed(() =>
   definitions.value.filter((w) =>
     w.name.toLocaleLowerCase().includes(query.value.toLocaleLowerCase()),
@@ -33,12 +37,6 @@ const selectedDefinition = computed(() =>
 )
 const caseId = ref('')
 const preview = ref<InboxWorkflowPreview | null>(null)
-const unresolvedAssignment = computed(
-  () =>
-    !!preview.value?.actions.some(
-      (a) => a.type === 'assign' && !props.users?.some((u) => u.id === a.value),
-    ),
-)
 const dispatch = ref(false)
 const error = ref('')
 let runId = ''
@@ -71,6 +69,8 @@ async function show() {
     if (c?.status !== 'resolved') caseId.value = c?.id ?? ''
     definitions.value = list.data.data.workflows
     dispatch.value = state.data.data.dispatch_available
+    await nextTick()
+    if (current === generation) searchInput.value?.focus()
   } catch {
     if (current === generation) error.value = t('inboxRules.loadError')
   } finally {
@@ -78,7 +78,7 @@ async function show() {
   }
 }
 async function prepare() {
-  const current = generation
+  const current = ++generation
   const target = selected.value
   busy.value = true
   error.value = ''
@@ -105,6 +105,7 @@ async function apply() {
   if (!preview.value) return
   const current = generation
   busy.value = true
+  applying.value = true
   error.value = ''
   try {
     const { data } = await inboxService.executeMacro(
@@ -120,94 +121,133 @@ async function apply() {
   } catch {
     if (current === generation) error.value = t('inboxRules.applyError')
   } finally {
+    applying.value = false
     if (current === generation) busy.value = false
   }
 }
+function changeOpen(value: boolean) {
+  if (!applying.value) open.value = value
+}
+watch(open, (value) => {
+  if (!value) {
+    generation++
+    preview.value = null
+    busy.value = false
+  }
+})
+function shortcut(event: KeyboardEvent) {
+  if (
+    event.ctrlKey &&
+    event.altKey &&
+    event.key.toLowerCase() === 'm' &&
+    !event.isComposing &&
+    !inboxTextEntry(event) &&
+    !event.repeat &&
+    !open.value &&
+    !document.querySelector('dialog[open], [role="dialog"][data-state="open"]')
+  ) {
+    event.preventDefault()
+    void show()
+  }
+}
+onMounted(() => window.addEventListener('keydown', shortcut))
+onUnmounted(() => {
+  generation++
+  window.removeEventListener('keydown', shortcut)
+})
+
+const restoreDialogFocus = useInboxDialogFocus(open)
 </script>
 <template>
-  <button type="button" class="ghost small mb-2 inbox-gap-small" @click="show">
-    <Zap class="h-4 w-4" aria-hidden="true" />{{ t('inboxRules.macros') }}
-  </button>
-  <Modal
-    v-model:open="open"
-    :title="t('inboxRules.macros')"
-    :description="t('inboxRules.macroHelp')"
-    size="large"
-    class="inbox-ui"
-  >
-    <p v-if="error" role="alert" class="inbox-notice text-destructive">
-      {{ error }}
-    </p>
-    <p v-if="busy && !caseId" role="status" class="inbox-caption">
-      {{ t('common.loading') }}
-    </p>
-    <p v-else-if="!caseId" class="inbox-notice">
-      {{ t('inboxRules.caseRequired') }}
-    </p>
-    <div v-else class="inbox-macro-layout">
-      <div class="inbox-macro-list">
-        <label class="inbox-search mb-3"
-          ><Search class="h-4 w-4 shrink-0" aria-hidden="true" /><input
-            v-model="query"
-            :aria-label="t('inboxUX.searchMacros')"
-            :placeholder="t('inboxUX.searchMacros')"
-        /></label>
-        <ul
-          v-if="filtered.length"
-          class="inbox-list"
-          :aria-label="t('inboxRules.chooseMacro')"
-        >
-          <li v-for="w in filtered" :key="w.id">
-            <button
-              type="button"
-              class="inbox-macro-option"
-              :aria-pressed="selected === w.id"
-              :aria-label="w.name"
-              :disabled="busy"
-              @click="selectMacro(w.id)"
-            >
-              <span class="font-medium">{{ w.name }}</span
-              ><span class="inbox-caption mt-1 block">{{
-                w.actions
-                  .map((a) => t('inboxRules.action.' + a.type))
-                  .join(', ')
-              }}</span>
-            </button>
-          </li>
-        </ul>
-        <p v-else class="inbox-caption p-3">{{ t('inboxUX.noMatches') }}</p>
+  <button
+    type="button"
+   
+   
+    class="ghost small mb-2 gap-1.5"
+    aria-keyshortcuts="Control+Alt+M"
+    @click="show"
+    ><Zap class="h-4 w-4" aria-hidden="true" />{{
+      t('inboxRules.macros')
+    }}</button>
+  <Modal @close="restoreDialogFocus" :open="open" @update:open="changeOpen"
+     :title="(t('inboxRules.macros'))" :description="(t('inboxRules.macroHelp'))" class="inbox-ui" size="large">
+      <p v-if="error" role="alert" class="inbox-notice text-destructive">
+        {{ error }}
+        <button @click="show" type="button" class="outline small">{{
+          t('common.retry')
+        }}</button>
+      </p>
+      <p v-if="busy && !caseId" role="status" class="inbox-caption">
+        {{ t('common.loading') }}
+      </p>
+      <p v-else-if="!caseId" class="inbox-notice">
+        {{ t('inboxQuality.macroCaseRequired') }}
+      </p>
+      <div v-else class="inbox-macro-layout">
+        <div class="inbox-macro-list">
+          <label class="inbox-search mb-3"
+            ><Search class="h-4 w-4 shrink-0" aria-hidden="true" /><input
+              ref="searchInput"
+              v-model="query"
+              :aria-label="t('inboxUX.searchMacros')"
+              :placeholder="t('inboxUX.searchMacros')"
+          /></label>
+          <ul
+            v-if="filtered.length"
+            class="inbox-list"
+            :aria-label="t('inboxRules.chooseMacro')"
+          >
+            <li v-for="w in filtered" :key="w.id">
+              <button
+                type="button"
+                class="inbox-macro-option ghost"
+                :aria-pressed="selected === w.id"
+                :aria-label="w.name"
+                :disabled="busy"
+                @click="selectMacro(w.id)"
+              >
+                <span class="font-medium">{{ w.name }}</span
+                ><span class="inbox-caption mt-1 block">{{
+                  w.actions
+                    .map((a) => t('inboxRules.action.' + a.type))
+                    .join(', ')
+                }}</span>
+              </button>
+            </li>
+          </ul>
+          <p v-else class="inbox-caption p-3">{{ t('inboxUX.noMatches') }}</p>
+        </div>
+        <div class="inbox-macro-review">
+          <h3 v-if="selectedDefinition" class="mb-3 font-semibold">
+            {{ selectedDefinition.name }}
+          </h3>
+          <p v-if="!preview" class="inbox-caption">
+            {{ t(busy ? 'common.loading' : 'inboxUX.chooseMacroHelp') }}
+          </p>
+          <InboxWorkflowPreviewPanel
+            v-else
+            :preview="preview"
+            :users="props.users"
+          />
+          <p v-if="preview?.reply && !dispatch" class="inbox-notice mt-3">
+            {{ t('inboxRules.dispatchHeld') }}
+          </p>
+          <button
+            v-if="preview"
+            type="button"
+            class="mt-4"
+            :disabled="
+              busy ||
+              !preview.matches ||
+              preview.actions_eligible === false ||
+              preview.send_unavailable ||
+              (!!preview.reply && !dispatch)
+            "
+            @click="apply"
+            >{{
+              t(preview.reply ? 'inboxRules.confirmSend' : 'inboxRules.apply')
+            }}</button>
+        </div>
       </div>
-      <div class="inbox-macro-review">
-        <h3 v-if="selectedDefinition" class="mb-3 font-semibold">
-          {{ selectedDefinition.name }}
-        </h3>
-        <p v-if="!preview" class="inbox-caption">
-          {{ t(busy ? 'common.loading' : 'inboxUX.chooseMacroHelp') }}
-        </p>
-        <InboxWorkflowPreviewPanel
-          v-else
-          :preview="preview"
-          :users="props.users"
-        />
-        <p v-if="preview?.reply && !dispatch" class="inbox-notice mt-3">
-          {{ t('inboxRules.dispatchHeld') }}
-        </p>
-        <button
-          v-if="preview"
-          type="button"
-          class="mt-4"
-          :disabled="
-            busy ||
-            !preview.matches ||
-            unresolvedAssignment ||
-            preview.send_unavailable ||
-            (!!preview.reply && !dispatch)
-          "
-          @click="apply"
-        >
-          {{ t(preview.reply ? 'inboxRules.confirmSend' : 'inboxRules.apply') }}
-        </button>
-      </div>
-    </div>
-  </Modal>
+    </Modal>
 </template>

@@ -1,3 +1,16 @@
+export interface InboxActionOutcome {
+  index: number
+  type: string
+  status: string
+  reason: string
+  detail?: string
+}
+export interface InboxConditionOutcome {
+  field: string
+  label?: string
+  group: string
+  matched: boolean
+}
 export interface InboxPredicate {
   field: 'custom_field' | 'status' | 'priority' | 'tag'
   definition_id?: string
@@ -26,51 +39,74 @@ export interface FieldMatch {
 
 export interface InboxAction {
   type:
-    | "assign"
-    | "tag"
-    | "priority"
-    | "status"
-    | "note"
-    | "send_text"
-    | "send_template";
-  value: string;
-  consent_confirmed?: boolean;
+    | 'assign'
+    | 'assign_team'
+    | 'snooze'
+    | 'tag'
+    | 'priority'
+    | 'status'
+    | 'note'
+    | 'send_text'
+    | 'send_template'
+  value: string
+  duration_minutes?: number
+  consent_confirmed?: boolean
 }
 export interface InboxWorkflowInput {
-  kind: "macro" | "rule";
-  name: string;
-  trigger: string;
-  position: number;
-  actions: InboxAction[];
-  conditions: InboxFilters;
-  enabled?: boolean;
+  kind: 'macro' | 'rule'
+  name: string
+  description?: string
+  visibility?: 'personal' | 'team' | 'organization'
+  team_id?: string
+  trigger: string
+  position: number
+  actions: InboxAction[]
+  conditions: InboxFilters
+  enabled?: boolean
 }
 export interface InboxWorkflow extends InboxWorkflowInput {
   id: string;
   enabled_at?: string;
 }
 export interface InboxWorkflowRun {
-  id: string;
-  workflow_name: string;
-  state: string;
-  created_at: string;
-  outcome?: string;
+  id: string
+  workflow_name: string
+  state: string
+  created_at: string
+  outcome?: string
+  actor_name?: string
+  account_name?: string
+  account_id?: string
+  contact_id?: string
+  contact_name?: string
+  case_id?: string
+  conditions_matched?: boolean
+  condition_outcomes?: InboxConditionOutcome[]
+  action_outcomes?: InboxActionOutcome[]
+  message_status?: string
 }
 export interface InboxWorkflowPreview {
-  matches: boolean;
-  confirmation: string;
-  actions: InboxAction[];
-  send_unavailable: boolean;
-  recipient: { name: string; phone: string };
-  account: string;
+  case_id?: string
+  case_version?: number
+  condition_outcomes?: InboxConditionOutcome[]
+  action_outcomes?: InboxActionOutcome[]
+  actions_eligible?: boolean
+  trigger_text_is_synthetic?: boolean
+  matches: boolean
+  confirmation: string
+  actions: InboxAction[]
+  send_unavailable: boolean
+  send_unavailable_reason?: string
+  recipient: { name: string; phone: string }
+  account: string
   reply?: {
-    text: string;
-    header?: string;
-    footer?: string;
-    template?: string;
-    template_key?: string;
-    language?: string;
-  };
+    text: string
+    header?: string
+    footer?: string
+    template?: string
+    template_key?: string
+    language?: string
+  }
 }
 export type CaseStatus =
   | "open"
@@ -261,19 +297,20 @@ export const inboxService = {
         all,
       },
     }),
-  workflowDefinitions: (kind: "macro" | "rule") =>
+  workflowDefinitions: (kind: 'macro' | 'rule') =>
     api.get<Envelope<{ workflows: InboxWorkflow[] }>>(
-      "/inbox/workflow-definitions",
+      '/inbox/workflow-definitions',
       { params: { kind } },
     ),
   createWorkflow: (input: InboxWorkflowInput) =>
-    api.post("/inbox/workflow-definitions", input),
+    api.post('/inbox/workflow-definitions', input),
   updateWorkflow: (id: string, input: InboxWorkflowInput) =>
     api.put(workflowPath(id), input),
   deleteWorkflow: (id: string) => api.delete(workflowPath(id)),
-  previewWorkflow: (id: string, case_id: string) =>
-    api.post<Envelope<InboxWorkflowPreview>>(workflowPath(id) + "/preview", {
+  previewWorkflow: (id: string, case_id: string, trigger_text?: string) =>
+    api.post<Envelope<InboxWorkflowPreview>>(workflowPath(id) + '/preview', {
       case_id,
+      trigger_text,
     }),
   executeMacro: (
     id: string,
@@ -282,20 +319,21 @@ export const inboxService = {
     confirmation: string,
   ) =>
     api.post<Envelope<{ run: InboxWorkflowRun }>>(
-      workflowPath(id) + "/execute",
+      workflowPath(id) + '/execute',
       { case_id, run_id, confirmation },
     ),
-  workflowRuns: (case_id?: string) =>
-    api.get<Envelope<{ runs: InboxWorkflowRun[] }>>("/inbox/workflow-runs", {
-      params: { case_id },
-    }),
+  workflowRuns: (case_id?: string, offset = 0) =>
+    api.get<Envelope<{ runs: InboxWorkflowRun[]; has_more: boolean }>>(
+      '/inbox/workflow-runs',
+      { params: { case_id, offset } },
+    ),
   automationState: () =>
     api.get<Envelope<{ enabled: boolean; dispatch_available: boolean }>>(
-      "/inbox/automation",
+      '/inbox/automation',
     ),
   setAutomation: (enabled: boolean) =>
     api.put<Envelope<{ enabled: boolean; dispatch_available: boolean }>>(
-      "/inbox/automation",
+      '/inbox/automation',
       { enabled },
     ),
   fieldDefinitions: (scope?: FieldDefinition["scope"]) =>

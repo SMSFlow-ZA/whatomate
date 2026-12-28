@@ -195,56 +195,7 @@ func (a *App) routeOneInboxCase(ctx context.Context, candidate models.InboxCase)
 		if err := tx.Model(&c).Update("routing_next_attempt_at", next).Error; err != nil {
 			return err
 		}
-		var team models.Team
-		err = tx.First(&team, "id = ? AND organization_id = ? AND is_active", *c.TeamID, thread.org).Error
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil
-		}
-		if err != nil || team.AssignmentStrategy == models.AssignmentStrategyManual {
-			return err
-		}
-		if err := lockInboxCapacity(tx, thread.org, thread.account); err != nil {
-			return err
-		}
-		q := tx.Model(&models.TeamMember{}).
-			Joins("JOIN users u ON u.id = team_members.user_id AND u.is_active AND u.is_available AND u.deleted_at IS NULL").
-			Joins("JOIN user_organizations uo ON uo.user_id = u.id AND uo.organization_id = ?", thread.org).
-			Where("team_members.team_id = ?", team.ID)
-		if team.AssignmentStrategy == models.AssignmentStrategyLoadBalanced {
-			q = q.Select("team_members.*, (SELECT COUNT(*) FROM inbox_cases ic WHERE ic.organization_id = ? AND ic.account_id = ? "+
-				"AND ic.assignee_id = u.id AND ic.status IN ? AND ic.deleted_at IS NULL) AS inbox_load",
-				thread.org, thread.account, inboxActiveStatuses).Order("inbox_load")
-		}
-		var members []models.TeamMember
-		if err := q.Order("team_members.last_assigned_at ASC NULLS FIRST, team_members.user_id").Find(&members).Error; err != nil {
-			return err
-		}
-		reason := "unavailable"
-		for _, m := range members {
-			if err := reserveInboxAgent(tx, c, m.UserID); err != nil {
-				if errors.Is(err, errInboxAgentAtCapacity) {
-					reason = "capacity"
-					continue
-				}
-				return err
-			}
-			c.AssigneeID, c.RoutingReason = &m.UserID, ""
-			c.RoutingNextAttemptAt = nil
-			c.Version++
-			if err := tx.Save(&c).Error; err != nil {
-				return err
-			}
-			if err := tx.Model(&m).Update("last_assigned_at", time.Now().UTC()).Error; err != nil {
-				return err
-			}
-			return appendInboxActivity(tx, c, models.InboxCaseActivity{Kind: "assigned"})
-		}
-		if c.RoutingReason != reason {
-			c.RoutingReason = reason
-			c.Version++
-			return tx.Save(&c).Error
-		}
-		return nil
+		return a.routeEligibleInboxCase(tx, &c)
 	})
 }
 
@@ -261,4 +212,57 @@ func (a *App) RunInboxOverflow(ctx context.Context, interval time.Duration) {
 		case <-tick.C:
 		}
 	}
+}
+
+func (a *App) routeEligibleInboxCase(tx *gorm.DB, c *models.InboxCase) error {
+	var team models.Team
+	err := tx.First(&team, "id = ? AND organization_id = ? AND is_active", *c.TeamID, c.OrganizationID).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil
+	}
+	if err != nil || team.AssignmentStrategy == models.AssignmentStrategyManual {
+		return err
+	}
+	if err := lockInboxCapacity(tx, c.OrganizationID, c.AccountID); err != nil {
+		return err
+	}
+	q := tx.Model(&models.TeamMember{}).
+		Joins("JOIN users u ON u.id = team_members.user_id AND u.is_active AND u.is_available AND u.deleted_at IS NULL").
+		Joins("JOIN user_organizations uo ON uo.deleted_at IS NULL AND uo.user_id = u.id AND uo.organization_id = ?", c.OrganizationID).
+		Where("team_members.team_id = ?", team.ID)
+	if team.AssignmentStrategy == models.AssignmentStrategyLoadBalanced {
+		q = q.Select("team_members.*, (SELECT COUNT(*) FROM inbox_cases ic WHERE ic.organization_id = ? AND ic.account_id = ? "+
+			"AND ic.assignee_id = u.id AND ic.status IN ? AND ic.deleted_at IS NULL) AS inbox_load",
+			c.OrganizationID, c.AccountID, inboxActiveStatuses).Order("inbox_load")
+	}
+	var members []models.TeamMember
+	if err := q.Order("team_members.last_assigned_at ASC NULLS FIRST, team_members.user_id").Find(&members).Error; err != nil {
+		return err
+	}
+	reason := "unavailable"
+	for _, m := range members {
+		if err := reserveInboxAgent(tx, *c, m.UserID); err != nil {
+			if errors.Is(err, errInboxAgentAtCapacity) {
+				reason = "capacity"
+				continue
+			}
+			return err
+		}
+		c.AssigneeID, c.RoutingReason = &m.UserID, ""
+		c.RoutingNextAttemptAt = nil
+		c.Version++
+		if err := tx.Save(c).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&m).Update("last_assigned_at", time.Now().UTC()).Error; err != nil {
+			return err
+		}
+		return appendInboxActivity(tx, *c, models.InboxCaseActivity{Kind: "assigned"})
+	}
+	if c.RoutingReason != reason {
+		c.RoutingReason = reason
+		c.Version++
+		return tx.Save(c).Error
+	}
+	return nil
 }
