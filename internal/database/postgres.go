@@ -94,6 +94,8 @@ func GetMigrationModels() []MigrationModel {
 		{"InboxIntakeBinding", &models.InboxIntakeBinding{}},
 		{"InboxIntakeMapping", &models.InboxIntakeMapping{}},
 		{"InboxFieldStamp", &models.InboxFieldStamp{}},
+		{"InboxLiveChange", &models.InboxLiveChange{}},
+		{"InboxLiveResource", &models.InboxLiveResource{}},
 		{"InboxAssignmentReceipt", &models.InboxAssignmentReceipt{}},
 		{"InboxAgentAssignmentRate", &models.InboxAgentAssignmentRate{}},
 		{"InboxRoutingConfiguration", &models.InboxRoutingConfiguration{}},
@@ -159,6 +161,9 @@ func AutoMigrate(db *gorm.DB) error {
 	if err := InstallInboxAssignmentReceipts(db); err != nil {
 		return err
 	}
+	if err := InstallInboxLiveRevisions(db); err != nil {
+		return err
+	}
 	if err := InstallInboxFieldStamps(db); err != nil {
 		return err
 	}
@@ -204,6 +209,9 @@ func RunMigrationWithProgress(db *gorm.DB, adminCfg *config.DefaultAdminConfig) 
 		return err
 	}
 	if err := InstallInboxAssignmentReceipts(db); err != nil {
+		return err
+	}
+	if err := InstallInboxLiveRevisions(db); err != nil {
 		return err
 	}
 	if err := InstallInboxFieldStamps(db); err != nil {

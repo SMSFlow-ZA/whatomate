@@ -2668,6 +2668,12 @@
     min-height: 44px;
     min-width: 44px;
   }
+  .inbox-applied-routing {
+    background: color-mix(in srgb, var(--muted) 50%, transparent);
+    padding: 0.875rem 1rem;
+    border-radius: 0.5rem;
+    overflow-wrap: anywhere;
+  }
   .inbox-capacity-meter[data-full="true"] > span {
     background: #b45309;
   }
@@ -2682,12 +2688,6 @@
   .dark .inbox-availability-badge[data-available="true"] {
     color: #bbf7d0;
     background: #14532d;
-  }
-  .inbox-applied-routing {
-    background: color-mix(in srgb, var(--muted) 50%, transparent);
-    padding: 0.875rem 1rem;
-    border-radius: 0.5rem;
-    overflow-wrap: anywhere;
   }
   .inbox-field-scope[data-scope="case"] {
     color: #075985;
@@ -3399,6 +3399,70 @@
       align-items: center;
     }
     .inbox-variable-picker input {
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
       /* Prevent mobile browsers zooming into the search field. */
       /* Prevent mobile browsers zooming into the search field. */
       /* Prevent mobile browsers zooming into the search field. */

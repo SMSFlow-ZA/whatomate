@@ -6,6 +6,7 @@ import (
 
 	"github.com/fasthttp/websocket"
 	"github.com/google/uuid"
+	"github.com/shridarpatil/whatomate/internal/inboxlive"
 )
 
 const (
@@ -20,6 +21,10 @@ const (
 
 	// Maximum message size allowed from peer
 	maxMessageSize = 512
+
+	// Session-bound JWTs include revocation state and exceed the ordinary
+	// application-message limit. Only the first authentication frame uses this.
+	maxAuthMessageSize = 4096
 
 	// Time allowed to authenticate after connection
 	authTimeout = 5 * time.Second
@@ -50,6 +55,11 @@ type Client struct {
 
 	// Current contact being viewed (nil if none)
 	currentContact *uuid.UUID
+
+	// Installed before pumps start; its authority is evaluated after auth.
+	inbox *inboxlive.Subscription
+	// Guarded by hub.mu, like send channel closure.
+	closed bool
 }
 
 // NewClient creates a new unauthenticated Client instance.
@@ -96,6 +106,7 @@ func (c *Client) ReadPump() {
 
 	// If not yet authenticated, enforce auth timeout for the first message
 	if !c.authenticated {
+		c.conn.SetReadLimit(maxAuthMessageSize)
 		_ = c.conn.SetReadDeadline(time.Now().Add(authTimeout))
 
 		_, message, err := c.conn.ReadMessage()
@@ -110,6 +121,7 @@ func (c *Client) ReadPump() {
 			return
 		}
 	}
+	c.conn.SetReadLimit(maxMessageSize)
 
 	// Normal read loop (authenticated)
 	_ = c.conn.SetReadDeadline(time.Now().Add(pongWait))
@@ -243,6 +255,12 @@ func (c *Client) handleMessage(data []byte) {
 		c.handleSetContact(msg.Payload)
 	case TypePing:
 		c.sendPong()
+	case TypeInboxAuth:
+		if !c.renewInboxAuthentication(msg.Payload) && c.conn != nil {
+			_ = c.conn.Close()
+		}
+	case TypeInboxWatch:
+		c.handleInboxWatch(msg.Payload)
 	}
 }
 

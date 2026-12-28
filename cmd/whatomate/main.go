@@ -276,6 +276,9 @@ func runServer(args []string) {
 	slaCtx, slaCancel := context.WithCancel(context.Background())
 	go slaProcessor.Start(slaCtx)
 	go app.RunInboxEscalations(slaCtx, 30*time.Second)
+	if err := app.StartInboxLiveSubscriber(); err != nil {
+		app.Log.Warn("Inbox live unavailable; polling remains active")
+	}
 	go app.RunInboxSnoozes(slaCtx, time.Minute)
 	go app.RunInboxOverflow(slaCtx, 15*time.Second)
 	go app.RunInboxWorkflows(slaCtx, 3*time.Second)

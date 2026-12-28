@@ -26,3 +26,5 @@ func ClientOrgID(c *Client) uuid.UUID {
 func ClientHandleAuthMessage(c *Client, data []byte) bool {
 	return c.handleAuthMessage(data)
 }
+
+func ClientHandleInboxWatch(c *Client, payload any) { c.handleInboxWatch(payload) }

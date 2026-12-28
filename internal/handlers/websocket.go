@@ -1,9 +1,11 @@
 package handlers
 
 import (
+	"context"
 	"github.com/fasthttp/websocket"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+	"github.com/shridarpatil/whatomate/internal/inboxlive"
 	"github.com/shridarpatil/whatomate/internal/middleware"
 	ws "github.com/shridarpatil/whatomate/internal/websocket"
 	"github.com/valyala/fasthttp"
@@ -37,7 +39,16 @@ func (a *App) WebSocketHandler(r *fastglue.Request) error {
 	up := a.wsUpgrader()
 	err := up.Upgrade(r.RequestCtx, func(conn *websocket.Conn) {
 		// Create unauthenticated client — auth happens via first message
-		client := ws.NewUnauthenticatedClient(a.WSHub, conn, a.validateWSTokenFn())
+		validate, currentClaims := a.inboxSocketAuthenticator()
+
+		client := ws.NewUnauthenticatedClient(a.WSHub, conn, validate)
+		client.SetInboxAuthorizer(func(ctx context.Context, scope inboxlive.WatchScope, event *inboxlive.Event) (inboxlive.Decision, error) {
+			claims := currentClaims()
+			if claims == nil {
+				return inboxlive.Decision{}, errInboxViewerUnauthenticated
+			}
+			return a.inboxLiveAuthorizer(claims.OrganizationID, claims.UserID, claims)(ctx, scope, event)
+		})
 
 		// Start pumps in goroutines
 		// Client self-registers with hub after successful auth message
