@@ -2131,3 +2131,5 @@
 .inbox-personalised-dialog > header button { min-width:44px; min-height:44px; }
 
 .inbox-personalised-dialog .inbox-personalised-actions button { min-height:44px; min-width:44px; }
+
+.inbox-ui .inbox-form-footer button { min-height:44px; min-width:44px; }
