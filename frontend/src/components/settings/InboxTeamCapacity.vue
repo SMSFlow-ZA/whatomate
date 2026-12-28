@@ -334,6 +334,7 @@ function clearPrivateCapacity() {
                   }}</span
                   ><input
                     v-model.number="row.max_active"
+                    :aria-label="t('inboxCapacity.limit',{name:row.name})"
                     class="inbox-control w-20"
                     type="number"
                     min="0"
