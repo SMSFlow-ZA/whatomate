@@ -76,7 +76,8 @@ test("live hints refresh scoped data and preserve an unfinished field edit", asy
     "Live updates",
   );
   const started = Date.now();
-  expect((await api.put(thread, { priority: "high" })).ok()).toBe(true);
+  async function peerPriority(priority:string){const latest=(await(await api.get(thread)).json()).data.case;const changed=await api.put(thread,{priority,case_id:latest.id,version:latest.version});expect(changed.status(),await changed.text()).toBe(200)}
+  await peerPriority('high');
   await expect(priority).toHaveValue("high", { timeout: 10000 });
   expect(Date.now() - started).toBeLessThan(15000);
   await page.getByRole("button", { name: "Case details", exact: true }).click();
@@ -132,7 +133,7 @@ test("live hints refresh scoped data and preserve an unfinished field edit", asy
   await page.waitForFunction((since) => Date.now() - since > 31000, started, {
     timeout: 35000,
   });
-  expect((await api.put(thread, { priority: "urgent" })).ok()).toBe(true);
+  await peerPriority('urgent');
   await expect(priority).toHaveValue("urgent", { timeout: 10000 });
   expect(receivedHints).toBeGreaterThan(0);
   await page.context().setOffline(true);

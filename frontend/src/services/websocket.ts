@@ -711,6 +711,10 @@ class WebSocketService {
       this.reconnectIfDead();
     }
   };
+  private onOffline = () => {
+    inboxLive.disconnected();
+    this.ws?.close();
+  };
   private onWake = () => {
     this.reconnectIfDead();
   };
@@ -726,6 +730,7 @@ class WebSocketService {
 
     document.addEventListener("visibilitychange", this.onVisibilityChange);
     window.addEventListener("online", this.onWake);
+    window.addEventListener("offline", this.onOffline);
     window.addEventListener("pageshow", this.onWake);
   }
 
@@ -737,6 +742,7 @@ class WebSocketService {
 
     document.removeEventListener("visibilitychange", this.onVisibilityChange);
     window.removeEventListener("online", this.onWake);
+    window.removeEventListener("offline", this.onOffline);
     window.removeEventListener("pageshow", this.onWake);
   }
 
