@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Users } from '@/lib/icons'
-import { onMounted, ref, watch } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from '@/lib/toast'
 import { accountsService } from '@/services/api'
@@ -20,7 +20,15 @@ const busy = ref('')
 const loadFailed = ref(false)
 const loading = ref(false)
 const enabled = ref(false)
+const updated = ref('')
 let sequence = 0
+let poll: ReturnType<typeof setInterval> | undefined
+onMounted(() => {
+  poll = setInterval(() => {
+    if (!props.canWrite && enabled.value && document.visibilityState === 'visible') void load()
+  }, 30_000)
+})
+onUnmounted(() => { if (poll) clearInterval(poll); ++sequence })
 
 async function load() {
   const now = ++sequence
@@ -30,7 +38,7 @@ async function load() {
   loading.value = true
   try {
     const { data } = await inboxService.teamCapacity(props.team, account.value)
-    if (now === sequence) rows.value = data.data.agents
+    if (now === sequence) { rows.value = data.data.agents; updated.value = new Date().toLocaleTimeString() }
   } catch {
     if (now === sequence) loadFailed.value = true
   } finally {
@@ -98,6 +106,10 @@ onMounted(async () => {
           </option>
         </select></label
       >
+    </div>
+    <div v-if="account" class="inbox-subsection">
+      <span v-if="updated" class="inbox-caption">{{ t('inboxCapacity.updated', { time: updated }) }}</span>
+      <button v-if="!canWrite" type="button" class="ghost small" :disabled="loading" @click="load">{{ t('common.refresh') }}</button>
     </div>
     <div v-if="loadFailed" role="alert" class="inbox-subsection">
       {{ t('inboxCapacity.loadError')
