@@ -143,6 +143,7 @@ type DiscoveryQueueState = {
   activeView: string
   navigationReset: boolean
   views: SavedInboxView[]
+  viewsOpen: boolean
   accounts: { id: string; name: string }[]
   rows: QueueCase[]
   viewName: string
@@ -851,6 +852,33 @@ it('rejects a completed bulk response from a previous workspace context', async 
   await settleDiscovery()
   expect(f.state.resultRows).toEqual({})
   expect(f.state.resultsOpen).toBe(false)
+})
+it('does not expose saved-view management actions without their returned capabilities', async () => {
+  reviewDefaults()
+  const f = await discoveryHarness()
+  f.state.views = [
+    {
+      id: 'restricted-view',
+      owner_id: 'other',
+      name: 'A long visible shared view name',
+      team_id: 'team-a',
+      filters: { queue: 'mine' },
+      capabilities: { edit: false, remove: false, share: false },
+    },
+  ]
+  f.state.activeView = 'restricted-view'
+  f.state.viewsOpen = true
+  await settleDiscovery()
+  const actions = () =>
+    [...document.body.querySelectorAll('button')].map((button) =>
+      button.textContent?.trim(),
+    )
+  expect(actions()).not.toContain('common.edit')
+  expect(actions()).not.toContain('inboxQueue.deleteView')
+  f.state.views[0]!.capabilities!.edit = true
+  await settleDiscovery()
+  expect(actions()).toContain('common.edit')
+  expect(actions()).not.toContain('inboxQueue.deleteView')
 })
 it('defaults new views to Personal and preserves the team when editing an existing view', async () => {
   reviewDefaults()

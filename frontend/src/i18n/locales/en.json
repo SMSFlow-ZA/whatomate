@@ -4111,7 +4111,7 @@
       "longest_unanswered": "Longest unanswered",
       "newest": "Newest case",
       "oldest": "Oldest case",
-      "nearest_deadline": "Nearest response deadline"
+      "nearest_deadline": "Nearest actionable deadline"
     },
     "orderHelp": {
       "priority_waiting": "Urgent to low priority, then earliest entry into the human queue.",

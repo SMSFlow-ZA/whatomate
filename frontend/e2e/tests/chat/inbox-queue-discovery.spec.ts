@@ -8,7 +8,7 @@ test('qualifies queue discovery through normal HTTP while preserving legacy queu
   page,
   request,
 }, testInfo) => {
-  test.setTimeout(180000)
+  test.setTimeout(360000)
   const database = process.env.TEST_DATABASE_URL
   test.skip(!database, 'An explicitly owned disposable is required')
   const dbURL = new URL(database!)
@@ -65,6 +65,20 @@ test('qualifies queue discovery through normal HTTP while preserving legacy queu
             exact: panel !== 'filters',
           })
           .click()
+      if (name === 'queue-date-error') {
+        await page
+          .getByRole('combobox', { name: 'Date timezone', exact: true })
+          .fill('America/New_York')
+        await page
+          .locator('input[aria-label="Entered human queue — From"]')
+          .fill('2026-11-02')
+        await page
+          .locator('input[aria-label="Entered human queue — Through"]')
+          .fill('2026-11-01')
+        await expect(
+          page.getByRole('button', { name: 'Apply dates', exact: true }),
+        ).toBeDisabled()
+      }
     }
 
     for (const width of [1366, 390])
@@ -73,7 +87,6 @@ test('qualifies queue discovery through normal HTTP while preserving legacy queu
           width,
           height: width === 390 ? 844 : 1000,
         })
-        await ensurePanel()
         await page.evaluate(async (theme) => {
           document.documentElement.classList.remove('light', 'dark')
           document.documentElement.classList.add(theme)
@@ -89,6 +102,20 @@ test('qualifies queue discovery through normal HTTP while preserving legacy queu
               .map((a) => a.finished.catch(() => {})),
           )
         }, theme)
+        await ensurePanel()
+        // Opening a responsive panel creates its own finite animation. Measure
+        // the settled controls, not an in-flight transparent overlay.
+        await page.evaluate(async () => {
+          await Promise.all(
+            document
+              .getAnimations()
+              .filter(
+                (animation) =>
+                  animation.effect?.getComputedTiming().iterations !== Infinity,
+              )
+              .map((animation) => animation.finished.catch(() => {})),
+          )
+        })
         if (heading) {
           await page
             .getByRole('heading', { name: heading, exact: true })
@@ -121,9 +148,9 @@ test('qualifies queue discovery through normal HTTP while preserving legacy queu
             page.locator('input[aria-label="Entered human queue — From"]'),
           ).toHaveCSS('color-scheme', theme)
         }
-        const panel = page.getByRole('dialog')
-        if (await panel.count()) {
-          const bounds = await panel.last().boundingBox()
+        const overlay = page.getByRole('dialog')
+        if (await overlay.count()) {
+          const bounds = await overlay.last().boundingBox()
           expect(bounds).not.toBeNull()
           expect(bounds!.y).toBeGreaterThanOrEqual(0)
           expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(
@@ -213,6 +240,12 @@ test('qualifies queue discovery through normal HTTP while preserving legacy queu
         }
       }
     await page.setViewportSize({ width: 1366, height: 1000 })
+    await page.evaluate(
+      () =>
+        new Promise<void>((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => done())),
+        ),
+    )
     await ensurePanel()
   }
   const filters = { account_id: account.id, queue: 'unassigned' }

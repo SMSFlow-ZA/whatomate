@@ -2106,8 +2106,18 @@
   width: 100%;
 }
 .inbox-ui .inbox-date-input[aria-invalid='true'] {
-  border-color: hsl(var(--destructive));
+  border-color: var(--inbox-date-error);
   background: hsl(var(--destructive) / 0.06);
+}
+.inbox-date-ranges {
+  --inbox-date-error: color-mix(
+    in srgb,
+    hsl(var(--destructive)) 75%,
+    hsl(var(--foreground))
+  );
+}
+.inbox-date-ranges .text-destructive {
+  color: var(--inbox-date-error);
 }
 .inbox-active-filters {
   border: 1px solid hsl(var(--border));
