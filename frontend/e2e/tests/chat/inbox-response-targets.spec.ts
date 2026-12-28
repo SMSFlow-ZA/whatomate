@@ -9,7 +9,7 @@ test("keeps assigned policy versions and reviews live, historical and calendar t
   const scope = createTestScope("response-targets");
   const { api } = await createInboxTestContext(request, scope);
   const account = await api.createWhatsAppAccount({
-    name: "E2E Customer support",
+    name: scope.name("support"),
     phone_id: scope.phone().replace(/\D/g, ""),
     business_id: "100000000018",
     access_token: "synthetic-no-send",
@@ -54,8 +54,9 @@ test("keeps assigned policy versions and reviews live, historical and calendar t
     .getByRole("combobox", { name: "WhatsApp account", exact: true })
     .selectOption(account.id);
   await expect(
-    page.getByRole("spinbutton", { name: /First reply/ }).first(),
+    page.getByRole("spinbutton", { name: /First human reply/ }).first(),
   ).toHaveValue("45");
+  await expect(page.getByRole("spinbutton", {name:/First human reply/}).first()).toHaveCSS("border-top-style", "solid");
   await expect(
     page.getByText(/new cases only|future cases/i).first(),
   ).toBeVisible();

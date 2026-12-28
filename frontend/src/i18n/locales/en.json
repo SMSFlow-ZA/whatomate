@@ -2909,7 +2909,8 @@
     "historyTab": "History",
     "agentUnavailable": "The selected agent is unavailable to review. Ask a workspace administrator to check this macro.",
     "removeTargets": "Remove targets",
-    "removeTargetsHelp": "Stop applying response targets to this inbox. Conversation and case history will be retained."
+    "removeTargetsHelp": "Stop applying response targets to this inbox. Conversation and case history will be retained.",
+    "workloadTab": "Workload"
   },
   "inboxQueue": {
     "contacts": "Contacts",
@@ -3150,7 +3151,8 @@
       "paused": "Paused",
       "met": "Met",
       "unanswered": "Resolved without reply"
-    }
+    },
+    "defaultHelp": "These targets apply to new cases entering this inbox."
   },
   "inboxRefinement": {
     "visibilityLabel": "Visibility",
