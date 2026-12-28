@@ -2979,3 +2979,5 @@
     min-width: 44px;
   }
 }
+
+.inbox-ui :is(.inbox-notice-entry,.inbox-supervisor-notice-entry){display:inline-flex;align-items:center;min-height:44px;padding:0.5rem 0;text-decoration:underline;text-underline-offset:3px}

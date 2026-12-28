@@ -70,6 +70,7 @@ test("configures and reviews durable internal risk and breach notices without se
         await surface.evaluate(async (theme) => {
           document.documentElement.classList.remove("light", "dark");
           document.documentElement.classList.add(theme);
+document.documentElement.style.colorScheme=theme;
           await new Promise<void>((done) =>
             requestAnimationFrame(() => requestAnimationFrame(() => done())),
           );

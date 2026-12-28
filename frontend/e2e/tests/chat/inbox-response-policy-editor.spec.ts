@@ -86,6 +86,7 @@ test("edits prospective response policies and date exceptions without changing a
     await page.evaluate(async (theme) => {
       document.documentElement.classList.remove("light", "dark");
       document.documentElement.classList.add(theme);
+document.documentElement.style.colorScheme=theme;
       await new Promise<void>((done) =>
         requestAnimationFrame(() => requestAnimationFrame(() => done())),
       );
