@@ -148,6 +148,7 @@ export const navigationSections: NavSection[] = [
         // so the sidebar stays short. `children` is kept for permission fallback only.
         children: [
           { name: 'nav.general', path: '/settings', icon: Settings, permission: 'settings.general' },
+          { name: 'inboxRules.title', path: '/settings/inbox-workflows', icon: Settings, permission: 'settings.general' },
           { name: 'nav.accounts', path: '/settings/accounts', icon: Users, permission: 'accounts' },
           { name: 'nav.users', path: '/settings/users', icon: Users, permission: 'users' },
           { name: 'nav.teams', path: '/settings/teams', icon: Users, permission: 'teams' },
