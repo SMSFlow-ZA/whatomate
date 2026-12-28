@@ -21,3 +21,7 @@ function toggle(event:Event){onPopoverToggle(event);const shown=(event as Toggle
  <template v-if="dialog"><slot name="trigger" :trigger-props="triggerProps"/><Modal :open="open" @update:open="value=>open=value" @close="emit('close',$event)" :prevent-close="preventClose" :title="title" :description="description" :class="['inbox-ui',contentClass]" :style="mobile?sheetStyle:undefined" size="small"><slot/></Modal></template>
  <ot-dropdown v-else><slot name="trigger" :trigger-props="triggerProps"/><div :id="id" ref="panel" popover role="dialog" :aria-label="title" :class="['inbox-ui','inbox-responsive-popover',contentClass]" @toggle="toggle"><h3>{{title}}</h3><p v-if="description" class="inbox-caption">{{description}}</p><slot/></div></ot-dropdown>
 </template>
+<style scoped>
+/* Layout utilities must not override the browser's closed-popover state. */
+.inbox-responsive-popover:not(:popover-open) { display: none !important; }
+</style>
