@@ -13,9 +13,16 @@ test('reviews disabled rules and manual macros without enabling automatic replie
   const definitions: string[] = []
   async function capture(name: string) {
     if (!process.env.INBOX_CAPTURE) return
+    await expect(page.getByText('Settings saved', { exact: true })).toBeHidden()
     const viewport = page.viewportSize()
     await page.screenshot({ path: testInfo.outputPath(name + '-desktop.png'), animations: 'disabled' })
     await page.setViewportSize({ width: 390, height: 844 })
+    const macroLayout = page.locator('.inbox-macro-layout')
+    if (await macroLayout.count()) {
+      const list = await page.locator('.inbox-macro-list').boundingBox()
+      const review = await page.locator('.inbox-macro-review').boundingBox()
+      expect(list && review && review.y >= list.y + list.height).toBeTruthy()
+    }
     await page.screenshot({ path: testInfo.outputPath(name + '-mobile.png'), animations: 'disabled' })
     if (viewport) await page.setViewportSize(viewport)
   }
