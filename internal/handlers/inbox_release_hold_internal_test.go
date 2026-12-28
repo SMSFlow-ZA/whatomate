@@ -31,7 +31,7 @@ func TestInboxReleaseGlobalHoldPreservesPendingReply(t *testing.T) {
 			require.Equal(t, inboxRunPending, run.State)
 			require.Nil(t, run.SubmissionStartedAt)
 			var sent int64
-			require.NoError(t, db.Model(&models.Message{}).Where("direction=?", models.DirectionOutgoing).Count(&sent).Error)
+			require.NoError(t, db.Model(&models.Message{}).Where("organization_id=? AND direction=?", org.ID, models.DirectionOutgoing).Count(&sent).Error)
 			require.Zero(t, sent)
 		})
 	}

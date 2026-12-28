@@ -210,10 +210,7 @@ test('reviews recorded integration truth and cursor history without dispatching'
           operations.getByText('Succeeded', { exact: true }),
         ).toBeVisible()
         await expect(
-          operations.getByText(
-            'Successful result; output disposition not recorded',
-            { exact: true },
-          ),
+          operations.getByText('No output disposition recorded', { exact: true }).last(),
         ).toBeVisible()
         await expect(
           row.getByText('Remaining actions stopped', { exact: true }),
@@ -448,7 +445,7 @@ test('reviews recorded integration truth and cursor history without dispatching'
         const review = page.getByRole('dialog')
         await expect(
           review.getByRole('heading', {
-            name: 'Review stopping remaining actions',
+            name: 'Stop remaining actions?',
             exact: true,
           }),
         ).toBeFocused()

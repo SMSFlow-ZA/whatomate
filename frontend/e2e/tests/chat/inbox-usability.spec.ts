@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { expectCaseStatus } from '../../helpers/inbox-case-controls'
 import { ApiHelper } from '../../helpers/api'
 import { createTestScope } from '../../framework'
 
@@ -56,7 +57,7 @@ test('manages inbox settings with keyboard navigation, safe defaults and respons
       .first()
       .click()
     const ruleForm = page.locator('#inbox-workflow-editor')
-    await ruleForm.getByLabel('Workflow name').fill(scope.name('safe-rule'))
+    await ruleForm.getByLabel('Rule name').fill(scope.name('safe-rule'))
     await ruleForm
       .getByRole('combobox', { name: 'WhatsApp account', exact: true })
       .selectOption(account.id)
@@ -341,9 +342,7 @@ test('assigned agents can complete required case fields without rule administrat
     await page
       .getByRole('button', { name: 'Save and resolve', exact: true })
       .click()
-    await expect(
-      page.getByRole('combobox', { name: 'Case status', exact: true }),
-    ).toHaveValue('resolved')
+    await expectCaseStatus(page, 'resolved')
     expect(
       (await (await api.get('/api/inbox/automation')).json()).data.enabled,
     ).toBe(false)

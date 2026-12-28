@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { chooseCaseStatus } from '../../helpers/inbox-case-controls'
 import { ApiHelper } from '../../helpers/api'
 import { createTestScope } from '../../framework'
 import { inboxContrast } from '../../helpers/inbox-contrast'
@@ -84,7 +85,7 @@ test('reviews scope, selection, snooze, keyboard boundaries and configuration re
       })
       .check()
     await expect(
-      page.getByRole('button', { name: 'Review changes', exact: true }),
+      page.getByRole('button', { name: 'Bulk actions', exact: true }),
     ).toBeVisible()
     await page
       .getByRole('checkbox', {
@@ -96,9 +97,7 @@ test('reviews scope, selection, snooze, keyboard boundaries and configuration re
       .getByRole('button')
       .filter({ hasText: 'Review customer' })
       .click()
-    await page
-      .getByRole('combobox', { name: 'Case status', exact: true })
-      .selectOption('snoozed')
+    await chooseCaseStatus(page, 'snoozed')
     await page
       .getByRole('button', { name: 'Next working day', exact: true })
       .tap()

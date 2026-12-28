@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { Client } from 'pg'
 import { randomUUID } from 'node:crypto'
+import { expectCaseStatus } from '../../helpers/inbox-case-controls'
 import { ApiHelper } from '../../helpers/api'
 import { createTestScope } from '../../framework'
 import { inboxContrast } from '../../helpers/inbox-contrast'
@@ -154,9 +155,7 @@ test('reviews exact historical evidence, keyboard previews, resolution recovery 
     await page
       .getByRole('link', { name: 'Return to current case', exact: true })
       .click()
-    await expect(
-      page.getByRole('combobox', { name: 'Case status' }),
-    ).toHaveValue('open')
+    await expectCaseStatus(page, 'open')
     // Dismiss details so the composer remains the protected focus surface.
     await page.getByRole('button', { name: 'Contact Info' }).click()
     await page.getByRole('button', { name: 'Resolve', exact: true }).click()

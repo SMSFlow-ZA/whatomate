@@ -117,7 +117,7 @@ test('stops a held workflow with the feature disabled and retains its uncertain 
         review = page.getByRole('dialog')
         await expect(
           review.getByRole('heading', {
-            name: 'Review stopping remaining actions',
+            name: 'Stop remaining actions?',
             exact: true,
           }),
         ).toBeFocused()

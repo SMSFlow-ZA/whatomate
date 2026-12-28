@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { expectCaseStatus } from '../../helpers/inbox-case-controls'
 import { ApiHelper } from '../../helpers/api'
 import { createTestScope } from '../../framework'
 
@@ -179,7 +180,7 @@ test('runs the inbox support workflow on an isolated workspace', async ({
       )
       .toBe('paused')
     await page
-      .getByText('Response targets and deadlines', { exact: true })
+      .getByRole('button', { name: 'Response targets', exact: true })
       .click()
     await expect(
       page.getByLabel('Inbox workflow').getByText(/Resolution · Paused/),
@@ -196,9 +197,7 @@ test('runs the inbox support workflow on an isolated workspace', async ({
     await page
       .getByRole('button', { name: 'Save and resolve', exact: true })
       .click()
-    await expect(
-      page.getByRole('combobox', { name: 'Case status' }),
-    ).toHaveValue('resolved')
+    await expectCaseStatus(page, 'resolved')
     const archived = await api.put('/api/inbox/fields/' + field, {
       archive: true,
     })
@@ -248,9 +247,7 @@ test('runs the inbox support workflow on an isolated workspace', async ({
     await page.setViewportSize({ width: 390, height: 844 })
     await page.addInitScript(() => localStorage.setItem('color-mode', 'light'))
     await page.goto(chat, { waitUntil: 'domcontentloaded' })
-    await expect(
-      page.getByRole('combobox', { name: 'Case status' }),
-    ).toHaveValue('resolved')
+    await expectCaseStatus(page, 'resolved')
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(390)

@@ -106,23 +106,15 @@ test('configures approved integration actions with held dispatch and responsive 
       expect(geometry.actionTop).toBeGreaterThanOrEqual(
         geometry.proseBottom - 1,
       )
-      await tabs.getByRole('tab', { name: 'Integrations', exact: true }).focus()
+      const sections = page.getByRole('combobox', { name: 'Inbox workflows', exact: true })
+      await expect(sections).toBeVisible()
+      await sections.focus()
       await page.keyboard.press('End')
-      const last = tabs.getByRole('tab', {
-        name: 'Response targets',
-        exact: true,
-      })
-      await expect(last).toBeFocused()
-      await expect
-        .poll(() =>
-          last.evaluate((element) => {
-            const b = element.getBoundingClientRect(),
-              p = element.parentElement!.getBoundingClientRect()
-            return b.left >= p.left - 1 && b.right <= p.right + 1
-          }),
-        )
-        .toBe(true)
-      await tabs.getByRole('tab', { name: 'Integrations', exact: true }).click()
+      await expect(sections).toHaveValue('sla')
+      await expect(sections).toBeFocused()
+      await expect(page.getByRole('heading', { name: 'Response targets', exact: true })).toBeVisible()
+      await sections.selectOption('integrations')
+      await expect(page.getByRole('heading', { name: 'Integrations', exact: true })).toBeVisible()
     }
     await page.setViewportSize({ width: 1366, height: 900 })
     const newButton = page.getByRole('button', {

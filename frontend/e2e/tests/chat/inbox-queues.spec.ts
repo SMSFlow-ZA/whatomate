@@ -65,9 +65,8 @@ test('filters queues, saves a view, and reviews a bulk resolve', async ({
       await page
         .getByRole('checkbox', { name: 'Select case for ' + name })
         .check()
-    await page
-      .getByRole('button', { name: 'Review changes', exact: true })
-      .click()
+    await page.getByRole('button', { name: 'Bulk actions', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Resolve', exact: true }).click()
     await expect(
       page.getByText('Apply this change to 2 selected cases?'),
     ).toBeVisible()

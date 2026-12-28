@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { expectCaseStatus, chooseCaseStatus } from '../../helpers/inbox-case-controls'
 import { ApiHelper } from '../../helpers/api'
 import { createTestScope } from '../../framework'
 
@@ -38,12 +39,12 @@ test('starts, snoozes and resolves a case inside the chat thread', async ({
         encodeURIComponent(account.name),
     )
     await page.getByRole('button', { name: 'Start case' }).click()
-    const status = page.getByRole('combobox', { name: 'Case status' })
     const priority = page.getByRole('combobox', { name: 'Case priority' })
-    await expect(status).toHaveValue('open')
-    await priority.selectOption('urgent')
-    await expect(priority).toHaveValue('urgent')
-    await status.selectOption('snoozed')
+    await expectCaseStatus(page, 'open')
+    await priority.click()
+    await page.getByRole('option', { name: 'Urgent', exact: true }).click()
+    await expect(priority).toHaveText('Urgent')
+    await chooseCaseStatus(page, 'snoozed')
     const tomorrow = new Date(Date.now() + 48 * 60 * 60 * 1000)
     const localDate = new Date(
       tomorrow.getTime() - tomorrow.getTimezoneOffset() * 60_000,
@@ -52,24 +53,24 @@ test('starts, snoozes and resolves a case inside the chat thread', async ({
       .slice(0, 16)
     await page.getByLabel('Snooze until').fill(localDate)
     await page.getByRole('button', { name: 'Save', exact: true }).click()
-    await expect(status).toHaveValue('snoozed')
+    await expectCaseStatus(page, 'snoozed')
     if (process.env.INBOX_CAPTURE)
       await page.screenshot({
         path: testInfo.outputPath('inbox-case-desktop.png'),
       })
     await page.setViewportSize({ width: 390, height: 844 })
-    await status.selectOption('resolved')
+    await page.getByRole('button', { name: 'Resolve', exact: true }).click()
     await page
       .getByRole('dialog')
       .getByRole('button', { name: 'Resolve', exact: true })
       .click()
-    await expect(status).toHaveValue('resolved')
+    await expectCaseStatus(page, 'resolved')
     if (process.env.INBOX_CAPTURE)
       await page.screenshot({
         path: testInfo.outputPath('inbox-case-mobile.png'),
       })
-    await status.selectOption('open')
-    await expect(status).toHaveValue('open')
+    await page.getByRole('button', { name: 'Start new case', exact: true }).click()
+    await expectCaseStatus(page, 'open')
   } finally {
     await api.put('/api/inbox/workflows', { enabled: wasEnabled })
     await api.del('/api/contacts/' + contact.id)

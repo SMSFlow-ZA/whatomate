@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { Client } from 'pg'
 import { randomUUID } from 'node:crypto'
+import { expectCaseStatus } from '../../helpers/inbox-case-controls'
 import { ApiHelper } from '../../helpers/api'
 import { createTestScope } from '../../framework'
 import { inboxContrast } from '../../helpers/inbox-contrast'
@@ -170,20 +171,16 @@ test('qualifies queues, routing previews, required resolution, workload presets 
       .getByRole('button')
       .filter({ hasText: 'Example customer — order enquiry' })
       .click()
-    await expect(
-      page.getByRole('combobox', { name: 'Case status', exact: true }),
-    ).toHaveValue('open')
+    await expectCaseStatus(page, 'open')
     await page.keyboard.press('Control+Alt+m')
     await page
       .getByRole('dialog')
       .getByRole('button', { name: macro.name, exact: true })
       .click()
     await page.getByRole('button', { name: 'Apply macro', exact: true }).click()
-    await expect(
-      page.getByRole('combobox', { name: 'Case status', exact: true }),
-    ).toHaveValue('waiting_customer')
+    await expectCaseStatus(page, 'waiting_customer')
     await page
-      .getByText('Response targets and deadlines', { exact: true })
+      .getByRole('button', { name: 'Response targets', exact: true })
       .click()
     await expect(page.getByText(/Resolution · Paused/)).toBeVisible()
     const contrastEvidence: unknown[] = []
@@ -197,11 +194,9 @@ test('qualifies queues, routing previews, required resolution, workload presets 
       await expect(page.locator('html')).toHaveClass(
         new RegExp(theme === 'light' ? 'light' : 'dark'),
       )
-      await expect(
-        page.getByRole('combobox', { name: 'Case status', exact: true }),
-      ).toHaveValue('waiting_customer')
+      await expectCaseStatus(page, 'waiting_customer')
       await page
-        .getByText('Response targets and deadlines', { exact: true })
+        .getByRole('button', { name: 'Response targets', exact: true })
         .click()
       await expect
         .poll(() =>
@@ -242,9 +237,7 @@ test('qualifies queues, routing previews, required resolution, workload presets 
     await dialog
       .getByRole('button', { name: 'Save and resolve', exact: true })
       .click()
-    await expect(
-      page.getByRole('combobox', { name: 'Case status', exact: true }),
-    ).toHaveValue('resolved')
+    await expectCaseStatus(page, 'resolved')
     const after = (await (await api.get(thread)).json()).data.case
     expect(after.sla_policy_id).toBe(opened.sla_policy_id)
     await page.setViewportSize({ width: 1440, height: 1000 })
