@@ -56,7 +56,7 @@ test("live hints refresh scoped data and preserve an unfinished field edit", asy
       try {
         const frame = JSON.parse(String(event.payload));
         if (
-          frame.type === "inbox_change" ||
+          (frame.type === "inbox_state" && frame.payload?.state === "update") ||
           frame.data?.state === "update" ||
           frame.state === "update"
         )
@@ -128,6 +128,13 @@ test("live hints refresh scoped data and preserve an unfinished field edit", asy
     .getByRole("button", { name: "Cancel", exact: true })
     .click();
   await expect(input).toHaveValue("PEER UPDATE", { timeout: 10000 });
+  // Require a genuine fresh-ticket renewal past the original 30-second expiry.
+  await page.waitForFunction((since) => Date.now() - since > 31000, started, {
+    timeout: 35000,
+  });
+  expect((await api.put(thread, { priority: "urgent" })).ok()).toBe(true);
+  await expect(priority).toHaveValue("urgent", { timeout: 10000 });
+  expect(receivedHints).toBeGreaterThan(0);
   await page.context().setOffline(true);
   await expect(page.locator(".inbox-live-status").first()).toContainText(
     /Automatic refresh|Connecting updates/,

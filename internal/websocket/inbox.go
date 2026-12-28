@@ -104,3 +104,21 @@ func (h *Hub) DeliverInboxUpdate(ctx context.Context, update inboxlive.Update) {
 	close(jobs)
 	workers.Wait()
 }
+
+// Called only by the authenticated read loop. The native ticket validator keeps
+// the original identity fixed and enforces signature and expiry on each renewal.
+func (c *Client) renewInboxAuthentication(payload any) bool {
+	if !c.authenticated || c.inbox == nil || c.authFn == nil {
+		return false
+	}
+	data, err := json.Marshal(payload)
+	if err != nil {
+		return false
+	}
+	var value AuthPayload
+	if json.Unmarshal(data, &value) != nil || value.Token == "" {
+		return false
+	}
+	user, org, err := c.authFn(value.Token)
+	return err == nil && user == c.userID && org == c.organizationID
+}

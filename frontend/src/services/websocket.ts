@@ -91,6 +91,7 @@ interface WSMessage {
 
 class WebSocketService {
   private ws: WebSocket | null = null;
+  private inboxWatchRequest = 0;
   private isConnecting = false;
   private reconnectAttempts = 0;
   private reconnectDelay = 1000;
@@ -166,9 +167,9 @@ class WebSocketService {
         const isReconnection = this.hasConnectedBefore;
         this.isConnected = true;
         this.hasConnectedBefore = true;
-        inboxLive.connected((payload) =>
-          this.send({ type: "inbox_watch", payload }),
-        );
+        inboxLive.connected((payload) => {
+          void this.sendInboxWatch(socket, payload);
+        });
         this.reconnectAttempts = 0;
         this.startPing();
 
@@ -201,7 +202,30 @@ class WebSocketService {
     }
   }
 
+  private async sendInboxWatch(socket: WebSocket, payload: unknown) {
+    const request = ++this.inboxWatchRequest;
+    try {
+      const token = await this.getTokenFn?.();
+      if (
+        request !== this.inboxWatchRequest ||
+        this.ws !== socket ||
+        socket.readyState !== WebSocket.OPEN
+      )
+        return;
+      if (!token) {
+        socket.close();
+        return;
+      }
+      this.send({ type: "inbox_auth", payload: { token } });
+      this.send({ type: "inbox_watch", payload });
+    } catch {
+      if (request === this.inboxWatchRequest && this.ws === socket)
+        socket.close();
+    }
+  }
+
   disconnect() {
+    this.inboxWatchRequest++;
     inboxLive.disconnected();
     this.stopPing();
     this.removeLifecycleListeners(); // Drop wake listeners; connect() reinstalls on next login.
