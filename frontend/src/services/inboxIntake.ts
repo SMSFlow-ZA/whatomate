@@ -40,9 +40,9 @@ export const inboxIntake = {
     api.get<{
       data: { case_id: string; summaries: IntakeSummary[]; has_more: boolean };
     }>(
-      "/inbox/conversations/" +
+      "/inbox/accounts/" +
         encodeURIComponent(account) +
-        "/" +
+        "/contacts/" +
         encodeURIComponent(contact) +
         "/intake",
       { params: { case_id: caseId } },
