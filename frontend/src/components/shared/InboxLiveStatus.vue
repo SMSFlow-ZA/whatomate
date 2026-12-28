@@ -1,26 +1,31 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { Activity as Radio, RefreshCw, Clock as Clock3, Shield as ShieldAlert } from '@/lib/icons'
-import { useI18n } from 'vue-i18n'
-import type { InboxLiveState } from '@/services/inboxLive'
+import { computed } from "vue";
+import {
+  Activity as Radio,
+  RefreshCw,
+  Clock as Clock3,
+  Shield as ShieldAlert,
+} from "@/lib/icons";
+import { useI18n } from "vue-i18n";
+import type { InboxLiveState } from "@/services/inboxLive";
 const props = defineProps<{
-  state: InboxLiveState
-  pending?: boolean
-  compact?: boolean
-}>()
-const { t } = useI18n()
+  state: InboxLiveState;
+  pending?: boolean;
+  compact?: boolean;
+}>();
+const { t } = useI18n();
 const label = computed(() =>
-  t('inboxLive.' + (props.pending ? 'pending' : props.state)),
-)
+  t("inboxLive." + (props.pending ? "pending" : props.state)),
+);
 const icon = computed(() =>
   props.pending
     ? Clock3
-    : props.state === 'live'
+    : props.state === "live"
       ? Radio
-      : props.state === 'denied'
+      : props.state === "denied"
         ? ShieldAlert
         : RefreshCw,
-)
+);
 </script>
 <template>
   <span
@@ -35,6 +40,6 @@ const icon = computed(() =>
     <span :class="{ 'sr-only': compact && state === 'live' && !pending }">{{
       label
     }}</span>
-    <span class="sr-only">{{ t('inboxLive.help') }}</span>
+    <span class="sr-only">{{ t("inboxLive.help") }}</span>
   </span>
 </template>

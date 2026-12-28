@@ -24,10 +24,15 @@ test('reviews consent-based intake mapping without enabling collection or sends'
   await form.getByLabel('Description',{exact:true}).fill('Collect an agreed reference before human handoff.')
   await form.getByRole('button',{name:'Add answer mapping',exact:true}).click()
   await form.getByLabel('Answer 1 — input name',{exact:true}).fill('answer')
-  await form.getByLabel('Answer 1 — destination field',{exact:true}).selectOption(field.id)
+  expect(field.id).toMatch(/^[0-9a-f-]{36}$/)
+  await form.getByRole('combobox',{name:'Answer 1 — destination field',exact:true}).selectOption(field.id)
   for(const width of [1366,390]) for(const theme of ['light','dark']){
     await page.setViewportSize({width,height:width===390?844:1000})
-    await page.evaluate(value=>document.documentElement.dataset.theme=value,theme)
+    await page.evaluate(async value=>{
+      document.documentElement.style.colorScheme=value
+      await new Promise<void>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
+      for(const animation of document.getAnimations()) if(Number.isFinite(animation.effect?.getComputedTiming().endTime)) try{animation.finish()}catch{}
+    },theme)
     await expect(form).toBeVisible()
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true)
     expect((await inboxContrast(page)).filter(row=>row.ratio+.02<row.minimum)).toEqual([])
@@ -43,8 +48,8 @@ test('reviews consent-based intake mapping without enabling collection or sends'
   await page.getByRole('button',{name:'Edit',exact:true}).click()
   await page.getByLabel('Name',{exact:true}).fill('Unsaved mapping edit')
   await page.getByRole('button',{name:'Back to guided intake',exact:true}).click()
-  await expect(page.getByRole('alertdialog')).toBeVisible()
-  await page.getByRole('alertdialog').getByRole('button',{name:/Keep editing|Stay/}).click()
+  await expect(page.locator('dialog[open][role=alertdialog]')).toBeVisible()
+  await page.locator('dialog[open][role=alertdialog]').getByRole('button',{name:/Keep editing|Stay/}).click()
   await expect(page.getByLabel('Name',{exact:true})).toHaveValue('Unsaved mapping edit')
   expect((await(await api.get('/api/inbox/automation')).json()).data).toEqual(before)
 })

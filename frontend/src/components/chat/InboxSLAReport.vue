@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import {useInboxLive} from '@/composables/useInboxLive'
-import InboxLiveStatus from '@/components/shared/InboxLiveStatus.vue'
+import { useInboxLive } from "@/composables/useInboxLive";
+import InboxLiveStatus from "@/components/shared/InboxLiveStatus.vue";
 import { isInboxAccessFailure } from "@/lib/inboxAccess";
 import { Clock, Settings2 } from "@/lib/icons";
 import { useAuthStore } from "@/stores/auth";
@@ -127,37 +127,37 @@ onUnmounted(() => {
 });
 const live = useInboxLive(
   () => ({
-    kind: 'supervisor',
+    kind: "supervisor",
     account_id: account.value || undefined,
     team_id: team.value || undefined,
   }),
   {
-    active: () => available.value && section.value === 'live',
+    active: () => available.value && section.value === "live",
     context: () => JSON.stringify([account.value, team.value]),
     blocked: () => loading.value,
     refresh: load,
     clear: () => {
-      sequence++
-      rows.value = []
-      offset.value = 0
-      summary.value = { total: 0, breached: 0, at_risk: 0 }
-      lastUpdated.value = ''
-      hasSnapshot.value = false
-      hasMore.value = false
-      loading.value = false
+      sequence++;
+      rows.value = [];
+      offset.value = 0;
+      summary.value = { total: 0, breached: 0, at_risk: 0 };
+      lastUpdated.value = "";
+      hasSnapshot.value = false;
+      hasMore.value = false;
+      loading.value = false;
     },
     denied: () => {
-      sequence++
-      rows.value = []
-      summary.value = { total: 0, breached: 0, at_risk: 0 }
-      lastUpdated.value = ''
-      hasSnapshot.value = false
-      hasMore.value = false
-      loading.value = false
-      failed.value = true
+      sequence++;
+      rows.value = [];
+      summary.value = { total: 0, breached: 0, at_risk: 0 };
+      lastUpdated.value = "";
+      hasSnapshot.value = false;
+      hasMore.value = false;
+      loading.value = false;
+      failed.value = true;
     },
   },
-)
+);
 </script>
 
 <template>
@@ -202,7 +202,11 @@ const live = useInboxLive(
         { value: 'history', label: t('inboxQuality.historicalTargets') },
       ]"
     />
-    <div v-if="section === 'live'" class="inbox-report-freshness mb-4"><InboxLiveStatus :state="live.state.value" :pending="live.pending.value" />
+    <div v-if="section === 'live'" class="inbox-report-freshness mb-4">
+      <InboxLiveStatus
+        :state="live.state.value"
+        :pending="live.pending.value"
+      />
       <p v-if="lastUpdated" class="inbox-caption" role="status">
         {{ t("inboxQuality.lastUpdated", { time: lastUpdated }) }}
       </p>

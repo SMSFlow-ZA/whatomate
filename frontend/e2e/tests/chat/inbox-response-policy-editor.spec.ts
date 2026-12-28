@@ -28,7 +28,8 @@ test("edits prospective response policies and date exceptions without changing a
     return (await response.json()).data;
   };
   const scope = createTestScope("response-editor");
-  const { api } = await createInboxTestContext(request, scope);
+  const { api, admin } = await createInboxTestContext(request, scope);
+  await api.login(admin.email, admin.password);
   const enabled = (await data(await api.get("/api/inbox/workflows"))).enabled;
   await data(await api.put("/api/inbox/workflows", { enabled: true }));
   const automation = await data(await api.get("/api/inbox/automation"));
@@ -85,6 +86,7 @@ test("edits prospective response policies and date exceptions without changing a
     await page.evaluate(async (theme) => {
       document.documentElement.classList.remove("light", "dark");
       document.documentElement.classList.add(theme);
+document.documentElement.style.colorScheme=theme;
       await new Promise<void>((done) =>
         requestAnimationFrame(() => requestAnimationFrame(() => done())),
       );
@@ -274,7 +276,7 @@ test("edits prospective response policies and date exceptions without changing a
           height: width === 390 ? 844 : 1000,
         });
         await setTheme(theme);
-        await expect(page.locator(".inbox-ui").last()).toBeVisible();
+        await expect(page.locator(".inbox-ui:visible").last()).toBeVisible();
         expect(
           await page.evaluate(
             () => document.documentElement.scrollWidth <= innerWidth + 1,
@@ -539,6 +541,7 @@ test("edits prospective response policies and date exceptions without changing a
       automation,
     );
   } finally {
+    await api.login(admin.email, admin.password);
     for (let i = 0; i < 4; i++) {
       const response = await api.get(base);
       if (!response.ok()) break;

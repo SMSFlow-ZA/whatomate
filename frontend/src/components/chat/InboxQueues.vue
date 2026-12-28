@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import {useInboxLive} from '@/composables/useInboxLive'
-import InboxLiveStatus from '@/components/shared/InboxLiveStatus.vue'
-import Modal from '@/components/oat/Modal.vue'
-import { useId as useInboxPopoverId } from 'vue'
-import InboxAgentSelect from '@/components/shared/InboxAgentSelect.vue'
-import InboxFilterSummary from './InboxFilterSummary.vue'
+import { useInboxLive } from "@/composables/useInboxLive";
+import InboxLiveStatus from "@/components/shared/InboxLiveStatus.vue";
+import Modal from "@/components/oat/Modal.vue";
+import { useId as useInboxPopoverId } from "vue";
+import InboxAgentSelect from "@/components/shared/InboxAgentSelect.vue";
+import InboxFilterSummary from "./InboxFilterSummary.vue";
 import {
   Bell,
   Filter,
@@ -16,22 +16,22 @@ import {
   Trash2,
   ChevronDown,
   X,
-} from '@/lib/icons'
-import InboxFieldMatchers from './InboxFieldMatchers.vue'
-import InboxConditionBuilder from './InboxConditionBuilder.vue'
-import InboxSLAIndicators from './InboxSLAIndicators.vue'
-import InboxQueueDates from './InboxQueueDates.vue'
-import InboxAppliedDates from './InboxAppliedDates.vue'
-import InboxResponsivePanel from '@/components/shared/InboxResponsivePanel.vue'
-import InboxCaseBadge from './InboxCaseBadge.vue'
-import { reflectCaseUpdate } from '@/lib/inboxPresentation'
-import { useInboxDialogFocus } from '@/composables/useInboxDialogFocus'
+} from "@/lib/icons";
+import InboxFieldMatchers from "./InboxFieldMatchers.vue";
+import InboxConditionBuilder from "./InboxConditionBuilder.vue";
+import InboxSLAIndicators from "./InboxSLAIndicators.vue";
+import InboxQueueDates from "./InboxQueueDates.vue";
+import InboxAppliedDates from "./InboxAppliedDates.vue";
+import InboxResponsivePanel from "@/components/shared/InboxResponsivePanel.vue";
+import InboxCaseBadge from "./InboxCaseBadge.vue";
+import { reflectCaseUpdate } from "@/lib/inboxPresentation";
+import { useInboxDialogFocus } from "@/composables/useInboxDialogFocus";
 import {
   inboxDateKeys,
   inboxQueueOrders,
   readInboxDiscovery,
-} from '@/lib/inboxDiscovery'
-import { useInboxQueuePage } from '@/composables/useInboxQueuePage'
+} from "@/lib/inboxDiscovery";
+import { useInboxQueuePage } from "@/composables/useInboxQueuePage";
 import {
   computed,
   nextTick,
@@ -40,9 +40,9 @@ import {
   ref,
   useId,
   watch,
-} from 'vue'
-import { useI18n } from 'vue-i18n'
-import { accountsService, tagsService, usersService } from '@/services/api'
+} from "vue";
+import { useI18n } from "vue-i18n";
+import { accountsService, tagsService, usersService } from "@/services/api";
 import {
   inboxService,
   type BulkInboxAction,
@@ -55,75 +55,77 @@ import {
   type SavedInboxView,
   type InboxQueueDiscovery,
   type InboxCase,
-} from '@/services/inbox'
-import { useAuthStore } from '@/stores/auth'
-import { useTeamsStore } from '@/stores/teams'
-import { toast } from '@/lib/toast'
-import { isHttpError } from '@/lib/http'
+} from "@/services/inbox";
+import { useAuthStore } from "@/stores/auth";
+import { useTeamsStore } from "@/stores/teams";
+import { toast } from "@/lib/toast";
+import { isHttpError } from "@/lib/http";
 
 const props = defineProps<{
-  contextKey?: string
-  active: boolean
-  selectedContact?: string
-  selectedAccount?: string
-  selectedCase?: string
-  caseUpdate?: InboxCase
-}>()
-const teamsStore = useTeamsStore()
-const lookupFailed = ref(false)
-let lookupsLoaded = false
-const emit = defineEmits<{ open: [row: QueueCase]; changed: [] }>()
-const { t } = useI18n()
-const auth = useAuthStore()
+  contextKey?: string;
+  active: boolean;
+  selectedContact?: string;
+  selectedAccount?: string;
+  selectedCase?: string;
+  caseUpdate?: InboxCase;
+}>();
+const teamsStore = useTeamsStore();
+const lookupFailed = ref(false);
+let lookupsLoaded = false;
+const emit = defineEmits<{ open: [row: QueueCase]; changed: [] }>();
+const { t } = useI18n();
+const auth = useAuthStore();
 const root = ref<HTMLElement>(),
-  queueID = useId()
-const filters = ref<InboxFilters>({ tags: [], queue: 'mine' })
-const discovery = ref<InboxQueueDiscovery>({ order: 'priority_waiting' })
-const navigationReset = ref(false)
-const views = ref<SavedInboxView[]>([])
-const publishTeams = ref<{ id: string; name: string }[]>([])
-const accounts = ref<{ id: string; name: string }[]>([])
-const teams = ref<{ id: string; name: string }[]>([])
-const agents = ref<{ id: string; full_name: string }[]>([])
-const tags = ref<{ name: string }[]>([])
-const selected = ref<string[]>([])
-const results = ref<Record<string, BulkInboxResult | 'unconfirmed'>>({})
-const resultContacts = ref<Record<string, string>>({})
-const resultRows = ref<Record<string, QueueCase>>({})
-const editingView = ref(false)
+  queueID = useId();
+const filters = ref<InboxFilters>({ tags: [], queue: "mine" });
+const discovery = ref<InboxQueueDiscovery>({ order: "priority_waiting" });
+const navigationReset = ref(false);
+const views = ref<SavedInboxView[]>([]);
+const publishTeams = ref<{ id: string; name: string }[]>([]);
+const accounts = ref<{ id: string; name: string }[]>([]);
+const teams = ref<{ id: string; name: string }[]>([]);
+const agents = ref<{ id: string; full_name: string }[]>([]);
+const tags = ref<{ name: string }[]>([]);
+const selected = ref<string[]>([]);
+const results = ref<Record<string, BulkInboxResult | "unconfirmed">>({});
+const resultContacts = ref<Record<string, string>>({});
+const resultRows = ref<Record<string, QueueCase>>({});
+const editingView = ref(false);
 const currentView = computed(() =>
   views.value.find((view) => view.id === activeView.value),
-)
+);
 const storageKey = computed(() =>
-  props.contextKey ? 'inbox-navigation:' + props.contextKey : '',
-)
+  props.contextKey ? "inbox-navigation:" + props.contextKey : "",
+);
 function restoreNavigation() {
   try {
-    const raw = storageKey.value ? localStorage.getItem(storageKey.value) : null
-    const state = raw ? JSON.parse(raw) : null
+    const raw = storageKey.value
+      ? localStorage.getItem(storageKey.value)
+      : null;
+    const state = raw ? JSON.parse(raw) : null;
     filters.value =
       state?.filters &&
-      typeof state.filters === 'object' &&
+      typeof state.filters === "object" &&
       !Array.isArray(state.filters)
         ? state.filters
-        : { tags: [], queue: 'mine' }
-    activeView.value = typeof state?.view === 'string' ? state.view : ''
-    const loaded = readInboxDiscovery(state?.discovery)
-    discovery.value = loaded ?? { order: 'priority_waiting' }
-    navigationReset.value = !loaded
-    if (!loaded) activeView.value = ''
+        : { tags: [], queue: "mine" };
+    activeView.value = typeof state?.view === "string" ? state.view : "";
+    const loaded = readInboxDiscovery(state?.discovery);
+    discovery.value = loaded ?? { order: "priority_waiting" };
+    navigationReset.value = !loaded;
+    if (!loaded) activeView.value = "";
   } catch {
-    filters.value = { tags: [], queue: 'mine' }
-    discovery.value = { order: 'priority_waiting' }
-    activeView.value = ''
-    navigationReset.value = true
+    filters.value = { tags: [], queue: "mine" };
+    discovery.value = { order: "priority_waiting" };
+    activeView.value = "";
+    navigationReset.value = true;
   }
 }
-const saving = ref(false)
-const viewName = ref('')
-const viewTeam = ref('')
-const activeView = ref('')
-restoreNavigation()
+const saving = ref(false);
+const viewName = ref("");
+const viewTeam = ref("");
+const activeView = ref("");
+restoreNavigation();
 const queueContext = () =>
   JSON.stringify([
     props.contextKey,
@@ -131,7 +133,7 @@ const queueContext = () =>
     selectedFilters(),
     discovery.value,
     activeView.value,
-  ])
+  ]);
 const pager = useInboxQueuePage(queueContext, async (cursor, revision) => {
   const response = await inboxService.queue(
     selectedFilters(),
@@ -141,48 +143,48 @@ const pager = useInboxQueuePage(queueContext, async (cursor, revision) => {
     { ...discovery.value },
     cursor,
     revision,
-  )
-  return response.data.data
-})
-const { rows, counts, loading, failed, hasMore } = pager
-const offset = computed(() => pager.position.value * 50)
+  );
+  return response.data.data;
+});
+const { rows, counts, loading, failed, hasMore } = pager;
+const offset = computed(() => pager.position.value * 50);
 const updatedAt = computed(() =>
   pager.updatedAt.value
     ? new Date(pager.updatedAt.value).toLocaleTimeString()
-    : '',
-)
+    : "",
+);
 const dateCount = computed(
   () => inboxDateKeys.filter((key) => discovery.value[key]).length,
-)
-const action = ref<BulkInboxAction>('resolve')
-const actionValue = ref('')
-const overrideReason = ref('')
-const reviewing = ref(false)
-const resultsOpen = ref(false)
-const filtersOpen = ref(false)
-const viewsOpen = ref(false)
-const bulkMenuOpen = ref(false)
-const caseUpdates = ref<Record<string, InboxCase>>({})
-const restoreBulkFocus = useInboxDialogFocus(reviewing)
-const restoreResultsFocus = useInboxDialogFocus(resultsOpen)
+);
+const action = ref<BulkInboxAction>("resolve");
+const actionValue = ref("");
+const overrideReason = ref("");
+const reviewing = ref(false);
+const resultsOpen = ref(false);
+const filtersOpen = ref(false);
+const viewsOpen = ref(false);
+const bulkMenuOpen = ref(false);
+const caseUpdates = ref<Record<string, InboxCase>>({});
+const restoreBulkFocus = useInboxDialogFocus(reviewing);
+const restoreResultsFocus = useInboxDialogFocus(resultsOpen);
 const displayRows = computed(() =>
   rows.value.map((row) => reflectCaseUpdate(row, caseUpdates.value[row.id])),
-)
+);
 const updatedCount = computed(
   () =>
-    Object.values(results.value).filter((value) => value === 'updated').length,
-)
-const resultCount = computed(() => Object.keys(results.value).length)
+    Object.values(results.value).filter((value) => value === "updated").length,
+);
+const resultCount = computed(() => Object.keys(results.value).length);
 const viewVisibility = computed({
-  get: () => (viewTeam.value ? 'team' : 'personal'),
+  get: () => (viewTeam.value ? "team" : "personal"),
   set: (value) => {
-    viewTeam.value = value === 'team' ? (publishTeams.value[0]?.id ?? '') : ''
+    viewTeam.value = value === "team" ? (publishTeams.value[0]?.id ?? "") : "";
   },
-})
+});
 function newView() {
-  editingView.value = false
-  viewName.value = ''
-  viewTeam.value = ''
+  editingView.value = false;
+  viewName.value = "";
+  viewTeam.value = "";
 }
 function reviewBulk(value: BulkInboxAction) {
   if (
@@ -191,148 +193,148 @@ function reviewBulk(value: BulkInboxAction) {
     !selectedCases.value.length ||
     pager.changed.value ||
     pager.denied.value ||
-    (value !== 'resolve' && (!canAssignOrTag.value || lookupFailed.value))
+    (value !== "resolve" && (!canAssignOrTag.value || lookupFailed.value))
   )
-    return
-  resetBulkReview()
-  bulkMenuOpen.value = false
-  action.value = value
-  reviewing.value = true
+    return;
+  resetBulkReview();
+  bulkMenuOpen.value = false;
+  action.value = value;
+  reviewing.value = true;
 }
 function openResultCase(id: string) {
-  const row = resultRows.value[id]
-  if (!row) return
-  resultsOpen.value = false
-  emit('open', row)
+  const row = resultRows.value[id];
+  if (!row) return;
+  resultsOpen.value = false;
+  emit("open", row);
 }
 watch(
   () => props.caseUpdate,
   (value) => {
-    if (!value) return
-    const row = rows.value.find((row) => row.id === value.id)
-    if (!row || reflectCaseUpdate(row, value) === row) return
-    const previous = caseUpdates.value[value.id]
-    if (previous && previous.version > value.version) return
-    caseUpdates.value = { ...caseUpdates.value, [value.id]: value }
-    pager.changed.value = true
+    if (!value) return;
+    const row = rows.value.find((row) => row.id === value.id);
+    if (!row || reflectCaseUpdate(row, value) === row) return;
+    const previous = caseUpdates.value[value.id];
+    if (previous && previous.version > value.version) return;
+    caseUpdates.value = { ...caseUpdates.value, [value.id]: value };
+    pager.changed.value = true;
   },
-)
+);
 function resetBulkReview() {
-  actionValue.value = ''
-  reviewing.value = false
+  actionValue.value = "";
+  reviewing.value = false;
 }
 const queues: InboxQueue[] = [
-  '',
-  'mine',
-  'unassigned',
-  'awaiting_reply',
-  'follow_ups',
-]
+  "",
+  "mine",
+  "unassigned",
+  "awaiting_reply",
+  "follow_ups",
+];
 const statuses: CaseStatus[] = [
-  'open',
-  'pending',
-  'waiting_customer',
-  'snoozed',
-  'resolved',
-]
-const priorities: CasePriority[] = ['low', 'normal', 'high', 'urgent']
-const canEdit = computed(() => auth.hasPermission('chat', 'write'))
-const canAssignOrTag = computed(() => auth.hasPermission('contacts', 'write'))
+  "open",
+  "pending",
+  "waiting_customer",
+  "snoozed",
+  "resolved",
+];
+const priorities: CasePriority[] = ["low", "normal", "high", "urgent"];
+const canEdit = computed(() => auth.hasPermission("chat", "write"));
+const canAssignOrTag = computed(() => auth.hasPermission("contacts", "write"));
 const filterCount = computed(
   () =>
     [
-      'account_id',
-      'team_id',
-      'assignee_id',
-      'status',
-      'priority',
-      'search',
+      "account_id",
+      "team_id",
+      "assignee_id",
+      "status",
+      "priority",
+      "search",
     ].filter((key) => !!filters.value[key as keyof InboxFilters]).length +
     (filters.value.tags?.length ?? 0) +
     (filters.value.fields?.length ?? 0) +
     (filters.value.predicates?.length ?? 0) +
     dateCount.value,
-)
+);
 type RemovableFilter = {
   key:
-    | 'account_id'
-    | 'team_id'
-    | 'assignee_id'
-    | 'status'
-    | 'priority'
-    | 'search'
-    | 'tags'
-  label: string
-  value: string
-}
+    | "account_id"
+    | "team_id"
+    | "assignee_id"
+    | "status"
+    | "priority"
+    | "search"
+    | "tags";
+  label: string;
+  value: string;
+};
 const removableFilters = computed(() => {
-  const entries: RemovableFilter[] = []
+  const entries: RemovableFilter[] = [];
   for (const key of [
-    'account_id',
-    'team_id',
-    'assignee_id',
-    'status',
-    'priority',
-    'search',
+    "account_id",
+    "team_id",
+    "assignee_id",
+    "status",
+    "priority",
+    "search",
   ] as const) {
-    const value = filters.value[key]
-    if (!value) continue
+    const value = filters.value[key];
+    if (!value) continue;
     const label =
-      key === 'account_id'
+      key === "account_id"
         ? accounts.value.find((a) => a.id === value)?.name
-        : key === 'team_id'
+        : key === "team_id"
           ? teams.value.find((a) => a.id === value)?.name
-          : key === 'assignee_id'
+          : key === "assignee_id"
             ? agents.value.find((a) => a.id === value)?.full_name
-            : key === 'status' || key === 'priority'
-              ? t('inboxWorkflow.' + key + '.' + value)
-              : value
+            : key === "status" || key === "priority"
+              ? t("inboxWorkflow." + key + "." + value)
+              : value;
     entries.push({
       key,
       value,
-      label: label || t('inboxReview.unavailableScope'),
-    })
+      label: label || t("inboxReview.unavailableScope"),
+    });
   }
   for (const tag of filters.value.tags ?? [])
-    entries.push({ key: 'tags', value: tag, label: tag })
-  return entries
-})
+    entries.push({ key: "tags", value: tag, label: tag });
+  return entries;
+});
 function removeFilter(entry: RemovableFilter) {
-  activeView.value = ''
-  if (entry.key === 'tags')
+  activeView.value = "";
+  if (entry.key === "tags")
     filters.value.tags = (filters.value.tags ?? []).filter(
       (tag) => tag !== entry.value,
-    )
-  else filters.value[entry.key] = undefined
+    );
+  else filters.value[entry.key] = undefined;
 }
 const selectable = computed(() =>
-  displayRows.value.filter((row) => row.status !== 'resolved'),
-)
+  displayRows.value.filter((row) => row.status !== "resolved"),
+);
 const pageSelected = computed(
   () =>
     !!selectable.value.length &&
     selectable.value.every((row) => selected.value.includes(row.id)),
-)
+);
 function selectPage() {
   selected.value = pageSelected.value
     ? []
-    : selectable.value.map((row) => row.id)
+    : selectable.value.map((row) => row.id);
 }
 function clearFilters() {
-  activeView.value = ''
-  filters.value = { tags: [], queue: filters.value.queue }
-  discovery.value = { order: discovery.value.order }
+  activeView.value = "";
+  filters.value = { tags: [], queue: filters.value.queue };
+  discovery.value = { order: discovery.value.order };
 }
 function resetDiscovery() {
-  discovery.value = { order: 'priority_waiting' }
-  activeView.value = ''
-  navigationReset.value = false
+  discovery.value = { order: "priority_waiting" };
+  activeView.value = "";
+  navigationReset.value = false;
 }
-const clock = ref(Date.now())
+const clock = ref(Date.now());
 const ageTimer = setInterval(() => {
-  clock.value = Date.now()
-}, 30000)
-onUnmounted(() => clearInterval(ageTimer))
+  clock.value = Date.now();
+}, 30000);
+onUnmounted(() => clearInterval(ageTimer));
 function waitingAge(row: QueueCase) {
   const since =
     row.next_reply_from ??
@@ -340,110 +342,109 @@ function waitingAge(row: QueueCase) {
       ? row.last_inbound_at
         ? row.opened_at
         : undefined
-      : undefined)
-  if (!since || row.status === 'resolved') return ''
+      : undefined);
+  if (!since || row.status === "resolved") return "";
   const minutes = Math.max(
     0,
     Math.floor((clock.value - Date.parse(since)) / 60000),
-  )
-  return t('inboxReview.waitingAge', {
-    age: new Intl.RelativeTimeFormat(undefined, { numeric: 'always' }).format(
+  );
+  return t("inboxReview.waitingAge", {
+    age: new Intl.RelativeTimeFormat(undefined, { numeric: "always" }).format(
       -Math.max(
         1,
         Math.floor(minutes / (minutes >= 1440 ? 1440 : minutes >= 60 ? 60 : 1)),
       ),
-      minutes >= 1440 ? 'day' : minutes >= 60 ? 'hour' : 'minute',
+      minutes >= 1440 ? "day" : minutes >= 60 ? "hour" : "minute",
     ),
-  })
+  });
 }
 const selectedCases = computed(() =>
   displayRows.value.filter(
-    (row) => row.status !== 'resolved' && selected.value.includes(row.id),
+    (row) => row.status !== "resolved" && selected.value.includes(row.id),
   ),
-)
+);
 const actionReady = computed(
   () =>
     canEdit.value &&
-    (action.value === 'resolve' ||
+    (action.value === "resolve" ||
       (canAssignOrTag.value && !lookupFailed.value)) &&
     selectedCases.value.length > 0 &&
     !pager.changed.value &&
     !pager.denied.value &&
-    (action.value === 'resolve' || actionValue.value !== ''),
-)
-let viewGeneration = 0
-let lookupGeneration = 0
-let mutationGeneration = 0
-let searchTimer: ReturnType<typeof setTimeout> | undefined
+    (action.value === "resolve" || actionValue.value !== ""),
+);
+let viewGeneration = 0;
+let lookupGeneration = 0;
+let mutationGeneration = 0;
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
 let lastFilterShape = JSON.stringify([
   { ...filters.value, search: undefined },
   discovery.value,
   activeView.value,
-])
+]);
 
 function isCurrent(row: QueueCase) {
   return (
     (!props.selectedCase || row.id === props.selectedCase) &&
     row.contact_id === props.selectedContact &&
     (!props.selectedAccount || row.account_id === props.selectedAccount)
-  )
+  );
 }
 
 function selectedFilters() {
   return Object.fromEntries(
     Object.entries(filters.value).filter(([, value]) => value),
-  ) as InboxFilters
+  ) as InboxFilters;
 }
 
 async function refresh() {
-  if (!props.active || document.visibilityState !== 'visible') return
-  selected.value = []
-  reviewing.value = false
-  await pager.refresh()
+  if (!props.active || document.visibilityState !== "visible") return;
+  selected.value = [];
+  reviewing.value = false;
+  await pager.refresh();
 }
 async function refreshFromStart() {
-  await refresh()
+  await refresh();
   if (!failed.value && !pager.changed.value && !pager.denied.value)
     await nextTick(() =>
       root.value
-        ?.querySelector<HTMLButtonElement>('[data-queue-refresh]')
+        ?.querySelector<HTMLButtonElement>("[data-queue-refresh]")
         ?.focus(),
-    )
+    );
 }
 function poll() {
   if (
     !props.active ||
-    document.visibilityState !== 'visible' ||
+    document.visibilityState !== "visible" ||
     loading.value ||
     reviewing.value ||
     saving.value ||
     selected.value.length
   )
-    return
-  return pager.poll()
+    return;
+  return pager.poll();
 }
-
 
 async function refreshViews() {
   const request = ++viewGeneration,
-    context = props.contextKey
+    context = props.contextKey;
   try {
-    const response = (await inboxService.views()).data.data
-    if (request !== viewGeneration || context !== props.contextKey) return
-    views.value = response.views
-    publishTeams.value = response.publish_teams ?? []
+    const response = (await inboxService.views()).data.data;
+    if (request !== viewGeneration || context !== props.contextKey) return;
+    views.value = response.views;
+    publishTeams.value = response.publish_teams ?? [];
     if (
       activeView.value &&
       !views.value.some((view) => view.id === activeView.value)
     ) {
-      activeView.value = ''
-      filters.value = { tags: [], queue: 'mine' }
-      discovery.value = { order: 'priority_waiting' }
-      navigationReset.value = true
+      activeView.value = "";
+      filters.value = { tags: [], queue: "mine" };
+      discovery.value = { order: "priority_waiting" };
+      navigationReset.value = true;
     }
   } catch {
-    if (request !== viewGeneration || context !== props.contextKey) return
-    toast.error(t('inboxQueue.loadViewsError'))
+    if (request !== viewGeneration || context !== props.contextKey) return;
+    toast.error(t("inboxQueue.loadViewsError"));
   }
 }
 
@@ -459,202 +460,202 @@ watch(
             view: activeView.value,
             discovery: discovery.value,
           }),
-        )
+        );
       } catch {
         /* Storage can be disabled by the browser. */
       }
-    selected.value = []
-    resultsOpen.value = false
-    reviewing.value = false
-    results.value = {}
-    resultRows.value = {}
-    resultContacts.value = {}
-    mutationGeneration++
-    saving.value = false
-    reviewing.value = false
-    pager.reset()
-    clearTimeout(searchTimer)
+    selected.value = [];
+    resultsOpen.value = false;
+    reviewing.value = false;
+    results.value = {};
+    resultRows.value = {};
+    resultContacts.value = {};
+    mutationGeneration++;
+    saving.value = false;
+    reviewing.value = false;
+    pager.reset();
+    clearTimeout(searchTimer);
     const shape = JSON.stringify([
       { ...filters.value, search: undefined },
       discovery.value,
       activeView.value,
-    ])
-    const searching = shape === lastFilterShape && !!filters.value.search
-    lastFilterShape = shape
+    ]);
+    const searching = shape === lastFilterShape && !!filters.value.search;
+    lastFilterShape = shape;
     if (searching) {
-      loading.value = true
-      searchTimer = setTimeout(() => void refresh(), 250)
-    } else void refresh()
+      loading.value = true;
+      searchTimer = setTimeout(() => void refresh(), 250);
+    } else void refresh();
   },
   { deep: true },
-)
+);
 
 async function loadLookups() {
   const request = ++lookupGeneration,
-    context = props.contextKey
-  lookupFailed.value = false
+    context = props.contextKey;
+  lookupFailed.value = false;
   const results = await Promise.allSettled([
     accountsService.list(),
     teamsStore.fetchTeams({ limit: 100 }),
-    auth.hasPermission('users', 'read')
+    auth.hasPermission("users", "read")
       ? usersService.list({ limit: 100 })
       : Promise.resolve({ data: { data: { users: [] } } }),
-    auth.hasPermission('tags', 'read')
+    auth.hasPermission("tags", "read")
       ? tagsService.list({ limit: 100 })
       : Promise.resolve({ data: { data: { tags: [] } } }),
-  ])
-  if (request !== lookupGeneration || context !== props.contextKey) return
-  if (results[0].status === 'fulfilled')
-    accounts.value = results[0].value.data.data?.accounts ?? []
-  if (results[1].status === 'fulfilled') teams.value = results[1].value.teams
-  if (results[2].status === 'fulfilled')
-    agents.value = results[2].value.data.data?.users ?? []
-  if (results[3].status === 'fulfilled')
+  ]);
+  if (request !== lookupGeneration || context !== props.contextKey) return;
+  if (results[0].status === "fulfilled")
+    accounts.value = results[0].value.data.data?.accounts ?? [];
+  if (results[1].status === "fulfilled") teams.value = results[1].value.teams;
+  if (results[2].status === "fulfilled")
+    agents.value = results[2].value.data.data?.users ?? [];
+  if (results[3].status === "fulfilled")
     tags.value =
       (results[3].value.data as { data?: { tags?: { name: string }[] } }).data
-        ?.tags ?? []
+        ?.tags ?? [];
   for (const [index, list, field] of [
-    [0, accounts.value, 'account_id'],
-    [1, teams.value, 'team_id'],
+    [0, accounts.value, "account_id"],
+    [1, teams.value, "team_id"],
   ] as const) {
     if (
-      results[index].status === 'fulfilled' &&
+      results[index].status === "fulfilled" &&
       filters.value[field] &&
       !list.some((item) => item.id === filters.value[field])
     ) {
-      filters.value[field] = undefined
-      activeView.value = ''
-      navigationReset.value = true
+      filters.value[field] = undefined;
+      activeView.value = "";
+      navigationReset.value = true;
     }
   }
-  lookupsLoaded = results.every((result) => result.status === 'fulfilled')
-  lookupFailed.value = !lookupsLoaded
+  lookupsLoaded = results.every((result) => result.status === "fulfilled");
+  lookupFailed.value = !lookupsLoaded;
 }
 function activate() {
-  if (!props.active || document.visibilityState !== 'visible') return
-  if (pager.updatedAt.value) void poll()
-  else void refresh()
-  void refreshViews()
-  if (!lookupsLoaded) void loadLookups()
+  if (!props.active || document.visibilityState !== "visible") return;
+  if (pager.updatedAt.value) void poll();
+  else void refresh();
+  void refreshViews();
+  if (!lookupsLoaded) void loadLookups();
 }
 onMounted(() => {
-  activate()
-  document.addEventListener('visibilitychange', activate)
-})
+  activate();
+  document.addEventListener("visibilitychange", activate);
+});
 watch(
   () => props.active,
   (active) => {
-    if (active) activate()
+    if (active) activate();
     else {
-      pager.invalidate()
+      pager.invalidate();
     }
   },
-)
+);
 watch(
   () => props.contextKey,
   () => {
-    caseUpdates.value = {}
-    bulkMenuOpen.value = false
-    pager.reset()
-    viewGeneration++
-    lookupGeneration++
-    views.value = []
-    publishTeams.value = []
-    accounts.value = []
-    teams.value = []
-    agents.value = []
-    tags.value = []
-    selected.value = []
+    caseUpdates.value = {};
+    bulkMenuOpen.value = false;
+    pager.reset();
+    viewGeneration++;
+    lookupGeneration++;
+    views.value = [];
+    publishTeams.value = [];
+    accounts.value = [];
+    teams.value = [];
+    agents.value = [];
+    tags.value = [];
+    selected.value = [];
     reviewing.value =
       resultsOpen.value =
       filtersOpen.value =
       viewsOpen.value =
-        false
-    results.value = {}
-    resultRows.value = {}
-    resultContacts.value = {}
-    mutationGeneration++
-    saving.value = false
-    lookupsLoaded = false
-    restoreNavigation()
-    if (props.active && document.visibilityState === 'visible') {
-      void refreshViews()
-      void loadLookups()
+        false;
+    results.value = {};
+    resultRows.value = {};
+    resultContacts.value = {};
+    mutationGeneration++;
+    saving.value = false;
+    lookupsLoaded = false;
+    restoreNavigation();
+    if (props.active && document.visibilityState === "visible") {
+      void refreshViews();
+      void loadLookups();
     }
   },
-)
+);
 watch(selected, () => {
-  reviewing.value = false
-})
+  reviewing.value = false;
+});
 watch(pager.denied, (denied) => {
-  if (!denied) return
-  selected.value = []
-  results.value = {}
-  resultContacts.value = {}
-  resultRows.value = {}
-  reviewing.value = false
-  resultsOpen.value = false
-  views.value = []
-  publishTeams.value = []
-  accounts.value = []
-  teams.value = []
-  agents.value = []
-  tags.value = []
-  lookupsLoaded = false
-  viewGeneration++
-  lookupGeneration++
-})
+  if (!denied) return;
+  selected.value = [];
+  results.value = {};
+  resultContacts.value = {};
+  resultRows.value = {};
+  reviewing.value = false;
+  resultsOpen.value = false;
+  views.value = [];
+  publishTeams.value = [];
+  accounts.value = [];
+  teams.value = [];
+  agents.value = [];
+  tags.value = [];
+  lookupsLoaded = false;
+  viewGeneration++;
+  lookupGeneration++;
+});
 const refreshTimer = setInterval(() => {
   // Keep independent reconciliation if the live path silently loses hints,
   // without repeating the old 20-second poll while fresh reads are arriving.
-  void poll()
-}, 20_000)
+  void poll();
+}, 20_000);
 onUnmounted(() => {
-  pager.invalidate()
-  mutationGeneration++
-  viewGeneration++
-  lookupGeneration++
-  clearInterval(refreshTimer)
-  clearTimeout(searchTimer)
-  document.removeEventListener('visibilitychange', activate)
-})
+  pager.invalidate();
+  mutationGeneration++;
+  viewGeneration++;
+  lookupGeneration++;
+  clearInterval(refreshTimer);
+  clearTimeout(searchTimer);
+  document.removeEventListener("visibilitychange", activate);
+});
 
 function chooseView() {
-  newView()
-  const view = views.value.find((view) => view.id === activeView.value)
-  const loaded = readInboxDiscovery(view?.discovery)
-  discovery.value = loaded ?? { order: 'priority_waiting' }
-  navigationReset.value = !loaded
-  if (!loaded) activeView.value = ''
+  newView();
+  const view = views.value.find((view) => view.id === activeView.value);
+  const loaded = readInboxDiscovery(view?.discovery);
+  discovery.value = loaded ?? { order: "priority_waiting" };
+  navigationReset.value = !loaded;
+  if (!loaded) activeView.value = "";
   filters.value = view
     ? {
         tags: [],
         ...JSON.parse(JSON.stringify(view.filters)),
         ...(view.team_id ? { team_id: view.team_id } : {}),
       }
-    : { tags: [], queue: 'mine' }
+    : { tags: [], queue: "mine" };
 }
 function changeTeam() {
-  activeView.value = ''
-  editingView.value = false
+  activeView.value = "";
+  editingView.value = false;
 }
 
 function pageBy(delta: number) {
-  selected.value = []
-  results.value = {}
-  resultsOpen.value = false
-  resultRows.value = {}
-  resultContacts.value = {}
-  if (delta > 0) void pager.older()
-  else void pager.newer()
+  selected.value = [];
+  results.value = {};
+  resultsOpen.value = false;
+  resultRows.value = {};
+  resultContacts.value = {};
+  if (delta > 0) void pager.older();
+  else void pager.newer();
 }
 
 function editView() {
-  const view = currentView.value
-  if (!view?.capabilities?.edit) return
-  editingView.value = true
-  viewName.value = view.name
-  viewTeam.value = view.team_id ?? ''
+  const view = currentView.value;
+  if (!view?.capabilities?.edit) return;
+  editingView.value = true;
+  viewName.value = view.name;
+  viewTeam.value = view.team_id ?? "";
 }
 async function updateView() {
   if (
@@ -662,10 +663,10 @@ async function updateView() {
     !viewName.value.trim() ||
     saving.value
   )
-    return
-  saving.value = true
+    return;
+  saving.value = true;
   const request = ++mutationGeneration,
-    context = queueContext()
+    context = queueContext();
   try {
     await inboxService.updateView(
       activeView.value,
@@ -673,147 +674,147 @@ async function updateView() {
       selectedFilters(),
       viewTeam.value || undefined,
       { ...discovery.value },
-    )
-    if (request !== mutationGeneration || context !== queueContext()) return
-    editingView.value = false
-    await refreshViews()
+    );
+    if (request !== mutationGeneration || context !== queueContext()) return;
+    editingView.value = false;
+    await refreshViews();
   } catch {
     if (request === mutationGeneration && context === queueContext())
-      toast.error(t('inboxQueue.saveError'))
+      toast.error(t("inboxQueue.saveError"));
   } finally {
-    if (request === mutationGeneration) saving.value = false
+    if (request === mutationGeneration) saving.value = false;
   }
 }
 async function saveView() {
-  if (!viewName.value.trim() || saving.value) return
-  saving.value = true
+  if (!viewName.value.trim() || saving.value) return;
+  saving.value = true;
   const request = ++mutationGeneration,
-    context = queueContext()
+    context = queueContext();
   try {
     const { data } = await inboxService.saveView(
       viewName.value.trim(),
       selectedFilters(),
       viewTeam.value || undefined,
       { ...discovery.value },
-    )
-    if (request !== mutationGeneration || context !== queueContext()) return
-    viewName.value = ''
-    viewTeam.value = ''
-    activeView.value = data.data.view.id
-    const saved = data.data.view
+    );
+    if (request !== mutationGeneration || context !== queueContext()) return;
+    viewName.value = "";
+    viewTeam.value = "";
+    activeView.value = data.data.view.id;
+    const saved = data.data.view;
     filters.value = {
       tags: [],
       ...saved.filters,
       ...(saved.team_id ? { team_id: saved.team_id } : {}),
-    }
+    };
     discovery.value = readInboxDiscovery(saved.discovery) ?? {
-      order: 'priority_waiting',
-    }
-    await refreshViews()
+      order: "priority_waiting",
+    };
+    await refreshViews();
   } catch {
     if (request === mutationGeneration && context === queueContext())
-      toast.error(t('inboxQueue.saveError'))
+      toast.error(t("inboxQueue.saveError"));
   } finally {
-    if (request === mutationGeneration) saving.value = false
+    if (request === mutationGeneration) saving.value = false;
   }
 }
 
 async function removeView() {
-  if (saving.value || !currentView.value?.capabilities?.remove) return
-  saving.value = true
+  if (saving.value || !currentView.value?.capabilities?.remove) return;
+  saving.value = true;
   const request = ++mutationGeneration,
-    context = queueContext()
+    context = queueContext();
   try {
-    await inboxService.deleteView(activeView.value)
-    if (request !== mutationGeneration || context !== queueContext()) return
-    activeView.value = ''
-    await refreshViews()
+    await inboxService.deleteView(activeView.value);
+    if (request !== mutationGeneration || context !== queueContext()) return;
+    activeView.value = "";
+    await refreshViews();
   } catch {
     if (request === mutationGeneration && context === queueContext())
-      toast.error(t('inboxQueue.saveError'))
+      toast.error(t("inboxQueue.saveError"));
   } finally {
-    if (request === mutationGeneration) saving.value = false
+    if (request === mutationGeneration) saving.value = false;
   }
 }
 
 async function applyBulk() {
-  if (!actionReady.value || saving.value) return
-  saving.value = true
+  if (!actionReady.value || saving.value) return;
+  saving.value = true;
   const request = ++mutationGeneration,
-    context = queueContext()
-  const snapshot = [...selectedCases.value]
+    context = queueContext();
+  const snapshot = [...selectedCases.value];
   try {
-    resultRows.value = Object.fromEntries(snapshot.map((row) => [row.id, row]))
+    resultRows.value = Object.fromEntries(snapshot.map((row) => [row.id, row]));
     const selection = snapshot.map((row) => ({
       id: row.id,
       version: row.version,
-    }))
+    }));
     const { data } = await inboxService.bulk(
       action.value,
       selection,
       actionValue.value,
-      action.value === 'assign'
+      action.value === "assign"
         ? overrideReason.value.trim() || undefined
         : undefined,
-    )
-    if (request !== mutationGeneration || context !== queueContext()) return
+    );
+    if (request !== mutationGeneration || context !== queueContext()) return;
     const returned = new Map(
       data.data.results.map((item) => [item.id, item.result]),
-    )
+    );
     results.value = Object.fromEntries(
-      snapshot.map((row) => [row.id, returned.get(row.id) ?? 'unconfirmed']),
-    )
+      snapshot.map((row) => [row.id, returned.get(row.id) ?? "unconfirmed"]),
+    );
     resultContacts.value = Object.fromEntries(
       snapshot.map((row) => [
         row.id,
-        row.contact_name || t('inboxQueue.unnamed'),
+        row.contact_name || t("inboxQueue.unnamed"),
       ]),
-    )
-    reviewing.value = false
-    overrideReason.value = ''
-    selected.value = []
-    resultsOpen.value = true
-    emit('changed')
-    await refresh()
+    );
+    reviewing.value = false;
+    overrideReason.value = "";
+    selected.value = [];
+    resultsOpen.value = true;
+    emit("changed");
+    await refresh();
   } catch (error) {
     if (request === mutationGeneration && context === queueContext()) {
       if (
         isHttpError(error) &&
         [401, 403].includes(error.response?.status ?? 0)
       ) {
-        pager.reset()
-        pager.denied.value = true
-        selected.value = []
-        results.value = {}
-        resultRows.value = {}
-        resultContacts.value = {}
-        reviewing.value = resultsOpen.value = false
-        return
+        pager.reset();
+        pager.denied.value = true;
+        selected.value = [];
+        results.value = {};
+        resultRows.value = {};
+        resultContacts.value = {};
+        reviewing.value = resultsOpen.value = false;
+        return;
       }
-      toast.error(t('inboxQueue.bulkError'))
+      toast.error(t("inboxQueue.bulkError"));
       resultRows.value = Object.fromEntries(
         snapshot.map((row) => [row.id, row]),
-      )
+      );
       results.value = Object.fromEntries(
-        snapshot.map((row) => [row.id, 'unconfirmed']),
-      )
-      selected.value = []
-      reviewing.value = false
-      resultsOpen.value = true
+        snapshot.map((row) => [row.id, "unconfirmed"]),
+      );
+      selected.value = [];
+      reviewing.value = false;
+      resultsOpen.value = true;
     }
   } finally {
-    if (request === mutationGeneration) saving.value = false
+    if (request === mutationGeneration) saving.value = false;
   }
 }
-const inboxPopover1=useInboxPopoverId()
+const inboxPopover1 = useInboxPopoverId();
 const live = useInboxLive(
   () => ({
-    kind: 'queue',
+    kind: "queue",
     account_id: filters.value.account_id || undefined,
     team_id: filters.value.team_id || undefined,
   }),
   {
-    context: () => props.contextKey ?? '',
+    context: () => props.contextKey ?? "",
     active: () => props.active,
     blocked: () =>
       loading.value ||
@@ -821,26 +822,26 @@ const live = useInboxLive(
       saving.value ||
       selected.value.length > 0,
     refresh: async (hint) => {
-      await poll()
-      if (hint.reset) await refreshViews()
+      await poll();
+      if (hint.reset) await refreshViews();
     },
     denied: () => {
-      pager.reset()
-      pager.denied.value = true
+      pager.reset();
+      pager.denied.value = true;
     },
     clear: () => {
-      pager.reset()
-      caseUpdates.value = {}
-      resultsOpen.value = false
-      bulkMenuOpen.value = false
-      selected.value = []
-      results.value = {}
-      resultContacts.value = {}
-      resultRows.value = {}
-      reviewing.value = false
+      pager.reset();
+      caseUpdates.value = {};
+      resultsOpen.value = false;
+      bulkMenuOpen.value = false;
+      selected.value = [];
+      results.value = {};
+      resultContacts.value = {};
+      resultRows.value = {};
+      reviewing.value = false;
     },
   },
-)
+);
 </script>
 
 <template>
@@ -850,9 +851,16 @@ const live = useInboxLive(
     class="inbox-ui inbox-queue"
     :aria-label="t('inboxQueue.title')"
   >
-    <div class="inbox-queue-tools"><InboxLiveStatus :state="live.state.value" :pending="live.pending.value" />
+    <div class="inbox-queue-tools">
+      <InboxLiveStatus
+        :state="live.state.value"
+        :pending="live.pending.value"
+      />
+      <RouterLink class="inbox-notice-entry" to="/inbox/notices">{{
+        t("inboxNotice.title")
+      }}</RouterLink>
       <label class="inbox-label inbox-queue-search"
-        >{{ t('inboxFollowup.search') }}
+        >{{ t("inboxFollowup.search") }}
         <input
           v-model="filters.search"
           type="search"
@@ -868,20 +876,21 @@ const live = useInboxLive(
           :aria-pressed="(filters.queue || '') === queue"
           :aria-label="t('inboxQueue.queue.' + (queue || 'all'))"
           @click="filters.queue = queue"
-         class="ghost">
+          class="ghost"
+        >
           {{
             t(
-              queue === ''
-                ? 'inboxVisual.all'
-                : queue === 'awaiting_reply'
-                  ? 'inboxVisual.firstReply'
-                  : 'inboxQueue.queue.' + queue,
+              queue === ""
+                ? "inboxVisual.all"
+                : queue === "awaiting_reply"
+                  ? "inboxVisual.firstReply"
+                  : "inboxQueue.queue." + queue,
             )
           }}
           <span
             v-if="counts[queue || 'all'] !== undefined"
             class="inbox-queue-count tabular-nums"
-            >{{ counts[queue || 'all'] }}</span
+            >{{ counts[queue || "all"] }}</span
           >
         </button>
       </nav>
@@ -890,22 +899,20 @@ const live = useInboxLive(
           v-model:open="filtersOpen"
           :title="t('inboxUX.queueFilters')"
         >
-          <template #trigger="{triggerProps}"
-            ><button v-bind="triggerProps"
-               type="button" class="outline small"><Filter class="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />{{
-                t('inboxQueue.filters') +
-                (filterCount ? ' (' + filterCount + ')' : '')
-              }}</button></template
+          <template #trigger="{ triggerProps }"
+            ><button v-bind="triggerProps" type="button" class="outline small">
+              <Filter class="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />{{
+                t("inboxQueue.filters") +
+                (filterCount ? " (" + filterCount + ")" : "")
+              }}
+            </button></template
           >
-          <h2 class="inbox-section-heading mb-4 hidden sm:block">
-            {{ t('inboxUX.queueFilters') }}
-          </h2>
           <div class="grid gap-3">
             <label class="inbox-label"
-              >{{ t('inboxQueue.account')
+              >{{ t("inboxQueue.account")
               }}<select v-model="filters.account_id">
                 <option :value="undefined">
-                  {{ t('inboxQueue.allAccounts') }}
+                  {{ t("inboxQueue.allAccounts") }}
                 </option>
                 <option
                   v-for="item in accounts"
@@ -917,10 +924,10 @@ const live = useInboxLive(
               </select></label
             >
             <label class="inbox-label"
-              >{{ t('inboxQueue.team')
+              >{{ t("inboxQueue.team")
               }}<select v-model="filters.team_id" @change="changeTeam">
                 <option :value="undefined">
-                  {{ t('inboxQueue.allTeams') }}
+                  {{ t("inboxQueue.allTeams") }}
                 </option>
                 <option v-for="item in teams" :key="item.id" :value="item.id">
                   {{ item.name }}
@@ -935,38 +942,38 @@ const live = useInboxLive(
             />
             <div class="inbox-grid">
               <label class="inbox-label"
-                >{{ t('inboxWorkflow.caseStatus')
+                >{{ t("inboxWorkflow.caseStatus")
                 }}<select v-model="filters.status">
                   <option :value="undefined">
-                    {{ t('inboxQueue.allStatuses') }}
+                    {{ t("inboxQueue.allStatuses") }}
                   </option>
                   <option
                     v-for="status in statuses"
                     :key="status"
                     :value="status"
                   >
-                    {{ t('inboxWorkflow.status.' + status) }}
+                    {{ t("inboxWorkflow.status." + status) }}
                   </option>
                 </select></label
               ><label class="inbox-label"
-                >{{ t('inboxWorkflow.casePriority')
+                >{{ t("inboxWorkflow.casePriority")
                 }}<select v-model="filters.priority">
                   <option :value="undefined">
-                    {{ t('inboxQueue.allPriorities') }}
+                    {{ t("inboxQueue.allPriorities") }}
                   </option>
                   <option
                     v-for="priority in priorities"
                     :key="priority"
                     :value="priority"
                   >
-                    {{ t('inboxWorkflow.priority.' + priority) }}
+                    {{ t("inboxWorkflow.priority." + priority) }}
                   </option>
                 </select></label
               >
             </div>
             <fieldset v-if="tags.length">
               <legend class="mb-2 text-xs font-medium">
-                {{ t('contacts.tags') }}
+                {{ t("contacts.tags") }}
               </legend>
               <div class="flex flex-wrap gap-3">
                 <label v-for="tag in tags" :key="tag.name" class="inbox-check"
@@ -982,7 +989,7 @@ const live = useInboxLive(
               :open="!!(filters.fields?.length || filters.predicates?.length)"
             >
               <summary class="min-h-10 cursor-pointer py-2">
-                {{ t('inboxReview.advancedConditions') }}
+                {{ t("inboxReview.advancedConditions") }}
               </summary>
               <div class="grid gap-3 py-3">
                 <InboxFieldMatchers
@@ -998,34 +1005,35 @@ const live = useInboxLive(
               @close="filtersOpen = false"
             />
             <button
-             
-             
               class="outline small w-full"
               @click="clearFilters"
-               type="button">{{ t('inboxUX.resetFilters') }}</button>
+              type="button"
+            >
+              {{ t("inboxUX.resetFilters") }}
+            </button>
           </div>
         </InboxResponsivePanel>
         <InboxResponsivePanel
           v-model:open="viewsOpen"
           :title="t('inboxQueue.savedViews')"
         >
-          <template #trigger="{triggerProps}"
-            ><button v-bind="triggerProps"
-             
-             
+          <template #trigger="{ triggerProps }"
+            ><button
+              v-bind="triggerProps"
               :aria-label="t('inboxQueue.savedViews')"
               :title="t('inboxQueue.savedViews')"
-               type="button" class="ghost small"><Bookmark class="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />{{
-                t('inboxVisual.views')
-              }}</button></template
+              type="button"
+              class="ghost small"
+            >
+              <Bookmark class="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />{{
+                t("inboxVisual.views")
+              }}
+            </button></template
           >
-          <h2 class="inbox-section-heading mb-3 hidden sm:block">
-            {{ t('inboxQueue.savedViews') }}
-          </h2>
           <label class="inbox-label"
-            >{{ t('inboxQueue.chooseView')
+            >{{ t("inboxQueue.chooseView")
             }}<select v-model="activeView" @change="chooseView">
-              <option value="">{{ t('inboxQueue.chooseView') }}</option>
+              <option value="">{{ t("inboxQueue.chooseView") }}</option>
               <optgroup
                 v-for="group in ['personal', 'team']"
                 :key="group"
@@ -1059,53 +1067,57 @@ const live = useInboxLive(
           >
             <button
               v-if="currentView?.capabilities?.edit"
-             
-             
               @click="editView"
-               type="button" class="outline small"><Pencil class="mr-2 h-4 w-4" aria-hidden="true" />{{
-                t('common.edit')
-              }}</button>
+              type="button"
+              class="outline small"
+            >
+              <Pencil class="mr-2 h-4 w-4" aria-hidden="true" />{{
+                t("common.edit")
+              }}
+            </button>
             <button
               v-if="currentView?.capabilities?.remove"
               class="outline small text-destructive"
-             
-             
               @click="removeView"
-               type="button"><Trash2 class="mr-2 h-4 w-4" aria-hidden="true" />{{
-                t('inboxQueue.deleteView')
-              }}</button>
+              type="button"
+            >
+              <Trash2 class="mr-2 h-4 w-4" aria-hidden="true" />{{
+                t("inboxQueue.deleteView")
+              }}
+            </button>
           </div>
           <h3 class="mt-4 border-t border-border pt-4 font-medium">
             {{
               t(
                 editingView
-                  ? 'inboxRefinement.editSavedView'
-                  : 'inboxRefinement.saveCurrentView',
+                  ? "inboxRefinement.editSavedView"
+                  : "inboxRefinement.saveCurrentView",
               )
             }}
           </h3>
           <button
             v-if="editingView"
             type="button"
-           
-           
             :disabled="saving"
             @click="newView"
-             class="ghost small">{{ t('inboxRefinement.newView') }}</button>
+            class="ghost small"
+          >
+            {{ t("inboxRefinement.newView") }}
+          </button>
           <form
             class="mt-3 grid gap-3"
             @submit.prevent="editingView ? updateView() : saveView()"
           >
             <p class="inbox-caption">
-              {{ t('inboxRefinement.savedViewHelp') }}
+              {{ t("inboxRefinement.savedViewHelp") }}
             </p>
             <p class="inbox-information inbox-date-guidance">
               <Info class="h-4 w-4 shrink-0" aria-hidden="true" /><span>{{
-                t('inboxDiscovery.savedCriteriaHelp')
+                t("inboxDiscovery.savedCriteriaHelp")
               }}</span>
             </p>
             <label class="inbox-label"
-              >{{ t('inboxQueue.viewName')
+              >{{ t("inboxQueue.viewName")
               }}<input
                 v-model="viewName"
                 :placeholder="t('inboxDiscovery.viewNamePlaceholder')"
@@ -1118,22 +1130,22 @@ const live = useInboxLive(
               "
             >
               <label class="inbox-label"
-                >{{ t('inboxRefinement.visibilityLabel')
+                >{{ t("inboxRefinement.visibilityLabel")
                 }}<select
                   v-model="viewVisibility"
                   :disabled="saving"
                   :aria-describedby="queueID + '-view-visibility-help'"
                 >
                   <option value="personal">
-                    {{ t('inboxQueue.personal') }}
+                    {{ t("inboxQueue.personal") }}
                   </option>
                   <option value="team">
-                    {{ t('inboxRefinement.teamVisibility') }}
+                    {{ t("inboxRefinement.teamVisibility") }}
                   </option>
                 </select></label
               >
               <label v-if="viewVisibility === 'team'" class="inbox-label"
-                >{{ t('inboxQueue.team')
+                >{{ t("inboxQueue.team")
                 }}<select v-model="viewTeam" :disabled="saving">
                   <option
                     v-for="entry in publishTeams"
@@ -1147,31 +1159,30 @@ const live = useInboxLive(
               <p :id="queueID + '-view-visibility-help'" class="inbox-caption">
                 {{
                   t(
-                    viewVisibility === 'team'
-                      ? 'inboxRefinement.teamHelp'
-                      : 'inboxRefinement.personalHelp',
+                    viewVisibility === "team"
+                      ? "inboxRefinement.teamHelp"
+                      : "inboxRefinement.personalHelp",
                   )
                 }}
               </p>
             </template>
             <p v-else class="inbox-caption">
-              {{ t('inboxRefinement.visibilityLabel') }}:
+              {{ t("inboxRefinement.visibilityLabel") }}:
               {{
                 t(
                   viewTeam
-                    ? 'inboxRefinement.teamVisibility'
-                    : 'inboxQueue.personal',
+                    ? "inboxRefinement.teamVisibility"
+                    : "inboxQueue.personal",
                 )
               }}
             </p>
             <button
               type="submit"
-             
               class="small w-full"
               :disabled="saving || !viewName.trim()"
-              >{{
-                t(editingView ? 'common.save' : 'inboxQueue.saveView')
-              }}</button>
+            >
+              {{ t(editingView ? "common.save" : "inboxQueue.saveView") }}
+            </button>
           </form>
         </InboxResponsivePanel>
         <RouterLink
@@ -1180,23 +1191,23 @@ const live = useInboxLive(
           :aria-label="t('inboxNotice.title')"
           :title="t('inboxNotice.title')"
           ><Bell class="h-4 w-4" aria-hidden="true" /><span class="sr-only">{{
-            t('inboxNotice.title')
+            t("inboxNotice.title")
           }}</span></RouterLink
         >
         <button
-         
-         
           class="ghost icon ml-auto h-8 w-8"
           :aria-label="t('inboxQuality.refresh')"
           :disabled="loading"
           data-queue-refresh
           @click="refresh"
-           type="button"><RotateCw class="h-3.5 w-3.5" aria-hidden="true"
-        /></button>
+          type="button"
+        >
+          <RotateCw class="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
       </div>
       <div class="inbox-queue-order">
         <label class="inbox-label min-w-0 flex-1" :for="queueID + '-sort'"
-          ><span>{{ t('inboxDiscovery.sort') }}</span>
+          ><span>{{ t("inboxDiscovery.sort") }}</span>
           <select
             :id="queueID + '-sort'"
             v-model="discovery.order"
@@ -1208,35 +1219,41 @@ const live = useInboxLive(
               :key="order"
               :value="order"
             >
-              {{ t('inboxDiscovery.order.' + order) }}
+              {{ t("inboxDiscovery.order." + order) }}
             </option>
           </select>
         </label>
-        <ot-dropdown><button
-             
-             
-              class="ghost icon h-8 w-8"
-              :aria-label="t('inboxDiscovery.orderDetails')"
-               :popovertarget="inboxPopover1" type="button"><Info
-                class="h-4 w-4"
-                aria-hidden="true" /></button><div
+        <ot-dropdown
+          ><button
+            class="ghost icon h-8 w-8"
+            :aria-label="t('inboxDiscovery.orderDetails')"
+            :popovertarget="inboxPopover1"
+            type="button"
+          >
+            <Info class="h-4 w-4" aria-hidden="true" />
+          </button>
+          <div
             class="inbox-ui max-w-[calc(100vw-2rem)] w-72"
-           
-             :id="inboxPopover1" popover><p class="text-sm">
-              {{ t('inboxDiscovery.orderHelp.' + discovery.order) }}
+            :id="inboxPopover1"
+            popover
+          >
+            <p class="text-sm">
+              {{ t("inboxDiscovery.orderHelp." + discovery.order) }}
             </p>
             <p class="inbox-caption mt-2">
-              {{ t('inboxDiscovery.sortHelp') }}
-            </p></div></ot-dropdown>
+              {{ t("inboxDiscovery.sortHelp") }}
+            </p>
+          </div></ot-dropdown
+        >
       </div>
       <p v-if="navigationReset" role="status" class="inbox-caption mt-2">
-        {{ t('inboxDiscovery.navigationReset') }}
+        {{ t("inboxDiscovery.navigationReset") }}
         <button
           type="button"
           class="ghost min-h-[44px] underline"
           @click="navigationReset = false"
         >
-          {{ t('inboxDiscovery.dismiss') }}
+          {{ t("inboxDiscovery.dismiss") }}
         </button>
       </p>
       <details v-if="filterCount" class="inbox-active-filters">
@@ -1245,7 +1262,7 @@ const live = useInboxLive(
         >
           <span>{{
             t(
-              'inboxRefinement.activeFilters',
+              "inboxRefinement.activeFilters",
               { count: filterCount },
               filterCount,
             )
@@ -1267,21 +1284,23 @@ const live = useInboxLive(
             <button
               v-for="entry in removableFilters"
               :key="entry.key + ':' + entry.value"
-             
-             
               :aria-label="
                 t('inboxRefinement.removeFilter', { filter: entry.label })
               "
               @click="removeFilter(entry)"
-               type="button" class="outline small">{{ entry.label }}<X class="ml-1.5 h-3 w-3" aria-hidden="true"
-            /></button>
+              type="button"
+              class="outline small"
+            >
+              {{ entry.label }}<X class="ml-1.5 h-3 w-3" aria-hidden="true" />
+            </button>
           </div>
           <button
-           
-           
             class="ghost small justify-self-start"
             @click="clearFilters"
-             type="button">{{ t('inboxRefinement.clearFilters') }}</button>
+            type="button"
+          >
+            {{ t("inboxRefinement.clearFilters") }}
+          </button>
         </div>
       </details>
       <div class="inbox-queue-meta">
@@ -1293,12 +1312,16 @@ const live = useInboxLive(
             :disabled="saving || loading"
             @change="selectPage"
           /><span :title="t('inboxReview.selectPage')">{{
-            t('inboxVisual.selectPage')
+            t("inboxVisual.selectPage")
           }}</span></label
         >
-        <span class="inbox-caption">{{updatedAt ? t('inboxQuality.lastUpdated',{time:updatedAt}) : t('common.loading')}}</span>
+        <span class="inbox-caption">{{
+          updatedAt
+            ? t("inboxQuality.lastUpdated", { time: updatedAt })
+            : t("common.loading")
+        }}</span>
         <span v-if="updatedAt" class="sr-only" role="status">{{
-          t('inboxQuality.lastUpdated', { time: updatedAt })
+          t("inboxQuality.lastUpdated", { time: updatedAt })
         }}</span>
       </div>
       <button
@@ -1317,9 +1340,9 @@ const live = useInboxLive(
         >
       </button>
       <p v-if="lookupFailed" role="alert" class="mt-2 text-xs text-destructive">
-        {{ t('inboxQueue.loadFiltersError') }}
+        {{ t("inboxQueue.loadFiltersError") }}
         <button type="button" class="ghost underline" @click="loadLookups">
-          {{ t('common.retry') }}
+          {{ t("common.retry") }}
         </button>
       </p>
     </div>
@@ -1334,43 +1357,47 @@ const live = useInboxLive(
         {{
           t(
             pager.invalid.value
-              ? 'inboxDiscovery.invalidPage'
-              : 'inboxRefinement.queueChanges',
+              ? "inboxDiscovery.invalidPage"
+              : "inboxRefinement.queueChanges",
           )
         }}
       </p>
-      <p class="inbox-caption mt-2">{{ t('inboxDiscovery.refreshHelp') }}</p>
+      <p class="inbox-caption mt-2">{{ t("inboxDiscovery.refreshHelp") }}</p>
       <p v-if="selected.length" class="inbox-caption mt-1">
-        {{ t('inboxDiscovery.selectionRefresh') }}
+        {{ t("inboxDiscovery.selectionRefresh") }}
       </p>
       <button
-       
-       
         class="outline small mt-3 w-full"
         :disabled="loading"
         @click="refreshFromStart"
-         type="button">{{ t('inboxDiscovery.refreshStart') }}</button>
+        type="button"
+      >
+        {{ t("inboxDiscovery.refreshStart") }}
+      </button>
       <button
         v-if="pager.invalid.value"
-       
-       
         :disabled="loading"
         @click="resetDiscovery"
-         type="button" class="ghost small">{{ t('inboxDiscovery.resetDiscovery') }}</button>
+        type="button"
+        class="ghost small"
+      >
+        {{ t("inboxDiscovery.resetDiscovery") }}
+      </button>
     </div>
     <div
       v-if="pager.denied.value"
       role="alert"
       class="border-y border-border p-3"
     >
-      <p class="text-sm">{{ t('inboxDiscovery.denied') }}</p>
+      <p class="text-sm">{{ t("inboxDiscovery.denied") }}</p>
       <button
-       
-       
         class="outline small mt-2"
         :disabled="loading"
         @click="refresh"
-         type="button">{{ t('common.retry') }}</button>
+        type="button"
+      >
+        {{ t("common.retry") }}
+      </button>
     </div>
     <div
       v-if="canEdit && selectedCases.length"
@@ -1380,33 +1407,52 @@ const live = useInboxLive(
     >
       <strong class="mr-auto text-sm">{{
         t(
-          'inboxRefinement.selectedCases',
+          "inboxRefinement.selectedCases",
           { count: selectedCases.length },
           selectedCases.length,
         )
       }}</strong>
       <button
-       
-       
         :disabled="saving"
         @click="selected = []"
-         type="button" class="ghost small">{{ t('inboxRefinement.clearSelection') }}</button>
-      <InboxResponsivePanel v-model:open="bulkMenuOpen" :title="t('inboxRefinement.bulkActions')"
-        ><template #trigger="{triggerProps}"
-          ><button v-bind="triggerProps" :disabled="saving" type="button" class="outline small">{{
-            t('inboxRefinement.bulkActions')
-          }}</button></template
-        ><div class="vstack gap-2">
+        type="button"
+        class="ghost small"
+      >
+        {{ t("inboxRefinement.clearSelection") }}
+      </button>
+      <InboxResponsivePanel
+        v-model:open="bulkMenuOpen"
+        :title="t('inboxRefinement.bulkActions')"
+        ><template #trigger="{ triggerProps }"
+          ><button
+            v-bind="triggerProps"
+            :disabled="saving"
+            type="button"
+            class="outline small"
+          >
+            {{ t("inboxRefinement.bulkActions") }}
+          </button></template
+        >
+        <div class="vstack gap-2">
           <button
             v-if="canAssignOrTag"
             @click="reviewBulk('assign')"
-             type="button" class="ghost">{{ t('inboxQueue.assign') }}</button>
-          <button v-if="canAssignOrTag" @click="reviewBulk('tag')" type="button" class="ghost">{{
-            t('inboxQueue.addTag')
-          }}</button>
-          <button @click="reviewBulk('resolve')" type="button" class="ghost">{{
-            t('inboxQueue.resolve')
-          }}</button>
+            type="button"
+            class="ghost"
+          >
+            {{ t("inboxQueue.assign") }}
+          </button>
+          <button
+            v-if="canAssignOrTag"
+            @click="reviewBulk('tag')"
+            type="button"
+            class="ghost"
+          >
+            {{ t("inboxQueue.addTag") }}
+          </button>
+          <button @click="reviewBulk('resolve')" type="button" class="ghost">
+            {{ t("inboxQueue.resolve") }}
+          </button>
         </div></InboxResponsivePanel
       >
     </div>
@@ -1414,165 +1460,184 @@ const live = useInboxLive(
       :open="reviewing"
       @update:open="
         (value) => {
-          if (!saving) reviewing = value
+          if (!saving) reviewing = value;
         }
       "
-     @close="restoreBulkFocus" :title="(t(
-              'inboxRefinement.bulkReviewTitle',
-              { count: selectedCases.length },
-              selectedCases.length,
-            ))" :description="(t('inboxRefinement.bulkReviewHelp'))" class="inbox-ui" size="large">
-      
-        
-        <p class="inbox-caption">
-          {{ t('inboxRefinement.noCustomerMessage') }}
+      @close="restoreBulkFocus"
+      :title="
+        t(
+          'inboxRefinement.bulkReviewTitle',
+          { count: selectedCases.length },
+          selectedCases.length,
+        )
+      "
+      :description="t('inboxRefinement.bulkReviewHelp')"
+      class="inbox-ui"
+      size="large"
+    >
+      <p class="inbox-caption">
+        {{ t("inboxRefinement.noCustomerMessage") }}
+      </p>
+      <div class="inbox-responsive-body grid gap-4">
+        <InboxAgentSelect
+          v-if="action === 'assign'"
+          :model-value="actionValue"
+          @update:model-value="actionValue = $event ?? ''"
+          :users="agents"
+          :label="t('inboxQueue.chooseAgent')"
+          :empty-label="t('inboxQueue.chooseAgent')"
+          :disabled="saving"
+        />
+        <label v-if="action === 'tag'" class="inbox-label"
+          >{{ t("inboxQueue.chooseTag")
+          }}<select v-model="actionValue" :disabled="saving">
+            <option value="">{{ t("inboxQueue.chooseTag") }}</option>
+            <option v-for="entry in tags" :key="entry.name" :value="entry.name">
+              {{ entry.name }}
+            </option>
+          </select></label
+        >
+        <ul class="inbox-bulk-identities">
+          <li v-for="row in selectedCases" :key="row.id">
+            <strong>{{ row.contact_name || t("inboxQueue.unnamed") }}</strong
+            ><span class="inbox-caption block">{{ row.account_name }}</span
+            ><span class="inbox-caption block break-all"
+              >{{ t("inboxQuality.caseLabel") }} {{ row.id }}</span
+            >
+          </li>
+        </ul>
+        <label
+          v-if="action === 'assign' && auth.hasPermission('teams', 'write')"
+          class="inbox-label"
+          >{{ t("inboxCapacity.override")
+          }}<input v-model="overrideReason" maxlength="500" :disabled="saving"
+        /></label>
+        <p v-if="pager.changed.value" role="alert" class="inbox-caption">
+          {{ t("inboxDiscovery.selectionRefresh") }}
         </p>
-        <div class="inbox-responsive-body grid gap-4">
-          <InboxAgentSelect
-            v-if="action === 'assign'"
-            :model-value="actionValue"
-            @update:model-value="actionValue = $event ?? ''"
-            :users="agents"
-            :label="t('inboxQueue.chooseAgent')"
-            :empty-label="t('inboxQueue.chooseAgent')"
-            :disabled="saving"
-          />
-          <label v-if="action === 'tag'" class="inbox-label"
-            >{{ t('inboxQueue.chooseTag')
-            }}<select v-model="actionValue" :disabled="saving">
-              <option value="">{{ t('inboxQueue.chooseTag') }}</option>
-              <option
-                v-for="entry in tags"
-                :key="entry.name"
-                :value="entry.name"
-              >
-                {{ entry.name }}
-              </option>
-            </select></label
-          >
-          <ul class="inbox-bulk-identities">
-            <li v-for="row in selectedCases" :key="row.id">
-              <strong>{{ row.contact_name || t('inboxQueue.unnamed') }}</strong
-              ><span class="inbox-caption block">{{ row.account_name }}</span
-              ><span class="inbox-caption block break-all"
-                >{{ t('inboxQuality.caseLabel') }} {{ row.id }}</span
-              >
-            </li>
-          </ul>
-          <label
-            v-if="action === 'assign' && auth.hasPermission('teams', 'write')"
-            class="inbox-label"
-            >{{ t('inboxCapacity.override')
-            }}<input
-              v-model="overrideReason"
-              maxlength="500"
-              :disabled="saving"
-          /></label>
-          <p v-if="pager.changed.value" role="alert" class="inbox-caption">
-            {{ t('inboxDiscovery.selectionRefresh') }}
-          </p>
-        </div>
-        <template #footer><button
-           
-            :disabled="saving"
-            @click="reviewing = false"
-             type="button" class="outline">{{ t('common.cancel') }}</button><button :disabled="saving || !actionReady" @click="applyBulk" type="button">{{
+      </div>
+      <template #footer
+        ><button
+          :disabled="saving"
+          @click="reviewing = false"
+          type="button"
+          class="outline"
+        >
+          {{ t("common.cancel") }}</button
+        ><button
+          :disabled="saving || !actionReady"
+          @click="applyBulk"
+          type="button"
+        >
+          {{
             saving
-              ? t('common.loading')
+              ? t("common.loading")
               : t(
-                  'inboxRefinement.' + action + 'Count',
+                  "inboxRefinement." + action + "Count",
                   { count: selectedCases.length },
                   selectedCases.length,
                 )
-          }}</button></template>
-      
+          }}
+        </button></template
+      >
     </Modal>
-    <Modal v-model:open="resultsOpen"
-       @close="restoreResultsFocus" :title="(t('inboxRefinement.bulkResults'))" :description="(t('inboxRefinement.bulkResultCounts', {
-              selected: resultCount,
-              updated: updatedCount,
-              attention: resultCount - updatedCount,
-            }))" class="inbox-ui" size="large">
-        <div class="inbox-responsive-body">
-          <p class="mb-3 font-medium" role="status">
-            {{
-              t(
-                updatedCount === resultCount
-                  ? 'inboxRefinement.bulkComplete'
-                  : updatedCount
-                    ? 'inboxRefinement.bulkPartial'
-                    : 'inboxRefinement.bulkNone',
-              )
-            }}
-          </p>
-          <ul class="inbox-bulk-identities">
-            <li v-for="(result, id) in results" :key="id">
-              <strong>{{
-                resultRows[id]?.contact_name || t('inboxQueue.unnamed')
-              }}</strong
-              ><span class="inbox-caption block">{{
-                resultRows[id]?.account_name
-              }}</span
-              ><span class="inbox-caption block break-all"
-                >{{ t('inboxQuality.caseLabel') }} {{ id }}</span
-              >
-              <p
-                class="mt-2 text-sm"
-                :class="
-                  result === 'updated' ? 'text-foreground' : 'text-destructive'
-                "
-              >
-                {{
-                  t(
-                    result === 'unconfirmed'
-                      ? 'inboxRefinement.unconfirmedResult'
-                      : 'inboxQueue.result.' + result,
-                  )
-                }}
-              </p>
-              <button
-                v-if="resultRows[id]"
-               
-               
-                class="ghost small mt-1"
-                @click="openResultCase(id)"
-                 type="button">{{ t('inboxRefinement.openCase') }}</button>
-            </li>
-          </ul>
-        </div>
-        <p class="inbox-caption">{{ t('inboxRefinement.bulkResultHelp') }}</p>
-        <template #footer><button @click="resultsOpen = false" type="button" class="outline">{{
-            t('common.close')
-          }}</button></template>
-      </Modal>
+    <Modal
+      v-model:open="resultsOpen"
+      @close="restoreResultsFocus"
+      :title="t('inboxRefinement.bulkResults')"
+      :description="
+        t('inboxRefinement.bulkResultCounts', {
+          selected: resultCount,
+          updated: updatedCount,
+          attention: resultCount - updatedCount,
+        })
+      "
+      class="inbox-ui"
+      size="large"
+    >
+      <div class="inbox-responsive-body">
+        <p class="mb-3 font-medium" role="status">
+          {{
+            t(
+              updatedCount === resultCount
+                ? "inboxRefinement.bulkComplete"
+                : updatedCount
+                  ? "inboxRefinement.bulkPartial"
+                  : "inboxRefinement.bulkNone",
+            )
+          }}
+        </p>
+        <ul class="inbox-bulk-identities">
+          <li v-for="(result, id) in results" :key="id">
+            <strong>{{
+              resultRows[id]?.contact_name || t("inboxQueue.unnamed")
+            }}</strong
+            ><span class="inbox-caption block">{{
+              resultRows[id]?.account_name
+            }}</span
+            ><span class="inbox-caption block break-all"
+              >{{ t("inboxQuality.caseLabel") }} {{ id }}</span
+            >
+            <p
+              class="mt-2 text-sm"
+              :class="
+                result === 'updated' ? 'text-foreground' : 'text-destructive'
+              "
+            >
+              {{
+                t(
+                  result === "unconfirmed"
+                    ? "inboxRefinement.unconfirmedResult"
+                    : "inboxQueue.result." + result,
+                )
+              }}
+            </p>
+            <button
+              v-if="resultRows[id]"
+              class="ghost small mt-1"
+              @click="openResultCase(id)"
+              type="button"
+            >
+              {{ t("inboxRefinement.openCase") }}
+            </button>
+          </li>
+        </ul>
+      </div>
+      <p class="inbox-caption">{{ t("inboxRefinement.bulkResultHelp") }}</p>
+      <template #footer
+        ><button @click="resultsOpen = false" type="button" class="outline">
+          {{ t("common.close") }}
+        </button></template
+      >
+    </Modal>
     <div class="inbox-queue-feed">
       <button
         v-if="resultCount"
         type="button"
-       
-       
         class="ghost small m-2"
         @click="resultsOpen = true"
-        >{{ t('inboxRefinement.bulkResults') }}</button>
+      >
+        {{ t("inboxRefinement.bulkResults") }}
+      </button>
       <div
         v-if="failed"
         role="alert"
         class="inbox-queue-load-error p-3 text-sm"
       >
-        <p class="text-destructive">{{ t('inboxQueue.loadError') }}</p>
+        <p class="text-destructive">{{ t("inboxQueue.loadError") }}</p>
         <p class="inbox-caption mt-2">
-          {{ t('inboxDiscovery.refreshFailedHelp') }}
+          {{ t("inboxDiscovery.refreshFailedHelp") }}
         </p>
         <button
           type="button"
-         
-         
           class="outline small mt-2"
           @click="refreshFromStart"
-          >{{ t('inboxQueue.retry') }}</button>
+        >
+          {{ t("inboxQueue.retry") }}
+        </button>
       </div>
       <div v-if="loading && !rows.length" role="status" class="p-4">
-        <p class="inbox-caption">{{ t('common.loading') }}</p>
+        <p class="inbox-caption">{{ t("common.loading") }}</p>
         <div
           v-for="n in 3"
           :key="n"
@@ -1585,8 +1650,8 @@ const live = useInboxLive(
         class="inbox-empty px-5"
       >
         <Inbox class="h-7 w-7" aria-hidden="true" />
-        <h3>{{ t('inboxQueue.empty') }}</h3>
-        <p>{{ t('inboxUX.queueEmptyHelp') }}</p>
+        <h3>{{ t("inboxQueue.empty") }}</h3>
+        <p>{{ t("inboxUX.queueEmptyHelp") }}</p>
       </div>
       <ul v-else class="inbox-list">
         <li
@@ -1614,7 +1679,7 @@ const live = useInboxLive(
             @click="emit('open', row)"
           >
             <strong class="inbox-queue-name block truncate">{{
-              row.contact_name || t('inboxQueue.unnamed')
+              row.contact_name || t("inboxQueue.unnamed")
             }}</strong
             ><span class="inbox-caption mt-1 block truncate">{{
               row.account_name
@@ -1624,8 +1689,8 @@ const live = useInboxLive(
               class="inbox-queue-preview mt-1 block truncate text-sm"
               >{{ row.message_preview }}</span
             ><span class="inbox-caption mt-1 block truncate"
-              >{{ row.team_name || t('inboxQuality.noTeam') }} ·
-              {{ row.assignee_name || t('inboxQueue.queue.unassigned') }}</span
+              >{{ row.team_name || t("inboxQuality.noTeam") }} ·
+              {{ row.assignee_name || t("inboxQueue.queue.unassigned") }}</span
             ><span
               v-if="row.last_inbound_at"
               class="inbox-caption mt-1 block"
@@ -1639,7 +1704,7 @@ const live = useInboxLive(
                 new Date(row.last_inbound_at).toLocaleDateString()
               }}</time>
               <span class="sr-only"
-                >{{ t('inboxQuality.waitingSince') }}
+                >{{ t("inboxQuality.waitingSince") }}
                 {{ new Date(row.last_inbound_at).toLocaleString() }}</span
               ></span
             ><span class="mt-2 flex flex-wrap gap-1.5"
@@ -1648,9 +1713,9 @@ const live = useInboxLive(
             ><small
               v-if="!row.assignee_id && row.routing_reason"
               class="inbox-caption mt-2 block"
-              >{{ t('inboxCapacity.reason.' + row.routing_reason) }}</small
+              >{{ t("inboxCapacity.reason." + row.routing_reason) }}</small
             ><small v-if="results[row.id]" class="inbox-caption">{{
-              t('inboxQueue.result.' + results[row.id])
+              t("inboxQueue.result." + results[row.id])
             }}</small>
           </button>
           <InboxSLAIndicators
@@ -1667,27 +1732,31 @@ const live = useInboxLive(
       class="flex flex-wrap items-center gap-2 border-t border-border p-3"
     >
       <button
-       
-       
         :disabled="!pager.hasPrevious.value || loading || pager.changed.value"
         @click="pageBy(-50)"
-         type="button" class="outline small">{{ t('inboxQueue.previous') }}</button><button
-       
-       
+        type="button"
+        class="outline small"
+      >
+        {{ t("inboxQueue.previous") }}</button
+      ><button
         :disabled="!hasMore || loading || pager.changed.value"
         @click="pageBy(50)"
-         type="button" class="outline small">{{ t('inboxQueue.next') }}</button>
+        type="button"
+        class="outline small"
+      >
+        {{ t("inboxQueue.next") }}
+      </button>
       <span class="inbox-caption">{{
-        t('inboxDiscovery.page', { number: pager.position.value + 1 })
+        t("inboxDiscovery.page", { number: pager.position.value + 1 })
       }}</span>
       <p v-if="pager.historyTrimmed.value" class="inbox-caption w-full">
-        {{ t('inboxDiscovery.historyTrimmed') }}
+        {{ t("inboxDiscovery.historyTrimmed") }}
         <button
           type="button"
           class="ghost min-h-[44px] underline"
           @click="refreshFromStart"
         >
-          {{ t('inboxDiscovery.refreshStart') }}
+          {{ t("inboxDiscovery.refreshStart") }}
         </button>
       </p>
     </div>

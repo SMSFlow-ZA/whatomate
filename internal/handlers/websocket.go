@@ -1,11 +1,11 @@
 package handlers
 
 import (
-"context"
-"github.com/shridarpatil/whatomate/internal/inboxlive"
+	"context"
 	"github.com/fasthttp/websocket"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+	"github.com/shridarpatil/whatomate/internal/inboxlive"
 	"github.com/shridarpatil/whatomate/internal/middleware"
 	ws "github.com/shridarpatil/whatomate/internal/websocket"
 	"github.com/valyala/fasthttp"
@@ -39,11 +39,27 @@ func (a *App) WebSocketHandler(r *fastglue.Request) error {
 	up := a.wsUpgrader()
 	err := up.Upgrade(r.RequestCtx, func(conn *websocket.Conn) {
 		// Create unauthenticated client — auth happens via first message
-		authenticate:=a.validateWSTokenFn()
- var socketClaims *middleware.JWTClaims
- validate:=func(encoded string)(uuid.UUID,uuid.UUID,error){user,org,err:=authenticate(encoded);if err!=nil{return user,org,err};token,err:=jwt.ParseWithClaims(encoded,&middleware.JWTClaims{},func(token *jwt.Token)(any,error){return []byte(a.Config.JWT.Secret),nil},jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}));if err!=nil||!token.Valid{return uuid.Nil,uuid.Nil,jwt.ErrTokenInvalidClaims};socketClaims=token.Claims.(*middleware.JWTClaims);return user,org,nil}
- client:=ws.NewUnauthenticatedClient(a.WSHub,conn,validate)
- client.SetInboxAuthorizer(func(ctx context.Context,scope inboxlive.WatchScope,event *inboxlive.Event)(inboxlive.Decision,error){if socketClaims==nil{return inboxlive.Decision{},errInboxViewerUnauthenticated};return a.inboxLiveAuthorizer(socketClaims.OrganizationID,socketClaims.UserID,socketClaims)(ctx,scope,event)})
+		authenticate := a.validateWSTokenFn()
+		var socketClaims *middleware.JWTClaims
+		validate := func(encoded string) (uuid.UUID, uuid.UUID, error) {
+			user, org, err := authenticate(encoded)
+			if err != nil {
+				return user, org, err
+			}
+			token, err := jwt.ParseWithClaims(encoded, &middleware.JWTClaims{}, func(token *jwt.Token) (any, error) { return []byte(a.Config.JWT.Secret), nil }, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}))
+			if err != nil || !token.Valid {
+				return uuid.Nil, uuid.Nil, jwt.ErrTokenInvalidClaims
+			}
+			socketClaims = token.Claims.(*middleware.JWTClaims)
+			return user, org, nil
+		}
+		client := ws.NewUnauthenticatedClient(a.WSHub, conn, validate)
+		client.SetInboxAuthorizer(func(ctx context.Context, scope inboxlive.WatchScope, event *inboxlive.Event) (inboxlive.Decision, error) {
+			if socketClaims == nil {
+				return inboxlive.Decision{}, errInboxViewerUnauthenticated
+			}
+			return a.inboxLiveAuthorizer(socketClaims.OrganizationID, socketClaims.UserID, socketClaims)(ctx, scope, event)
+		})
 
 		// Start pumps in goroutines
 		// Client self-registers with hub after successful auth message

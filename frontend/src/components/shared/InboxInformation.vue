@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Info } from '@/lib/icons'
-defineProps<{ title?: string }>()
+import { Info } from "@/lib/icons";
+defineProps<{ title?: string }>();
 </script>
 
 <template>

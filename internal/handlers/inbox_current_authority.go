@@ -20,7 +20,7 @@ type inboxCurrentViewer struct {
 	Org, User        uuid.UUID
 	Role, Membership *uuid.UUID
 	Super            bool
-MaskPhones bool
+	MaskPhones       bool
 	Permissions      map[string]bool
 }
 
