@@ -78,7 +78,7 @@ test('filters queues, saves a view, and reviews a bulk resolve', async ({
       await expect(page.locator('[data-sidebar-layout]')).not.toHaveAttribute('data-sidebar-open')
       await page.screenshot({ path: testInfo.outputPath('inbox-queues-mobile.png'), animations: 'disabled' })
       await page.getByRole('button', { name: /^Filters/ }).click()
-      await expect.poll(async () => { const box=await page.locator('[popover]:popover-open').boundingBox();return !!box && box.y>=0 && box.x>=0 && box.x+box.width<=390 && box.y+box.height<=844 }).toBeTruthy()
+      await expect.poll(async () => { const box=await page.getByRole('dialog', { name: 'Filter cases', exact: true }).boundingBox();return !!box && box.y>=0 && box.x>=0 && box.x+box.width<=390 && box.y+box.height<=844 }).toBeTruthy()
       await page.screenshot({ path: testInfo.outputPath('inbox-queues-filters-mobile.png'), animations: 'disabled' })
       await page.keyboard.press('Escape')
       await page.emulateMedia({ colorScheme: 'dark' })
