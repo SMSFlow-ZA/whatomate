@@ -531,6 +531,7 @@ onUnmounted(() => {
                         >{{ t('inboxFields.appliesTo')
                         }}<select
                           v-model="form.scope"
+                          :aria-label="t('inboxFields.appliesTo')"
                           :disabled="!!selected"
                           aria-describedby="inbox-field-scope-help"
                         >
