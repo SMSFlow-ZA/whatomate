@@ -638,6 +638,12 @@ func setupRoutes(g *fastglue.Fastglue, app *handlers.App, lo logf.Logger, basePa
 
 	// Inbox workflows
 	g.GET("/api/inbox/workflows", app.GetInboxWorkflowSettings)
+	g.GET("/api/inbox/routing-policies", app.ListInboxRoutingPolicies)
+	g.POST("/api/inbox/routing-policies", app.SaveInboxRoutingPolicy)
+	g.PUT("/api/inbox/routing-policies/{policy_id}", app.SaveInboxRoutingPolicy)
+	g.POST("/api/inbox/routing-policies/{policy_id}/preview", app.PreviewInboxRoutingPolicy)
+	g.POST("/api/inbox/routing-policies/{policy_id}/apply", app.ApplyInboxRoutingPolicy)
+	g.GET("/api/inbox/teams/{team_id}/routing/{account_id}", app.GetInboxRoutingConfiguration)
 	g.GET("/api/inbox/accounts/{account_id}/contacts/{id}/intake", app.GetInboxIntakeSummary)
 	g.GET("/api/inbox/intake-mappings", app.ListInboxIntakeMappings)
 	g.POST("/api/inbox/intake-mappings", app.CreateInboxIntakeMapping)

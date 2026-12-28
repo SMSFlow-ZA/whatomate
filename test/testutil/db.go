@@ -120,6 +120,10 @@ func runMigrations(db *gorm.DB) error {
 		&models.InboxIntakeBinding{},
 		&models.InboxIntakeMapping{},
 		&models.InboxFieldStamp{},
+		&models.InboxAssignmentReceipt{},
+		&models.InboxAgentAssignmentRate{},
+		&models.InboxRoutingConfiguration{},
+		&models.InboxRoutingPolicy{},
 		&models.Template{},
 		&models.WhatsAppFlow{},
 		// Chatbot models
@@ -152,6 +156,9 @@ func runMigrations(db *gorm.DB) error {
 		// Audit
 		&models.AuditLog{},
 	); err != nil {
+		return err
+	}
+	if err := database.InstallInboxAssignmentReceipts(db); err != nil {
 		return err
 	}
 	return database.InstallInboxFieldStamps(db)
