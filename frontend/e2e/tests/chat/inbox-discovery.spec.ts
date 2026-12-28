@@ -199,6 +199,9 @@ test("qualifies queue discovery through normal HTTP while preserving legacy queu
             if (!row) throw new Error("Queue action controls are missing");
             return [...row.querySelectorAll<HTMLElement>("button,a")]
               .filter((element) => element.getClientRects().length)
+              // Native popovers remain in this DOM subtree but are laid out
+              // in the top layer. Their viewport bounds are checked above.
+              .filter((element) => !element.closest('[popover],dialog'))
               .filter((element) => {
                 const box = element.getBoundingClientRect();
                 return (
