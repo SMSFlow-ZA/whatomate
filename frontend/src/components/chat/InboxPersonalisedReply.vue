@@ -171,7 +171,7 @@ function focusTitle() {
 defineExpose({ review, close })
 </script>
 <template>
-  <Modal :open="open" @update:open="changeOpen" @close="restoreFocus" :prevent-close="sending" :style="mobile ? sheetStyle : undefined" :title="(t('inboxPersonalisation.review'))" :description="(t('inboxPersonalisation.reviewHelp'))" class="inbox-ui" size="large">
+  <Modal :open="open" @update:open="changeOpen" @close="restoreFocus" :prevent-close="sending" :style="mobile ? sheetStyle : undefined" :title="(t('inboxPersonalisation.review'))" :description="(t('inboxPersonalisation.reviewHelp'))" class="inbox-ui inbox-personalised-dialog" size="large">
     
       
         

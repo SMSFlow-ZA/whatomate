@@ -184,7 +184,7 @@ function restoreFocus(event: Event) {
           >
             <Check
               class="mt-0.5 h-3.5 w-3.5 shrink-0"
-              :class="{ invisible: selected !== variable.key }"
+              :style="{ visibility: selected === variable.key ? 'visible' : 'hidden' }"
               aria-hidden="true"
             />
             <span class="min-w-0 flex-1 font-medium">{{ variable.label }}</span>
