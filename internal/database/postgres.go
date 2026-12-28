@@ -321,7 +321,7 @@ func getIndexes() []string {
 		`CREATE INDEX IF NOT EXISTS idx_ivr_flows_org_active ON ivr_flows(organization_id, whatsapp_account, is_active)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_ivr_flows_org_call_start ON ivr_flows(organization_id, whatsapp_account) WHERE is_call_start = true AND is_active = true AND deleted_at IS NULL`,
 	}, inboxWorkflowIndexSQL...)
-return append(indexes,inboxDiscoveryIndexSQL...)
+	return append(indexes, inboxDiscoveryIndexSQL...)
 }
 
 // CreateIndexes creates additional indexes not handled by GORM tags
