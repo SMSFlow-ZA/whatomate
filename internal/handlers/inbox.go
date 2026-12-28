@@ -125,16 +125,7 @@ func (a *App) UpdateInboxWorkflowSettings(r *fastglue.Request) error {
 // A legacy transfer to a restricted agent grants access only to the matching
 // account here. A contact's explicit assignment keeps its existing scope.
 func (a *App) scopeInboxCases(q *gorm.DB, user, org uuid.UUID) *gorm.DB {
-	q = q.Where("inbox_cases.organization_id = ?", org).
-		Joins("JOIN contacts c ON c.id = inbox_cases.contact_id AND c.organization_id = inbox_cases.organization_id AND c.deleted_at IS NULL").
-		Joins("JOIN whatsapp_accounts wa ON wa.id = inbox_cases.account_id AND wa.organization_id = inbox_cases.organization_id AND wa.deleted_at IS NULL")
-	if a.HasPermission(user, models.ResourceContacts, models.ActionRead, org) {
-		return q
-	}
-	return q.Where("inbox_cases.assignee_id = ? OR (inbox_cases.assignee_id IS NULL AND (c.assigned_user_id = ? OR EXISTS ("+
-		"SELECT 1 FROM agent_transfers at WHERE at.contact_id = c.id AND at.organization_id = c.organization_id "+
-		"AND at.whats_app_account = wa.name AND at.agent_id = ? AND at.status = ? AND at.deleted_at IS NULL)))",
-		user, user, user, models.TransferStatusActive)
+	return scopeInboxCasesWithContactRead(q, user, org, a.HasPermission(user, models.ResourceContacts, models.ActionRead, org))
 }
 
 func (a *App) ListInboxCaseSummaries(r *fastglue.Request) error {
@@ -600,7 +591,7 @@ func (a *App) trackInboxIncoming(account *models.WhatsAppAccount, contact *model
 	}
 }
 
-func (a *App) recordInboxHumanReply(account *models.WhatsAppAccount, message *models.Message) {
+func (a *App) recordInboxHumanReply(account *models.WhatsAppAccount, message *models.Message, sequenced ...bool) {
 	enabled, err := inboxWorkflowEnabled(a.DB, account.OrganizationID, false)
 	if err != nil || !enabled || message.SentByUserID == nil {
 		return
@@ -625,6 +616,13 @@ func (a *App) recordInboxHumanReply(account *models.WhatsAppAccount, message *mo
 			Count(&recorded).Error; err != nil || recorded != 0 {
 			return err
 		}
+		beforeDigest := ""
+		if len(sequenced) > 0 && sequenced[0] {
+			beforeDigest, err = inboxSendCaseDigest(tx, c)
+			if err != nil {
+				return err
+			}
+		}
 		if c.FirstHumanReplyAt == nil {
 			c.FirstHumanReplyAt = &at
 		}
@@ -636,7 +634,19 @@ func (a *App) recordInboxHumanReply(account *models.WhatsAppAccount, message *mo
 		if err := tx.Save(&c).Error; err != nil {
 			return err
 		}
-		return appendInboxActivity(tx, c, models.InboxCaseActivity{Kind: "human_reply", EventKey: &eventKey, ActorID: message.SentByUserID})
+		if err := appendInboxActivity(tx, c, models.InboxCaseActivity{Kind: "human_reply", EventKey: &eventKey, ActorID: message.SentByUserID}); err != nil {
+			return err
+		}
+		if beforeDigest != "" {
+			afterDigest, err := inboxSendCaseDigest(tx, c)
+			if err != nil {
+				return err
+			}
+			// Advance only the digest representing this send's own change. A
+			// concurrent unrelated edit must still pause downstream actions.
+			return tx.Model(&models.InboxWorkflowRun{}).Where("id=? AND organization_id=? AND case_id=? AND sequenced AND state=? AND case_digest=?", message.ID, t.org, c.ID, inboxSequenceSending, beforeDigest).Update("case_digest", afterDigest).Error
+		}
+		return nil
 	})
 	if err != nil {
 		a.Log.Error("Could not record agent reply in inbox", "message_id", message.ID, "error", err)
@@ -661,4 +671,17 @@ func parseInboxActivityCursor(raw string) (time.Time, uuid.UUID, error) {
 	}
 	id, err := uuid.Parse(parts[1])
 	return at, id, err
+}
+
+func scopeInboxCasesWithContactRead(q *gorm.DB, user, org uuid.UUID, fullContactRead bool) *gorm.DB {
+	q = q.Where("inbox_cases.organization_id = ?", org).
+		Joins("JOIN contacts c ON c.id = inbox_cases.contact_id AND c.organization_id = inbox_cases.organization_id AND c.deleted_at IS NULL").
+		Joins("JOIN whatsapp_accounts wa ON wa.id = inbox_cases.account_id AND wa.organization_id = inbox_cases.organization_id AND wa.deleted_at IS NULL")
+	if fullContactRead {
+		return q
+	}
+	return q.Where("inbox_cases.assignee_id = ? OR (inbox_cases.assignee_id IS NULL AND (c.assigned_user_id = ? OR EXISTS ("+
+		"SELECT 1 FROM agent_transfers at WHERE at.contact_id = c.id AND at.organization_id = c.organization_id "+
+		"AND at.whats_app_account = wa.name AND at.agent_id = ? AND at.status = ? AND at.deleted_at IS NULL)))",
+		user, user, user, models.TransferStatusActive)
 }

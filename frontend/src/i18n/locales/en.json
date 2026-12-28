@@ -3816,7 +3816,8 @@
       "workflow_already_stopped": "Remaining work is already stopped or complete. Recorded provider outcomes remain separate.",
       "message_submission_in_progress": "The WhatsApp reply is currently being submitted. Wait for its recorded outcome before stopping this sequence.",
       "reconcile_message_submission_first": "Reconcile the unknown WhatsApp submission first. Stopping must not conceal a possibly accepted message."
-    }
+    },
+    "confirm": "Confirm reviewed action"
   },
   "inboxIntegrationHistory": {
     "title": "Integration operations",

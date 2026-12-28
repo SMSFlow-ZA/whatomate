@@ -1,3 +1,4 @@
+import type {IntegrationIntent} from './inboxIntegrations'
 export interface InboxMessageVariable {
   key: string
   label: string
@@ -73,10 +74,12 @@ export interface FieldMatch {
 }
 
 export interface InboxAction {
-  personalise?:boolean
-  body_parameters?:Record<string,string>
-  header_parameters?:Record<string,string>
+  integration_inputs?: Record<string, string>
+  personalise?: boolean
+  body_parameters?: Record<string, string>
+  header_parameters?: Record<string, string>
   type:
+    | 'integration'
     | 'assign'
     | 'assign_team'
     | 'snooze'
@@ -107,6 +110,10 @@ export interface InboxWorkflow extends InboxWorkflowInput {
   enabled_at?: string;
 }
 export interface InboxWorkflowRun {
+  actor_id?: string
+  initiated_by_id?: string
+  sequenced?: boolean
+  next_action?: number
   id: string
   workflow_name: string
   state: string
@@ -124,6 +131,8 @@ export interface InboxWorkflowRun {
   message_status?: string
 }
 export interface InboxWorkflowPreview {
+  integrations?: Record<number, IntegrationIntent>
+  deferred_actions?: Record<number, string[]>
   case_id?: string
   case_version?: number
   condition_outcomes?: InboxConditionOutcome[]
@@ -637,6 +646,7 @@ export type BulkInboxResult =
   | "capacity";
 
 export interface InboxFilters {
+ search?:string
   queue?: InboxQueue
   account_id?: string
   team_id?: string

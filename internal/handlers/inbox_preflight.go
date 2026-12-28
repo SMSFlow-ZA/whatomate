@@ -1,7 +1,7 @@
 package handlers
 
 import (
-	"errors"
+"errors"
 	"strconv"
 	"time"
 
@@ -12,17 +12,45 @@ import (
 
 // Read-only predictions. No case, assignment, capacity, note or message writes
 // are made here. Execution repeats authorization and all stateful checks.
-func (a *App) preflightInboxActions(db *gorm.DB, w models.InboxWorkflow, c models.InboxCase, user uuid.UUID, now time.Time) ([]models.InboxActionOutcome, bool, error) {
+func (a *App) preflightInboxActions(db *gorm.DB, w models.InboxWorkflow, c models.InboxCase, user uuid.UUID, now time.Time, integrations ...map[int]preparedInboxIntegration) ([]models.InboxActionOutcome, bool, error) {
 	out := make([]models.InboxActionOutcome, 0, len(w.Actions))
 	eligible := true
 	canAssign := a.HasPermission(user, models.ResourceContacts, models.ActionWrite, c.OrganizationID)
 	canWrite := a.HasPermission(user, models.ResourceChat, models.ActionWrite, c.OrganizationID)
+	plannedFields := map[uuid.UUID]bool{}
+	plannedVariables := map[string]bool{}
 	for i, action := range w.Actions {
 		item := models.InboxActionOutcome{Index: i, Type: action.Type, Status: "ready", Reason: "will_apply"}
 		if !canWrite {
 			item.Status, item.Reason = "blocked", "permission_required"
 		} else {
 			switch action.Type {
+			case "integration":
+				id, err := uuid.Parse(action.Value)
+				if err != nil {
+					return nil, false, errInboxTransition
+				}
+				prepared, err := a.prepareInboxIntegration(db, c, user, id, action.IntegrationInputs, plannedVariables)
+				if len(integrations) > 0 {
+					integrations[0][i] = prepared
+				}
+				item.Detail = prepared.Intent.Name
+				if err != nil {
+					item.Status, item.Reason = "blocked", integrationProblemReason(err)
+				} else if !prepared.Intent.Available {
+					item.Status, item.Reason = "blocked", prepared.Intent.Reason
+				} else {
+					item.Reason = "integration_will_execute"
+					if len(prepared.Intent.DeferredInputs) != 0 {
+						item.Status, item.Reason = "deferred", "prior_integration_result_requires_review"
+					}
+				}
+				if item.Status != "blocked" {
+					for _, output := range prepared.Intent.Outputs {
+						plannedFields[output.ID] = true
+						plannedVariables[output.Key] = true
+					}
+				}
 			case "assign":
 				if !canAssign {
 					item.Status, item.Reason = "blocked", "assignment_permission_required"
@@ -119,14 +147,22 @@ func (a *App) preflightInboxActions(db *gorm.DB, w models.InboxWorkflow, c model
 					break
 				}
 				if action.Value == string(models.InboxCaseResolved) {
-					err := checkInboxRequiredFields(db, c)
-					if err != nil && !errors.Is(err, errRequiredInboxFields) {
+					missing, err := a.missingInboxFields(db, c, user)
+					if err != nil {
 						return nil, false, err
 					}
-					if err != nil {
-						item.Status, item.Reason = "blocked", "required_details_missing"
+					if len(missing) > 0 {
+						deferred := true
+						for _, field := range missing {
+							deferred = deferred && plannedFields[field.ID]
+						}
+						if deferred {
+							item.Reason = "required_details_from_integration"
+						} else {
+							item.Status, item.Reason = "blocked", "required_details_missing"
+							item.Detail = strconv.Itoa(len(missing))
+						}
 					}
-
 				}
 				if item.Status != "blocked" {
 					c.Status = models.InboxCaseStatus(action.Value)

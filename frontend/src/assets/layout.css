@@ -1597,6 +1597,121 @@
   background: #0c4a6e;
   color: #e0f2fe;
 }
+.inbox-integration-dispatch > div {
+  min-width: 0;
+}
+.inbox-safety {
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 1rem 1.25rem;
+}
+.inbox-safety-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  margin-top: 0.75rem;
+}
+.inbox-safety-controls > * {
+  min-width: 0;
+  flex: 1 1 16rem;
+}
+.inbox-safety-controls [data-inbox-workflow-stop] {
+  border: 0;
+  padding-bottom: 0;
+}
+.inbox-workflow-row {
+  align-items: flex-start;
+}
+.inbox-integration-protected {
+  min-width: 0;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--muted) 60%, transparent);
+  padding: 0.875rem 1rem;
+  overflow-wrap: anywhere;
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  font-size: 0.875rem;
+}
+.inbox-integration-reference {
+  min-width: 0;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--muted) 60%, transparent);
+  padding: 0.875rem 1rem;
+  overflow-wrap: anywhere;
+}
+.inbox-integration-outcomes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  font-size: 0.875rem;
+}
+.inbox-integration-outcomes > section {
+  min-width: 0;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--muted) 60%, transparent);
+  padding: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.inbox-integration-values {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+.inbox-integration-values table {
+  width: 100%;
+  min-width: 30rem;
+  table-layout: fixed;
+  text-align: left;
+}
+.inbox-integration-values th {
+  padding: 0.75rem;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+  font-weight: 400;
+}
+.inbox-integration-values td {
+  padding: 0.75rem;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+  font-weight: 400;
+}
+.inbox-integration-values thead {
+  color: var(--muted-foreground);
+  background: color-mix(in srgb, var(--muted) 60%, transparent);
+}
+.inbox-integration-values tbody tr {
+  border-top: 1px solid var(--border);
+}
+.inbox-integration-values th[scope='row'] {
+  font-weight: 500;
+}
+.inbox-integration-state[data-tone='success'] {
+  color: #166534;
+  background: #dcfce7;
+}
+.inbox-integration-state[data-tone='warning'] {
+  color: #854d0e;
+  background: #fef3c7;
+}
+.inbox-integration-state[data-tone='danger'] {
+  color: #991b1b;
+  background: #fee2e2;
+}
+.dark .inbox-integration-state[data-tone='success'] {
+  color: #bbf7d0;
+  background: #14532d;
+}
+.dark .inbox-integration-state[data-tone='warning'] {
+  color: #fef08a;
+  background: #713f12;
+}
+.dark .inbox-integration-state[data-tone='danger'] {
+  color: #fecaca;
+  background: #7f1d1d;
+}
 @media (max-width: 40rem) {
   .inbox-page > [data-page-header] {
     padding: 1rem;
@@ -1916,6 +2031,48 @@
   }
   .inbox-personalised-actions > button {
     width: 100%;
+  }
+  .inbox-notice.inbox-integration-dispatch {
+    flex-wrap: wrap;
+  }
+  .inbox-integration-dispatch > div {
+    flex-basis: calc(100% - 2rem);
+  }
+  .inbox-integration-dispatch > button {
+    flex-basis: 100%;
+    min-height: 2.75rem;
+    height: auto;
+    white-space: normal;
+  }
+  .inbox-workflow-row > div:last-child {
+    flex-basis: 100%;
+    flex-wrap: wrap;
+  }
+  .inbox-safety {
+    padding: 0.75rem;
+  }
+  .inbox-workflow-navigation {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+  .inbox-workflow-navigation > .inbox-section-selector {
+    flex: 1;
+    min-width: 0;
+  }
+  .inbox-workflow-navigation > button {
+    min-height: 44px;
+    flex-shrink: 0;
+  }
+  .inbox-integration-outcomes {
+    grid-template-columns: 1fr;
+  }
+  .inbox-integration-review-footer {
+    flex-direction: column;
+  }
+  .inbox-integration-review-footer button {
+    width: 100%;
+    min-height: 44px;
   } }
 @media (min-width: 1024px) {
   .inbox-workflow-facts {
@@ -1950,6 +2107,8 @@
   }
   .inbox-variable-picker input {
     /* Prevent mobile browsers zooming into the search field. */
+    /* Prevent mobile browsers zooming into the search field. */
+    /* Prevent mobile browsers zooming into the search field. */
     font-size: 16px;
   } }
 @media (min-width: 768px) {
@@ -1972,3 +2131,5 @@
 .inbox-personalised-dialog > header button { min-width:44px; min-height:44px; }
 
 .inbox-personalised-dialog .inbox-personalised-actions button { min-height:44px; min-width:44px; }
+
+.inbox-ui .inbox-form-footer button { min-height:44px; min-width:44px; }

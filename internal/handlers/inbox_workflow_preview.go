@@ -187,37 +187,10 @@ func (a *App) PreviewInboxWorkflow(r *fastglue.Request) error {
 		return a.inboxError(r, err)
 	}
 	return r.SendEnvelope(map[string]any{
+		"integrations": inboxIntegrationIntents(preview.Integrations), "deferred_actions": preview.DeferredActions,
 		"matches": preview.Matches, "case_id": c.ID, "case_version": c.Version, "actions": workflow.Actions,
 		"recipient": map[string]string{"name": name, "phone": phone}, "account": account.Name,
 		"reply": preview.Reply, "send_unavailable": preview.SendUnavailable, "send_unavailable_reason": preview.SendUnavailableReason, "confirmation": preview.Confirmation,
 		"condition_outcomes": preview.ConditionOutcomes, "action_outcomes": preview.ActionOutcomes, "actions_eligible": preview.ActionsEligible, "trigger_text_is_synthetic": input.TriggerText != "",
 	})
-}
-
-// Compatibility for existing plain-text callers and tests.
-func previewInboxReplyWithDB(db *gorm.DB, c models.InboxCase, account models.WhatsAppAccount, contact models.Contact, action models.InboxAction, now time.Time) (inboxReplyPreview, error) {
-	return (&App{DB: db}).previewInboxReplyForActor(db, c, account, contact, action, now, uuid.Nil)
-}
-
-func workflowMatchesCase(conditions models.InboxQueueFilter, c models.InboxCase, contact models.Contact) bool {
-	if (conditions.AccountID != nil && *conditions.AccountID != c.AccountID) ||
-		(conditions.TeamID != nil && (c.TeamID == nil || *conditions.TeamID != *c.TeamID)) ||
-		(conditions.AssigneeID != nil && (c.AssigneeID == nil || *conditions.AssigneeID != *c.AssigneeID)) ||
-		(conditions.Status != "" && conditions.Status != c.Status) ||
-		(conditions.Priority != "" && conditions.Priority != c.Priority) {
-		return false
-	}
-	for _, expected := range conditions.Tags {
-		matched := false
-		for _, actual := range contact.Tags {
-			if actual == expected {
-				matched = true
-				break
-			}
-		}
-		if !matched {
-			return false
-		}
-	}
-	return true
 }

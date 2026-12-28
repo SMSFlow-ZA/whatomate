@@ -7,6 +7,7 @@ import (
 )
 
 type InboxAction struct {
+ IntegrationInputs map[string]string `json:"integration_inputs,omitempty"`
 	Personalise      bool              `json:"personalise,omitempty"`
 	BodyParameters   map[string]string `json:"body_parameters,omitempty"`
 	HeaderParameters map[string]string `json:"header_parameters,omitempty"`

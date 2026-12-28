@@ -47,7 +47,7 @@ vi.mock('vue-router', () => ({
   onBeforeRouteLeave: vi.fn(),
   onBeforeRouteUpdate: vi.fn(),
 }))
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key, te:()=>true }) }))
 vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 vi.mock('@/components/settings/InboxSLASettings.vue', () => ({
   default: { render: () => null },
@@ -153,7 +153,7 @@ it('discards a dry run when the agent has selected another case', async () => {
   const root = await mount()
   click(root, 'inboxRules.dryRun')
   await settle()
-  const selector = root.querySelector<HTMLSelectElement>('select')!
+  const selector = root.querySelector<HTMLSelectElement>('section select')!
   expect(selector).toBeTruthy()
   selector.value = 'case-a'
   selector.dispatchEvent(new Event('change'))
@@ -181,3 +181,9 @@ it('discards a dry run when the agent has selected another case', async () => {
   expect(selector.value).toBe('case-b')
   expect(root.textContent).not.toContain('STALE_REPLY_MUST_NOT_APPEAR')
 })
+
+vi.mock('@/composables/useInboxViewerContext',()=>({useInboxViewerContext:()=>({value:'org/user'})}))
+vi.mock('@/components/settings/InboxIntegrations.vue',()=>({default:{render:()=>null}}))
+vi.mock('@/components/settings/InboxIntegrationRun.vue',()=>({default:{render:()=>null}}))
+vi.mock('@/components/settings/InboxIntegrationReview.vue',()=>({default:{render:()=>null}}))
+vi.mock('@/components/settings/InboxWorkflowStop.vue',()=>({default:{render:()=>null}}))

@@ -12,6 +12,7 @@ import (
 	"github.com/shridarpatil/whatomate/internal/calling"
 	"github.com/shridarpatil/whatomate/internal/config"
 	"github.com/shridarpatil/whatomate/internal/models"
+"github.com/shridarpatil/whatomate/internal/inboxintegration"
 	"github.com/shridarpatil/whatomate/internal/queue"
 	"github.com/shridarpatil/whatomate/internal/storage"
 	"github.com/shridarpatil/whatomate/internal/tts"
@@ -25,6 +26,7 @@ import (
 
 // App holds all dependencies for handlers
 type App struct {
+InboxIntegrationExecutor inboxintegration.Executor
 	Config            *config.Config
 	DB                *gorm.DB
 	Redis             *redis.Client
