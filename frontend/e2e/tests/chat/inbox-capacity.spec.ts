@@ -48,11 +48,10 @@ test('reviews limits and read-only workload, rejecting an over-capacity assignme
       await page.setViewportSize({ width: 1280, height: 720 })
     }
     await page.goto('/analytics/agents')
-    await page.getByRole('tab', { name: 'Workload', exact: true }).click()
-    await expect(page.getByRole('tab', { name: 'Overview', exact: true })).toBeVisible()
-    await page.getByRole('combobox', { name: 'Team', exact: true }).selectOption(team.id)
-    await page.getByRole('combobox', { name: 'WhatsApp account', exact: true }).selectOption(account.id)
-    await expect(page.locator('.inbox-capacity-table').getByText('E2E Support agent', { exact: true })).toBeVisible()
+    await page.getByRole('tab', { name: 'Live inbox', exact: true }).click()
+    await page.getByRole('tab', { name: 'Agent workload', exact: true }).click()
+    await expect(page.getByRole('tab', { name: 'Performance overview', exact: true })).toBeVisible()
+    await expect(page.locator('.inbox-workload-row').getByText('E2E Support agent', { exact: true })).toBeVisible()
     await expect(page.getByRole('spinbutton')).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Team settings', exact: true })).toHaveAttribute('href', '/settings/teams/' + team.id)
     if (process.env.INBOX_CAPTURE) {
