@@ -1,10 +1,10 @@
 <script setup lang="ts">
 withDefaults(
-  defineProps<{ tone?: 'neutral' | 'success' | 'warning' | 'danger' }>(),
+  defineProps<{ tone?: "neutral" | "success" | "warning" | "danger" }>(),
   {
-    tone: 'neutral',
+    tone: "neutral",
   },
-)
+);
 </script>
 
 <template>

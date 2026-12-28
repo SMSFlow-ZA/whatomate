@@ -13,6 +13,11 @@ const mock = vi.hoisted(() => ({
   setCapacity: vi.fn(),
 }))
 vi.mock('@/lib/toast',()=>({toast:{error:vi.fn(),success:vi.fn()}}))
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({hasPermission: () => false}) }))
+vi.mock('@/services/inboxRouting', () => ({ inboxRouting: {
+ list: async () => ({data:{data:{policies:[]}}}),
+ configuration: async () => ({data:{data:{configuration:null,can_write:false}}}),
+}}))
 const viewer = ref('viewer-a')
 vi.mock('@/composables/useInboxViewerContext', () => ({
   useInboxViewerContext: () => viewer,
