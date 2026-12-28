@@ -4,6 +4,8 @@
 
 SMSFlow managed fork: [plan enforcement and corresponding source](docs/managed-plans.md).
 Managed SMSFlow instances support one organization per instance.
+Role-aware [read-only conversation and template access](docs/read-only-interface.md)
+keeps inspection controls separate from writing actions.
 
 Inbox workflow documentation: [personalisation](docs/inbox-personalisation.md),
 [integration actions](docs/inbox-integrations.md),

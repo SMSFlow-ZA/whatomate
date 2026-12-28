@@ -48,6 +48,7 @@ import {
 } from 'lucide-vue-next'
 
 interface WhatsAppAccount {
+  managed?: boolean
   id: string
   name: string
   app_id: string
@@ -101,6 +102,17 @@ const deleteDialogOpen = ref(false)
 const testResult = ref<TestResult | null>(null)
 const testingConnection = ref(false)
 const subscribing = ref(false)
+const managingConnection = ref(false)
+async function manageConnection() {
+  if (managingConnection.value || hasChanges.value) return
+  managingConnection.value = true
+  try {
+    const result = await api.post('/accounts/managed-connect', {})
+    const destination = new URL(result.data.data.url)
+    if (destination.protocol !== 'https:') throw new Error('Invalid setup link')
+    window.location.assign(destination.href)
+  } catch (error) { toast.error(getErrorMessage(error, 'Unable to open connection setup. Please retry.')); managingConnection.value = false }
+}
 const isProfileDialogOpen = ref(false)
 
 const { showLeaveDialog, confirmLeave, cancelLeave } = useUnsavedChangesGuard(hasChanges)
@@ -289,7 +301,7 @@ onMounted(async () => {
           <RefreshCw v-else class="h-4 w-4 mr-1" />
           {{ $t('accounts.test', 'Test') }}
         </Button>
-        <Button v-if="!isNew && account" variant="outline" size="sm" :disabled="subscribing" @click="subscribeApp">
+        <Button v-if="!isNew && account && !account.managed" variant="outline" size="sm" :disabled="subscribing" @click="subscribeApp">
           <Loader2 v-if="subscribing" class="h-4 w-4 animate-spin mr-1" />
           <Bell v-else class="h-4 w-4 mr-1" />
           {{ $t('accounts.subscribe', 'Subscribe') }}
@@ -301,7 +313,10 @@ onMounted(async () => {
         <Button v-if="canWrite && (hasChanges || isNew)" size="sm" @click="save" :disabled="isSaving">
           <Save class="h-4 w-4 mr-1" /> {{ isSaving ? $t('common.saving', 'Saving...') : isNew ? $t('common.create') : $t('common.save') }}
         </Button>
-        <Button v-if="canDelete && !isNew" variant="destructive" size="sm" @click="deleteDialogOpen = true">
+        <Button v-if="canWrite && account?.managed" variant="outline" size="sm" :disabled="managingConnection || hasChanges" @click="manageConnection">
+          <Loader2 v-if="managingConnection" class="mr-2 h-4 w-4 animate-spin" />Manage connection
+        </Button>
+        <Button v-if="canDelete && !isNew && !account?.managed" variant="destructive" size="sm" @click="deleteDialogOpen = true">
           <Trash2 class="h-4 w-4 mr-1" /> {{ $t('common.delete') }}
         </Button>
       </div>
@@ -366,6 +381,10 @@ onMounted(async () => {
     </Card>
 
     <!-- Account Details Card -->
+    <p v-if="account?.managed" class="rounded-lg border bg-muted/30 p-4 text-sm text-muted-foreground" role="note">
+      This number is connected automatically. Use Manage connection to reconnect or disconnect it. You can change its default-number and receipt preferences below.
+      <span v-if="hasChanges">Save or cancel your changes before opening connection setup.</span>
+    </p>
     <Card>
       <CardHeader class="pb-3">
         <div class="flex items-center justify-between">
@@ -378,7 +397,7 @@ onMounted(async () => {
       <CardContent class="space-y-4">
         <div class="space-y-1.5">
           <Label class="text-xs">{{ $t('accounts.accountName', 'Account Name') }} *</Label>
-          <Input v-model="form.name" :disabled="!canWrite" />
+          <Input v-model="form.name" :disabled="!canWrite || account?.managed" />
         </div>
 
         <Separator />
@@ -386,25 +405,25 @@ onMounted(async () => {
         <div class="grid grid-cols-2 gap-4">
           <div class="space-y-1.5">
             <Label class="text-xs">{{ $t('accounts.metaAppId', 'Meta App ID') }}</Label>
-            <Input v-model="form.app_id" :disabled="!canWrite" />
+            <Input v-model="form.app_id" :disabled="!canWrite || account?.managed" />
           </div>
           <div class="space-y-1.5">
             <Label class="text-xs">{{ $t('accounts.phoneNumberId', 'Phone Number ID') }} *</Label>
-            <Input v-model="form.phone_id" :disabled="!canWrite" />
+            <Input v-model="form.phone_id" :disabled="!canWrite || account?.managed" />
           </div>
           <div class="space-y-1.5">
             <Label class="text-xs">{{ $t('accounts.businessAccountId', 'Business Account ID') }} *</Label>
-            <Input v-model="form.business_id" :disabled="!canWrite" />
+            <Input v-model="form.business_id" :disabled="!canWrite || account?.managed" />
           </div>
           <div class="space-y-1.5">
             <Label class="text-xs">{{ $t('accounts.apiVersion', 'API Version') }}</Label>
-            <Input v-model="form.api_version" :disabled="!canWrite" />
+            <Input v-model="form.api_version" :disabled="!canWrite || account?.managed" />
           </div>
         </div>
 
         <Separator />
 
-        <div class="grid grid-cols-2 gap-4">
+        <div v-if="!account?.managed" class="grid grid-cols-2 gap-4">
           <div class="space-y-1.5">
             <Label class="text-xs">
               {{ $t('accounts.accessToken', 'Access Token') }}

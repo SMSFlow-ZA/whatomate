@@ -11,12 +11,16 @@ import { cn } from '@/lib/utils'
 const props = defineProps<{
   class?: string
   orientation?: 'vertical' | 'horizontal' | 'both'
+  containContent?: boolean
 }>()
 </script>
 
 <template>
   <ScrollAreaRoot :class="cn('relative overflow-hidden', props.class)">
-    <ScrollAreaViewport class="h-full w-full rounded-[inherit]">
+    <ScrollAreaViewport
+      class="h-full w-full rounded-[inherit]"
+      :class="props.containContent ? '[&>div]:!min-w-0 [&>div]:w-full' : undefined"
+    >
       <slot />
     </ScrollAreaViewport>
     <ScrollAreaScrollbar

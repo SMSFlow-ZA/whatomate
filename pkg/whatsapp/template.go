@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/shridarpatil/whatomate/internal/diagnostics"
 	"net/http"
 	"strings"
 )
@@ -82,11 +83,11 @@ func (c *Client) SubmitTemplate(ctx context.Context, account *Account, template 
 		action = "Updating"
 	}
 	payloadJSON, _ := json.MarshalIndent(payload, "", "  ")
-	c.Log.Info(action+" template to Meta", "url", url, "name", template.Name, "payload", string(payloadJSON))
+	c.Log.Info(action+" template to Meta", "name", template.Name, "payload_bytes", len(payloadJSON))
 
 	respBody, err := c.doRequest(ctx, http.MethodPost, url, payload, account.AccessToken)
 	if err != nil {
-		c.Log.Error("Failed to "+action+" template", "error", err, "name", template.Name)
+		c.Log.Error("Failed to "+action+" template", "category", diagnostics.ErrorCategory(err), "name", template.Name)
 		return "", err
 	}
 
@@ -392,7 +393,7 @@ func (c *Client) FetchTemplates(ctx context.Context, account *Account) ([]MetaTe
 
 	respBody, err := c.doRequest(ctx, http.MethodGet, url, nil, account.AccessToken)
 	if err != nil {
-		c.Log.Error("Failed to fetch templates", "error", err)
+		c.Log.Error("Failed to fetch templates", "category", diagnostics.ErrorCategory(err))
 		return nil, err
 	}
 
@@ -411,7 +412,7 @@ func (c *Client) DeleteTemplate(ctx context.Context, account *Account, templateN
 
 	_, err := c.doRequest(ctx, http.MethodDelete, url, nil, account.AccessToken)
 	if err != nil {
-		c.Log.Error("Failed to delete template", "error", err, "template", templateName)
+		c.Log.Error("Failed to delete template", "category", diagnostics.ErrorCategory(err), "template", templateName)
 		return err
 	}
 

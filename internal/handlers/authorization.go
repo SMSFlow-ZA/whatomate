@@ -13,6 +13,9 @@ import (
 func (a *App) AuthorizeAPI() fastglue.FastMiddleware {
 	return func(r *fastglue.Request) *fastglue.Request {
 		path, method := string(r.RequestCtx.Path()), string(r.RequestCtx.Method())
+		if method == "POST" && IsManagedWhatsAppServicePath(path) {
+			return r
+		}
 		if method == "OPTIONS" || !strings.HasPrefix(path, "/api/") {
 			return r
 		}

@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/shridarpatil/whatomate/internal/audit"
 	"github.com/shridarpatil/whatomate/internal/models"
+	"github.com/shridarpatil/whatomate/internal/passwordverify"
 	"github.com/zerodha/fastglue"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
@@ -112,7 +113,7 @@ func (a *App) registerWithAudit(r *fastglue.Request) error {
 		return r.SendErrorEnvelope(503, "Registration is unavailable", nil, "")
 	}
 	if existing {
-		if bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)) != nil {
+		if passwordverify.Compare(user.PasswordHash, req.Password) != nil {
 			return r.SendErrorEnvelope(409, "An account with this email already exists. Please sign in and ask your organization admin to add you.", nil, "")
 		}
 		if !user.IsActive {

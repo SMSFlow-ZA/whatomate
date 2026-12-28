@@ -401,7 +401,7 @@ class WebSocketService {
     const alreadyRead = payload.status === 'read'
     const userActive = typeof document === 'undefined'
       || (document.visibilityState === 'visible' && document.hasFocus())
-    if (isViewingThisContact && currentContact && payload.direction === 'incoming' && payload.channel !== 'sms' && !alreadyRead && userActive) {
+    if (useAuthStore().hasPermission('chat', 'write') && isViewingThisContact && currentContact && payload.direction === 'incoming' && payload.channel !== 'sms' && !alreadyRead && userActive) {
       contactsService.markRead(currentContact.id, store.accountFilter || payload.whatsapp_account || undefined)
         .then(() => store.markContactRead(currentContact.id))
         .catch(() => { /* non-critical, will resync on next chat-open */ })

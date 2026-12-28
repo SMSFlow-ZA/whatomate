@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted, nextTick, computed, defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import ReadOnlyNotice from '@/components/shared/ReadOnlyNotice.vue'
 import ChannelOptions from '@/components/shared/ChannelOptions.vue'
 import { channelPayload, initialChannelOptions } from '@/lib/channels'
 import { useI18n } from 'vue-i18n'
@@ -129,7 +130,12 @@ const tagsStore = useTagsStore()
 const notesStore = useNotesStore()
 const { isDark } = useColorMode()
 
-const canWriteContacts = authStore.hasPermission('contacts', 'write')
+const canWriteContacts = computed(() => authStore.hasPermission('contacts', 'write'))
+const canWriteChat = computed(() => authStore.hasPermission('chat', 'write'))
+const canCreateTransfer = computed(() => authStore.hasPermission('transfers', 'write'))
+const canResumeTransfer = computed(() => canCreateTransfer.value || authStore.hasPermission('transfers', 'pickup'))
+const canExecuteCustomActions = computed(() => authStore.hasPermission('custom_actions', 'write'))
+const canCall = computed(() => authStore.hasPermission('outgoing_calls', 'write'))
 
 const messageInput = ref('')
 let contactSelectionGeneration = 0
@@ -481,7 +487,17 @@ const canAssignContacts = computed(() => {
       // ignore
     }
   }
-  return role === 'admin' || role === 'manager'
+  return (role === 'admin' || role === 'manager') && canWriteContacts.value
+})
+
+watch(canWriteChat, (allowed) => {
+  if (allowed) return
+  messageInput.value = ''
+  templateDialogOpen.value = false
+  cannedDialogOpen.value = false
+  isMediaDialogOpen.value = false
+  cannedPickerOpen.value = false
+  contactsStore.clearReplyingTo()
 })
 
 // Get list of users for assignment
@@ -536,7 +552,7 @@ function clearTagFilter() {
 }
 
 async function executeCustomAction(action: CustomAction) {
-  if (inboxReadOnly.value) return
+  if (inboxReadOnly.value || !canExecuteCustomActions.value) return
   if (!contactsStore.currentContact || executingActionId.value) return
 
   executingActionId.value = action.id
@@ -621,7 +637,9 @@ onMounted(async () => {
   contactsScroll.setup()
 
   // Fetch transfers to track active transfers
-  if (authStore.hasPermission('transfers', 'read')) transfersStore.fetchTransfers({ status: 'active' })
+  if (canResumeTransfer.value || authStore.hasPermission('transfers', 'read')) {
+    transfersStore.fetchTransfers({ status: 'active' })
+  }
 
   // Fetch users if can assign contacts
   if (canAssignContacts.value && authStore.hasPermission('users', 'read')) {
@@ -630,8 +648,8 @@ onMounted(async () => {
     })
   }
 
-  // Fetch custom actions for admins/managers
-  if (canAssignContacts.value) {
+  // Fetch executable actions only for permitted administrators/managers.
+  if (canAssignContacts.value && canExecuteCustomActions.value) {
     fetchCustomActions()
   }
 
@@ -664,7 +682,7 @@ onMounted(async () => {
 function onUserActive() {
   if (document.visibilityState !== 'visible' || !document.hasFocus()) return
   if (!firstUnreadId.value) return
-  if (contactsStore.currentContact) {
+  if (canWriteChat.value && contactsStore.currentContact) {
     const contactId = contactsStore.currentContact.id
     contactsService.markRead(contactId, selectedAccount.value || queueAccount.value || undefined)
       .then(() => contactsStore.markContactRead(contactId))
@@ -897,7 +915,7 @@ function handleContactClick(contact: Contact) {
 }
 
 async function sendMessage() {
-  if (inboxReadOnly.value) return
+  if (inboxReadOnly.value || !canWriteChat.value) return
   if (!messageInput.value.trim() || !contactsStore.currentContact) return
   if (personaliseReply.value && deliveryOptions.value.channel === 'whatsapp') {
     personalisedCanned.value = undefined
@@ -932,7 +950,7 @@ async function sendMessage() {
 const retryingMessageId = ref<string | null>(null)
 
 async function retryMessage(message: Message) {
-  if (inboxReadOnly.value) return
+  if (inboxReadOnly.value || !canWriteChat.value) return
   if (!contactsStore.currentContact || retryingMessageId.value) return
 
   retryingMessageId.value = message.id
@@ -1106,7 +1124,7 @@ async function handleCannedSelect(response: CannedResponse) {
 }
 
 async function sendCannedResponse() {
-  if (inboxReadOnly.value) return
+  if (inboxReadOnly.value || !canWriteChat.value) return
   if (!contactsStore.currentContact || !selectedCannedResponse.value) return
 
   const missing = cannedParamNames.value.some(n => !cannedParamValues.value[n]?.trim())
@@ -1299,7 +1317,7 @@ function handleTemplateWithParams(template: any, paramNames: string[]) {
 }
 
 async function sendTemplateMessage() {
-  if (inboxReadOnly.value) return
+  if (inboxReadOnly.value || !canWriteChat.value) return
   if (!contactsStore.currentContact || !selectedTemplate.value) return
 
   // Validate header param (separate ref so it can hold its own value even
@@ -1377,7 +1395,7 @@ const reactionPickerMessageId = ref<string | null>(null)
 const quickReactionEmojis = ['👍', '❤️', '😂', '😮', '😢', '🙏']
 
 async function sendReaction(messageId: string, emoji: string) {
-  if (inboxReadOnly.value) return
+  if (inboxReadOnly.value || !canWriteChat.value) return
   if (!contactsStore.currentContact) return
 
   try {
@@ -1405,6 +1423,7 @@ function _toggleReactionPicker(messageId: string) {
 void _toggleReactionPicker // Suppress unused warning
 
 function replyToMessage(message: Message) {
+  if (!canWriteChat.value) return
   contactsStore.setReplyingTo(message)
   nextTick(() => {
     messageInputRef.value?.focus()
@@ -1426,6 +1445,7 @@ watch(messageInput, (val) => {
 
 async function assignContactToUser(userId: string | null) {
   if (inboxReadOnly.value) return
+  if (!canAssignContacts.value) return
   if (!contactsStore.currentContact) return
 
   try {
@@ -1446,6 +1466,7 @@ async function assignContactToUser(userId: string | null) {
 
 async function transferToAgent() {
   if (inboxReadOnly.value) return
+  if (!canCreateTransfer.value) return
   if (!contactsStore.currentContact) return
 
   isTransferring.value = true
@@ -1470,6 +1491,7 @@ async function transferToAgent() {
 
 async function resumeChatbot() {
   if (inboxReadOnly.value) return
+  if (!canResumeTransfer.value) return
   if (!activeTransferId.value) return
 
   const currentContactId = contactsStore.currentContact?.id
@@ -1802,6 +1824,7 @@ function handleMediaError(event: Event, mediaType: string) {
 
 // File upload functions
 function openFilePicker() {
+  if (!canWriteChat.value) return
   fileInputRef.value?.click()
 }
 
@@ -1875,6 +1898,7 @@ function getMediaType(mimeType: string): string {
 
 async function sendMediaMessage() {
   if(inboxReadOnly.value)return
+  if (!canWriteChat.value) return
   if (!selectedFile.value || !contactsStore.currentContact) return
 
   isUploadingMedia.value = true
@@ -2151,7 +2175,7 @@ async function sendMediaMessage() {
           </div>
           <div class="flex items-center gap-1">
             <CallButton
-              v-if="!inboxReadOnly && contactsStore.currentContact?.phone_number && selectedAccount && isBusinessCallingEnabled"
+              v-if="!inboxReadOnly && canCall && contactsStore.currentContact?.phone_number && selectedAccount && isBusinessCallingEnabled"
               :contact-id="contactsStore.currentContact.id"
               :contact-phone="contactsStore.currentContact.phone_number"
               :contact-name="contactsStore.currentContact.name || contactsStore.currentContact.phone_number"
@@ -2165,7 +2189,7 @@ async function sendMediaMessage() {
               </TooltipTrigger>
               <TooltipContent>{{ $t('chat.assignToAgent') }}</TooltipContent>
             </Tooltip>
-            <Tooltip v-if="activeTransferId && !inboxReadOnly">
+            <Tooltip v-if="activeTransferId && !inboxReadOnly && canResumeTransfer">
               <TooltipTrigger as-child>
                 <Button variant="ghost" size="icon" class="h-8 w-8 text-white/50 hover:text-white hover:bg-white/[0.08] light:text-gray-500 light:hover:text-gray-900 light:hover:bg-gray-100" :disabled="isResuming" @click="resumeChatbot">
                   <Play class="h-4 w-4" />
@@ -2174,7 +2198,7 @@ async function sendMediaMessage() {
               <TooltipContent>{{ $t('chat.resumeChatbot') }}</TooltipContent>
             </Tooltip>
             <!-- Custom Action Buttons -->
-            <Tooltip v-for="action in customActions" :key="action.id">
+            <Tooltip v-for="action in (canExecuteCustomActions ? customActions : [])" :key="action.id">
               <TooltipTrigger as-child>
                 <Button
                   variant="ghost"
@@ -2240,11 +2264,11 @@ async function sendMediaMessage() {
                   <UserPlus class="mr-2 h-4 w-4" />
                   <span>{{ $t('chat.assignToAgent') }}</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem v-if="!activeTransferId" @click="transferToAgent" :disabled="isTransferring">
+                <DropdownMenuItem v-if="canCreateTransfer && !activeTransferId" @click="transferToAgent" :disabled="isTransferring">
                   <UserX class="mr-2 h-4 w-4" />
                   <span>{{ $t('chat.transferToAgent') }}</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem v-if="activeTransferId && !inboxReadOnly" @click="resumeChatbot" :disabled="isResuming">
+                <DropdownMenuItem v-if="activeTransferId && !inboxReadOnly && canResumeTransfer" @click="resumeChatbot" :disabled="isResuming">
                   <Play class="mr-2 h-4 w-4" />
                   <span>{{ $t('chat.resumeChatbot') }}</span>
                 </DropdownMenuItem>
@@ -2637,7 +2661,7 @@ async function sendMediaMessage() {
                 </span>
               </div>
               <!-- Action buttons for incoming messages -->
-              <div v-if="message.direction === 'incoming'" class="flex flex-col gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity self-center ml-1">
+              <div v-if="canWriteChat && message.direction === 'incoming'" class="flex flex-col gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity self-center ml-1">
                 <Popover :open="reactionPickerMessageId === message.id" @update:open="(open: boolean) => reactionPickerMessageId = open ? message.id : null">
                   <PopoverTrigger as-child>
                     <Button variant="ghost" size="icon" class="h-6 w-6">
@@ -2667,7 +2691,7 @@ async function sendMediaMessage() {
                 </Button>
               </div>
               <!-- Reply button for outgoing messages (shown on hover) -->
-              <div v-if="message.direction === 'outgoing'" class="flex flex-col gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity self-center ml-1">
+              <div v-if="canWriteChat && message.direction === 'outgoing'" class="flex flex-col gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity self-center ml-1">
                 <Popover :open="reactionPickerMessageId === message.id" @update:open="(open: boolean) => reactionPickerMessageId = open ? message.id : null">
                   <PopoverTrigger as-child>
                     <Button variant="ghost" size="icon" class="h-6 w-6">
@@ -2717,7 +2741,7 @@ async function sendMediaMessage() {
 
         <!-- Service window expired banner -->
         <div
-          v-if="!inboxReadOnly && isServiceWindowExpired && deliveryOptions.channel !== 'sms'"
+          v-if="!inboxReadOnly && canWriteChat && isServiceWindowExpired && deliveryOptions.channel !== 'sms'"
           class="px-4 py-2.5 border-t border-red-500/20 bg-red-500/10 flex items-center gap-2"
         >
           <Clock class="h-4 w-4 text-red-500 shrink-0" />
@@ -2729,7 +2753,7 @@ async function sendMediaMessage() {
 
         <!-- Reply indicator -->
         <div
-          v-if="contactsStore.replyingTo"
+          v-if="canWriteChat && contactsStore.replyingTo"
           class="px-4 py-2 border-t border-white/[0.08] light:border-gray-200 bg-white/[0.04] light:bg-gray-50 flex items-center justify-between"
         >
           <div class="flex-1 min-w-0">
@@ -2747,7 +2771,7 @@ async function sendMediaMessage() {
 
         <p v-if="inboxReadOnly" class="inbox-ui inbox-notice m-3" role="status">{{t(inboxCaseState==='failed'?'inboxRefinement.messagingUnavailable':inboxCaseState==='loading'?'inboxRefinement.messagingLoading':'inboxFollowup.historyReadOnly')}}</p>
         <!-- Message Input -->
-        <div v-if="!inboxReadOnly" class="p-4 border-t border-white/[0.08] light:border-gray-200 bg-[#0f0f10] light:bg-white">
+        <div v-if="!inboxReadOnly && canWriteChat" class="p-4 border-t border-white/[0.08] light:border-gray-200 bg-[#0f0f10] light:bg-white">
           <ChannelOptions v-model="deliveryOptions" :text="messageInput" :show-setup-hint="false" />
           <div v-if="inboxEnabled && inboxAccountId" class="inbox-ui inbox-composer-tools">
             <InboxMacroPicker v-if="authStore.hasPermission('chat', 'write')" :account="inboxAccountId" :contact="contactsStore.currentContact.id" :users="assignableUsers" @applied="refreshInboxSummaries" />
@@ -2848,6 +2872,9 @@ async function sendMediaMessage() {
             </button>
           </form>
         </div>
+        <div v-else-if="!canWriteChat" class="border-t border-border bg-background px-4 pt-3 pb-10">
+          <ReadOnlyNotice :description="t('chat.readOnlyDescription', 'You can view this conversation and its delivery status. Your role does not allow replies, reactions or message retries.')" />
+        </div>
       </template>
     </div>
 
@@ -2884,7 +2911,7 @@ async function sendMediaMessage() {
     </ContactInfoPanel>
 
     <!-- Template Params Dialog -->
-    <Dialog v-model:open="templateDialogOpen">
+    <Dialog v-if="canWriteChat" v-model:open="templateDialogOpen">
       <DialogContent class="max-w-sm">
         <DialogHeader>
           <DialogTitle>{{ templateParamNames.length > 0 ? $t('chat.fillParameters') : $t('chat.preview') }}</DialogTitle>
@@ -2966,7 +2993,7 @@ async function sendMediaMessage() {
     </Dialog>
 
     <!-- Canned Response Preview Dialog -->
-    <Dialog v-model:open="cannedDialogOpen">
+    <Dialog v-if="canWriteChat" v-model:open="cannedDialogOpen">
       <DialogContent class="max-w-sm">
         <!-- DialogContent doesn't forward $attrs (multi-root via DialogPortal),
              so wrap the body in a div carrying the stable id used by e2e. -->
@@ -3011,8 +3038,8 @@ async function sendMediaMessage() {
     </Dialog>
 
     <!-- Assign Contact Dialog -->
-    <InboxAssignmentDialog v-if="!inboxReadOnly && inboxEnabled && inboxAccountId && contactsStore.currentContact" v-model="isAssignDialogOpen" :account="inboxAccountId" :contact="contactsStore.currentContact.id" @assigned="updateInboxSummary($event);refreshInboxSummaries()"/>
-    <Dialog v-else v-model:open="isAssignDialogOpen" @update:open="(open) => !open && (assignSearchQuery = '')">
+    <InboxAssignmentDialog v-if="canAssignContacts && !inboxReadOnly && inboxEnabled && inboxAccountId && contactsStore.currentContact" v-model="isAssignDialogOpen" :account="inboxAccountId" :contact="contactsStore.currentContact.id" @assigned="updateInboxSummary($event);refreshInboxSummaries()"/>
+    <Dialog v-else-if="canAssignContacts && !inboxReadOnly" v-model:open="isAssignDialogOpen" @update:open="(open) => !open && (assignSearchQuery = '')">
       <DialogContent class="max-w-sm">
         <DialogHeader>
           <DialogTitle>{{ $t('chat.assignContact') }}</DialogTitle>
@@ -3069,7 +3096,7 @@ async function sendMediaMessage() {
     </Dialog>
 
     <!-- Media Preview Dialog -->
-    <Dialog v-model:open="isMediaDialogOpen">
+    <Dialog v-if="canWriteChat" v-model:open="isMediaDialogOpen">
       <DialogContent class="max-w-md">
         <DialogHeader>
           <DialogTitle>{{ $t('chat.sendMedia') }}</DialogTitle>

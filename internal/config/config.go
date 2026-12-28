@@ -4,6 +4,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha1" //nolint:gosec // SHA-1 is mandated by the coturn TURN REST API (RFC draft)
 	"encoding/base64"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -12,27 +13,29 @@ import (
 	"github.com/knadh/koanf/providers/env"
 	"github.com/knadh/koanf/providers/file"
 	"github.com/knadh/koanf/v2"
+	"github.com/shridarpatil/whatomate/internal/managedwhatsapp"
 )
 
 // Config holds all configuration for the application
 type Config struct {
-	App             AppConfig             `koanf:"app"`
-	Server          ServerConfig          `koanf:"server"`
-	Database        DatabaseConfig        `koanf:"database"`
-	Redis           RedisConfig           `koanf:"redis"`
-	JWT             JWTConfig             `koanf:"jwt"`
-	WhatsApp        WhatsAppConfig        `koanf:"whatsapp"`
-	AI              AIConfig              `koanf:"ai"`
-	Storage         StorageConfig         `koanf:"storage"`
-	DefaultAdmin    DefaultAdminConfig    `koanf:"default_admin"`
-	RateLimit       RateLimitConfig       `koanf:"rate_limit"`
-	Cookie          CookieConfig          `koanf:"cookie"`
-	Calling         CallingConfig         `koanf:"calling"`
-	TTS             TTSConfig             `koanf:"tts"`
-	Plan            PlanConfig            `koanf:"plan"`
-	Channels        ChannelsConfig        `koanf:"channels"`
-	InboxAutomation InboxAutomationConfig `koanf:"inbox_automation"`
-	Audit           AuditConfig           `koanf:"audit"`
+	App             AppConfig              `koanf:"app"`
+	Server          ServerConfig           `koanf:"server"`
+	Database        DatabaseConfig         `koanf:"database"`
+	Redis           RedisConfig            `koanf:"redis"`
+	JWT             JWTConfig              `koanf:"jwt"`
+	WhatsApp        WhatsAppConfig         `koanf:"whatsapp"`
+	AI              AIConfig               `koanf:"ai"`
+	Storage         StorageConfig          `koanf:"storage"`
+	DefaultAdmin    DefaultAdminConfig     `koanf:"default_admin"`
+	RateLimit       RateLimitConfig        `koanf:"rate_limit"`
+	Cookie          CookieConfig           `koanf:"cookie"`
+	Calling         CallingConfig          `koanf:"calling"`
+	TTS             TTSConfig              `koanf:"tts"`
+	Plan            PlanConfig             `koanf:"plan"`
+	Channels        ChannelsConfig         `koanf:"channels"`
+	ManagedWhatsApp managedwhatsapp.Config `koanf:"managed_whatsapp"`
+	InboxAutomation InboxAutomationConfig  `koanf:"inbox_automation"`
+	Audit           AuditConfig            `koanf:"audit"`
 }
 
 type InboxAutomationConfig struct {
@@ -116,6 +119,7 @@ type CallingConfig struct {
 }
 
 type AppConfig struct {
+	OutboundHold  bool   `koanf:"outbound_hold"` // operator recovery hold; defaults off
 	Name          string `koanf:"name"`
 	Environment   string `koanf:"environment"` // development, staging, production
 	Debug         bool   `koanf:"debug"`
@@ -183,9 +187,10 @@ type StorageConfig struct {
 }
 
 type DefaultAdminConfig struct {
-	Email    string `koanf:"email"`
-	Password string `koanf:"password"`
-	FullName string `koanf:"full_name"`
+	Email        string `koanf:"email"`
+	Password     string `koanf:"password"`
+	PasswordHash string `koanf:"password_hash"`
+	FullName     string `koanf:"full_name"`
 }
 
 type CookieConfig struct {
@@ -243,6 +248,12 @@ func Load(configPath string) (*Config, error) {
 	}
 	if _, err := cfg.Audit.TrustedProxies(); err != nil {
 		return nil, err
+	}
+	if err := cfg.ManagedWhatsApp.Validate(); err != nil {
+		return nil, err
+	}
+	if cfg.ManagedWhatsApp.Enabled && len(cfg.App.EncryptionKey) < 32 {
+		return nil, fmt.Errorf("managed connector requires an instance encryption key")
 	}
 
 	return &cfg, nil

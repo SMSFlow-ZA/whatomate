@@ -18,7 +18,7 @@ func (a *App) InitializeChannels() error {
 	if err != nil {
 		return err
 	}
-	a.Channels = &channelapp.Service{DB: a.DB, Providers: registry, EncryptionKey: a.Config.App.EncryptionKey, StopDispatch: a.Config.Channels.StopDispatch, Notify: func(org, _ uuid.UUID) {
+	a.Channels = &channelapp.Service{DB: a.DB, Providers: registry, EncryptionKey: a.Config.App.EncryptionKey, StopDispatch: a.Config.Channels.StopDispatch || a.outboundHeld(), Notify: func(org, _ uuid.UUID) {
 		if a.WSHub == nil {
 			return
 		}

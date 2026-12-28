@@ -49,6 +49,10 @@ func main() {
 		runWorker(os.Args[2:])
 	case "version":
 		fmt.Printf("Whatomate %s (built %s)\n", Version, BuildTime)
+	case "capabilities":
+		if err := writeCapabilities(os.Stdout, SourceRevision); err != nil {
+			os.Exit(1)
+		}
 	case "help", "-h", "--help":
 		printUsage()
 	default:
@@ -68,6 +72,7 @@ Commands:
   server    Start the API server (with optional embedded workers)
   worker    Start background workers only (no API server)
   version   Show version information
+  capabilities  Print offline release capabilities as JSON
   help      Show this help message
 
 Server Options:
@@ -192,7 +197,7 @@ func runServer(args []string) {
 	g := fastglue.NewGlue()
 
 	// Initialize WhatsApp client
-	waClient := whatsapp.NewWithBaseURL(lo, cfg.WhatsApp.BaseURL)
+	waClient := whatsapp.NewWithBaseURL(lo, cfg.WhatsApp.BaseURL, whatsapp.WithOutboundHold(cfg.App.OutboundHold))
 
 	// Initialize WebSocket hub
 	wsHub := websocket.NewHub(lo)
@@ -212,15 +217,16 @@ func runServer(args []string) {
 	}
 
 	app := &handlers.App{
-		Config:         cfg,
-		BuildSourceURL: buildSourceURL(),
-		DB:             db,
-		Redis:          rdb,
-		Log:            lo,
-		WhatsApp:       waClient,
-		WSHub:          wsHub,
-		Queue:          jobQueue,
-		HTTPClient:     httpClient,
+		ManagedWhatsAppSchema: db.Migrator().HasTable(db.NamingStrategy.TableName("ManagedWhatsAppBinding")),
+		Config:                cfg,
+		BuildSourceURL:        buildSourceURL(),
+		DB:                    db,
+		Redis:                 rdb,
+		Log:                   lo,
+		WhatsApp:              waClient,
+		WSHub:                 wsHub,
+		Queue:                 jobQueue,
+		HTTPClient:            httpClient,
 	}
 
 	// Initialize S3 client for call recordings (optional)
@@ -228,6 +234,7 @@ func runServer(args []string) {
 		lo.Fatal("Channel registration failed", "error", err)
 	}
 	channelCancel := app.StartChannelWorker()
+	managedCancel := app.StartManagedWhatsAppWorker()
 	var s3Client *storage.S3Client
 	if cfg.Calling.RecordingEnabled && cfg.Storage.S3Bucket != "" {
 		var err error
@@ -338,6 +345,7 @@ func runServer(args []string) {
 
 	lo.Info("Shutting down...")
 	channelCancel()
+	managedCancel()
 
 	// Stop campaign stats subscriber
 	lo.Info("Stopping campaign stats subscriber...")
@@ -559,6 +567,11 @@ func setupRoutes(g *fastglue.Fastglue, app *handlers.App, lo logf.Logger, basePa
 	// Webhook routes (public - for Meta)
 	g.GET("/api/webhook", app.WebhookVerify)
 	g.POST("/api/webhook", app.WebhookHandler)
+	g.POST("/api/managed-whatsapp/configure", app.ConfigureManagedWhatsApp)
+	g.POST("/api/managed-whatsapp/events", app.AcceptManagedWhatsAppEvent)
+	g.POST("/api/managed-whatsapp/status", app.ManagedWhatsAppStatus)
+	g.POST("/api/managed-whatsapp/identity", app.ManagedWhatsAppIdentity)
+	g.POST("/api/accounts/managed-connect", app.ManagedWhatsAppHandoff)
 
 	// WebSocket route (auth via message-based flow after upgrade)
 	g.GET("/ws", app.WebSocketHandler)
@@ -571,6 +584,9 @@ func setupRoutes(g *fastglue.Fastglue, app *handlers.App, lo logf.Logger, basePa
 			return r
 		}
 		path := string(r.RequestCtx.Path())
+		if string(r.RequestCtx.Method()) == "POST" && handlers.IsManagedWhatsAppServicePath(path) {
+			return r
+		}
 		if string(r.RequestCtx.Method()) == "GET" && (path == "/api/branding" || path == "/api/branding/assets/logo" || path == "/api/branding/assets/favicon") {
 			return r
 		}

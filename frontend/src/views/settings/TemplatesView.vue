@@ -4,15 +4,18 @@ import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { EmptyState } from '@/components/ui/empty-state'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { PageHeader, SearchInput, DataTable, IconButton, DeleteConfirmDialog, ErrorState, type Column } from '@/components/shared'
 import { api, templatesService } from '@/services/api'
+import { useAuthStore } from '@/stores/auth'
+import ReadOnlyNotice from '@/components/shared/ReadOnlyNotice.vue'
 import { useOrganizationsStore } from '@/stores/organizations'
 import { toast } from 'vue-sonner'
-import { Plus, RefreshCw, FileText, Pencil, Trash2, Loader2, MessageSquare, Image, FileIcon, Video } from 'lucide-vue-next'
+import { Plus, RefreshCw, FileText, Pencil, Eye, Trash2, Loader2, MessageSquare, Image, FileIcon, Video } from 'lucide-vue-next'
 import { getErrorMessage } from '@/lib/api-utils'
 import { useSearchPagination } from '@/composables/useSearchPagination'
 import { getQualityBadgeClass, getQualityRatingLabel } from '@/lib/utils'
@@ -46,6 +49,10 @@ interface Template {
 }
 
 const organizationsStore = useOrganizationsStore()
+const authStore = useAuthStore()
+const canWrite = computed(() => authStore.hasPermission('templates', 'write'))
+const canDelete = computed(() => authStore.hasPermission('templates', 'delete'))
+const canSync = computed(() => authStore.hasPermission('templates', 'sync'))
 
 const templates = ref<Template[]>([])
 const accounts = ref<WhatsAppAccount[]>([])
@@ -58,6 +65,9 @@ const selectedAccount = ref<string>(localStorage.getItem('templates_selected_acc
 const deleteDialogOpen = ref(false)
 const templateToDelete = ref<Template | null>(null)
 const isDeleting = ref(false)
+watch(canDelete, allowed => {
+  if (!allowed) { deleteDialogOpen.value = false; templateToDelete.value = null }
+})
 
 const { searchQuery, currentPage, totalItems, pageSize, handlePageChange } = useSearchPagination({
   fetchFn: () => fetchTemplates(),
@@ -210,6 +220,7 @@ async function fetchTemplates() {
 }
 
 async function syncTemplates() {
+  if (!canSync.value) return
   if (!selectedAccount.value || selectedAccount.value === 'all') {
     toast.error(t('templates.selectAccountFirst'))
     return
@@ -230,11 +241,13 @@ async function syncTemplates() {
 }
 
 function openDeleteDialog(template: Template) {
+  if (!canDelete.value) return
   templateToDelete.value = template
   deleteDialogOpen.value = true
 }
 
 async function confirmDeleteTemplate() {
+  if (!canDelete.value) return
   if (!templateToDelete.value) return
 
   isDeleting.value = true
@@ -298,12 +311,12 @@ function getHeaderIcon(type: string) {
   <div class="flex flex-col h-full bg-[#0a0a0b] light:bg-gray-50">
     <PageHeader :title="$t('templates.title')" :subtitle="$t('templates.subtitle')" :icon="FileText" icon-gradient="bg-gradient-to-br from-blue-500 to-cyan-600 shadow-blue-500/20">
       <template #actions>
-        <Button variant="outline" size="sm" @click="syncTemplates" :disabled="isSyncing || !selectedAccount || selectedAccount === 'all'">
+        <Button v-if="canSync" variant="outline" size="sm" @click="syncTemplates" :disabled="isSyncing || !selectedAccount || selectedAccount === 'all'">
           <Loader2 v-if="isSyncing" class="h-4 w-4 mr-2 animate-spin" />
           <RefreshCw v-else class="h-4 w-4 mr-2" />
           {{ $t('templates.syncFromMeta') }}
         </Button>
-        <RouterLink to="/templates/new">
+        <RouterLink v-if="canWrite" to="/templates/new">
           <Button variant="outline" size="sm">
             <Plus class="h-4 w-4 mr-2" />
             {{ $t('templates.createTemplate') }}
@@ -312,8 +325,9 @@ function getHeaderIcon(type: string) {
       </template>
     </PageHeader>
 
-    <ScrollArea class="flex-1">
-      <div class="p-6">
+    <ScrollArea contain-content class="min-w-0 flex-1">
+      <div class="p-4 sm:p-6 space-y-4">
+        <ReadOnlyNotice v-if="!canWrite && !canDelete && !canSync" :description="t('templates.readOnlyDescription', 'You can view templates and preview their content. Your role does not allow creating, editing, publishing, deleting or syncing templates.')" />
         <div>
           <ErrorState
             v-if="error && !isLoading"
@@ -349,13 +363,35 @@ function getHeaderIcon(type: string) {
               </div>
             </CardHeader>
             <CardContent>
+              <EmptyState
+                v-if="!isLoading && templates.length === 0"
+                :icon="FileText"
+                :title="$t('templates.noTemplatesFound')"
+                :description="canWrite || canSync ? $t('templates.noTemplatesFoundDesc') : t('templates.readOnlyEmpty', 'No templates are available to view. Ask a workspace administrator to create or sync them.')"
+              >
+                <template #action v-if="canWrite || canSync">
+                  <div class="flex items-center justify-center gap-2">
+                    <Button v-if="canSync" variant="outline" size="sm" @click="syncTemplates" :disabled="!selectedAccount || selectedAccount === 'all'">
+                      <RefreshCw class="h-4 w-4 mr-2" />
+                      {{ $t('templates.syncFromMeta') }}
+                    </Button>
+                    <RouterLink v-if="canWrite" to="/templates/new">
+                      <Button variant="outline" size="sm">
+                        <Plus class="h-4 w-4 mr-2" />
+                        {{ $t('templates.createTemplate') }}
+                      </Button>
+                    </RouterLink>
+                  </div>
+                </template>
+              </EmptyState>
               <DataTable
+                v-else
                 :items="templates"
                 :columns="columns"
                 :is-loading="isLoading"
                 :empty-icon="FileText"
                 :empty-title="$t('templates.noTemplatesFound')"
-                :empty-description="$t('templates.noTemplatesFoundDesc')"
+                :empty-description="canWrite || canSync ? $t('templates.noTemplatesFoundDesc') : t('templates.readOnlyEmpty', 'No templates are available to view. Ask a workspace administrator to create or sync them.')"
                 server-pagination
                 :current-page="currentPage"
                 :total-items="totalItems"
@@ -400,12 +436,13 @@ function getHeaderIcon(type: string) {
                   <div class="flex items-center justify-end gap-1">
                     <RouterLink :to="`/templates/${template.id}`">
                       <IconButton
-                        :icon="Pencil"
-                        :label="$t('common.edit')"
+                        :icon="canWrite ? Pencil : Eye"
+                        :label="canWrite ? $t('common.edit') : t('common.view', 'View')"
                         class="h-8 w-8"
                       />
                     </RouterLink>
                     <IconButton
+                      v-if="canDelete"
                       :icon="Trash2"
                       :label="$t('common.delete')"
                       class="h-8 w-8 text-destructive"
@@ -413,20 +450,7 @@ function getHeaderIcon(type: string) {
                     />
                   </div>
                 </template>
-                <template #empty-action>
-                  <div class="flex items-center justify-center gap-2">
-                    <Button variant="outline" size="sm" @click="syncTemplates" :disabled="!selectedAccount || selectedAccount === 'all'">
-                      <RefreshCw class="h-4 w-4 mr-2" />
-                      {{ $t('templates.syncFromMeta') }}
-                    </Button>
-                    <RouterLink to="/templates/new">
-                      <Button variant="outline" size="sm">
-                        <Plus class="h-4 w-4 mr-2" />
-                        {{ $t('templates.createTemplate') }}
-                      </Button>
-                    </RouterLink>
-                  </div>
-                </template>
+
               </DataTable>
             </CardContent>
           </Card>
@@ -436,6 +460,7 @@ function getHeaderIcon(type: string) {
 
     <!-- Delete Confirmation Dialog -->
     <DeleteConfirmDialog
+      v-if="canDelete"
       v-model:open="deleteDialogOpen"
       :title="$t('templates.deleteTemplate')"
       :item-name="templateToDelete?.display_name || templateToDelete?.name"

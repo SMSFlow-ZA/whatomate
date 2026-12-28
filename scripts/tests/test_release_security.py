@@ -179,7 +179,8 @@ class SecurityTests(unittest.TestCase):
             local={'Id':self.image,'Architecture':'amd64','Os':'linux','Config':json.loads(config)['config'],
                    'RootFS':{'Type':'layers','Layers':['sha256:'+'3'*64]}}
             (folder/'local-image.json').write_text(json.dumps(local))
-            args=['tool','approve','--evidence',directory,'--source','a'*40,'--local-id',self.image]
+            policy=folder/'policy.json';policy.write_text(json.dumps(self.policy))
+            args=['tool','approve','--policy',str(policy),'--evidence',directory,'--source','a'*40,'--local-id',self.image]
             with patch('sys.argv',args):security.main()
             args[1]='verify'
             with patch('sys.argv',args):security.main()
@@ -198,6 +199,9 @@ class SecurityTests(unittest.TestCase):
                 path=folder/name;old=path.read_bytes();path.write_bytes(old+b'changed')
                 with patch('sys.argv',args),self.assertRaisesRegex(ValueError,'changed'):security.main()
                 path.write_bytes(old)
+            policy.write_text(json.dumps({**self.policy,'reviewed_high':[['changed']]}))
+            with patch('sys.argv',args),self.assertRaisesRegex(ValueError,'changed'):security.main()
+            policy.write_text(json.dumps(self.policy))
             args[-1]='sha256:'+'2'*64
             with patch('sys.argv',args),self.assertRaisesRegex(ValueError,'changed'):security.main()
 

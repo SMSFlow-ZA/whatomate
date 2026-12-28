@@ -12,6 +12,7 @@ import (
 	"github.com/shridarpatil/whatomate/internal/audit"
 	"github.com/shridarpatil/whatomate/internal/middleware"
 	"github.com/shridarpatil/whatomate/internal/models"
+	"github.com/shridarpatil/whatomate/internal/passwordverify"
 	"github.com/valyala/fasthttp"
 	"github.com/zerodha/fastglue"
 	"golang.org/x/crypto/bcrypt"
@@ -19,8 +20,10 @@ import (
 
 // LoginRequest represents login credentials
 type LoginRequest struct {
-	Email    string `json:"email" validate:"required,email"`
-	Password string `json:"password" validate:"required,min=12"`
+	Email string `json:"email" validate:"required,email"`
+	// Creation policy belongs to creation/change, not sign-in. Imported Identity
+	// passwords can use UTF-16 length semantics; verify their stored hash intact.
+	Password string `json:"password" validate:"required,max=1024"`
 }
 
 // RegisterRequest represents registration data
@@ -85,7 +88,7 @@ func (a *App) Login(r *fastglue.Request) error {
 	}
 
 	// Verify password
-	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)); err != nil {
+	if err := passwordverify.Compare(user.PasswordHash, req.Password); err != nil {
 		a.observeSignIn(r, user.OrganizationID, user.ID, uuid.Nil, audit.Denied, audit.InvalidCredentials)
 		return r.SendErrorEnvelope(fasthttp.StatusUnauthorized, "Invalid credentials", nil, "")
 	}

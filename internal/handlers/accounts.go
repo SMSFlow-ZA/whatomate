@@ -41,6 +41,7 @@ type AccountRequest struct {
 
 // AccountResponse represents the response for an account (without sensitive data)
 type AccountResponse struct {
+	Managed                bool       `json:"managed"`
 	ID                     uuid.UUID  `json:"id"`
 	Name                   string     `json:"name"`
 	AppID                  string     `json:"app_id"`
@@ -81,8 +82,19 @@ func (a *App) ListAccounts(r *fastglue.Request) error {
 	// Convert to response format (hide sensitive data)
 	response := make([]AccountResponse, len(accounts))
 	mayManage := a.HasPermission(userID, models.ResourceAccounts, models.ActionWrite, orgID)
+	managedAccounts := map[uuid.UUID]bool{}
+	if a.hasManagedSchema() {
+		var bindings []models.ManagedWhatsAppBinding
+		if err := a.DB.Select("account_id").Where("organization_id = ?", orgID).Find(&bindings).Error; err != nil {
+			return r.SendErrorEnvelope(503, "Accounts are unavailable; retry safely", nil, "")
+		}
+		for _, binding := range bindings {
+			managedAccounts[binding.AccountID] = true
+		}
+	}
 	for i, acc := range accounts {
 		response[i] = accountToResponse(acc)
+		response[i].Managed = managedAccounts[acc.ID]
 		if !mayManage {
 			response[i].WebhookVerifyToken = ""
 		}
@@ -149,6 +161,9 @@ func (a *App) CreateAccount(r *fastglue.Request) error {
 	// Reserve the number and change defaults atomically. A rejected creation
 	// must preserve the currently selected incoming and outgoing numbers.
 	if err := privateInboxIntegrationDB(a.DB).Transaction(func(tx *gorm.DB) error {
+		if err := a.guardManualPhone(tx, account.PhoneID); err != nil {
+			return err
+		}
 		if err := tx.Create(&account).Error; err != nil {
 			return err
 		}
@@ -168,6 +183,9 @@ func (a *App) CreateAccount(r *fastglue.Request) error {
 		}
 		return a.recordIntegrationSecurity(r, tx, orgID, userID, "account", account.ID, audit.IntegrationChanged, audit.Created)
 	}); err != nil {
+		if errors.Is(err, errManagedConflict) {
+			return r.SendErrorEnvelope(409, "This number is managed automatically; use the management portal", nil, "managed_connection")
+		}
 		if handled, responseErr := a.sendPlanError(r, err); handled {
 			return responseErr
 		}
@@ -201,6 +219,10 @@ func (a *App) GetAccount(r *fastglue.Request) error {
 	}
 
 	response := accountToResponse(*account)
+	response.Managed, err = a.managedAccount(account.ID, orgID)
+	if err != nil {
+		return r.SendErrorEnvelope(503, "Account is unavailable; retry safely", nil, "")
+	}
 	if !a.HasPermission(userID, models.ResourceAccounts, models.ActionWrite, orgID) {
 		response.WebhookVerifyToken = ""
 	}
@@ -229,6 +251,9 @@ func (a *App) UpdateAccount(r *fastglue.Request) error {
 	var req AccountRequest
 	if err := a.decodeRequest(r, &req); err != nil {
 		return nil
+	}
+	if handled, response := a.updateManagedAccountMetadata(r, account, userID, req); handled {
+		return response
 	}
 
 	// Update fields if provided
@@ -289,6 +314,9 @@ func (a *App) UpdateAccount(r *fastglue.Request) error {
 		reason = audit.CredentialRotated
 	}
 	if err := a.mutateAuditedIntegration(r, orgID, userID, "account", &account.ID, reason, func(tx *gorm.DB) error {
+		if err := a.guardManualPhone(tx, account.PhoneID); err != nil {
+			return err
+		}
 		if req.IsDefaultIncoming && !oldAccount.IsDefaultIncoming {
 			if err := tx.Model(&models.WhatsAppAccount{}).Where("organization_id=? AND is_default_incoming AND id<>?", orgID, account.ID).Update("is_default_incoming", false).Error; err != nil {
 				return err
@@ -301,6 +329,9 @@ func (a *App) UpdateAccount(r *fastglue.Request) error {
 		}
 		return tx.Omit(clause.Associations).Save(account).Error
 	}, oldAccount.UpdatedAt); err != nil {
+		if errors.Is(err, errManagedConflict) {
+			return r.SendErrorEnvelope(409, "This number is managed automatically; use the management portal", nil, "managed_connection")
+		}
 		if handled, responseErr := sendIntegrationConflict(r, err); handled {
 			return responseErr
 		}
@@ -348,6 +379,9 @@ func (a *App) DeleteAccount(r *fastglue.Request) error {
 	// Get account first for cache invalidation and audit
 	account, err := findByIDAndOrg[models.WhatsAppAccount](a.DB, r, id, orgID, "Account")
 	if err != nil {
+		return nil
+	}
+	if a.rejectManagedAccountAction(r, id, orgID) {
 		return nil
 	}
 
@@ -564,6 +598,9 @@ func (a *App) SubscribeApp(r *fastglue.Request) error {
 	}
 
 	// Subscribe the app to webhooks
+	if a.rejectManagedAccountAction(r, id, orgID) {
+		return nil
+	}
 	ctx := context.Background()
 	if err := a.WhatsApp.SubscribeApp(ctx, a.toWhatsAppAccount(account)); err != nil {
 		a.Log.Error("Failed to subscribe app to webhooks", "error", err, "account", account.Name)
@@ -617,6 +654,9 @@ func (a *App) ExchangeToken(r *fastglue.Request) error {
 	orgID, userID, err := a.requireAuth(r, models.ResourceAccounts, models.ActionWrite)
 	if err != nil {
 		return nil
+	}
+	if a.Config.ManagedWhatsApp.Enabled && orgID.String() == a.Config.ManagedWhatsApp.OrganizationID {
+		return r.SendErrorEnvelope(409, "Complete WhatsApp connection in the management portal", nil, "managed_connection")
 	}
 
 	var req struct {
@@ -874,6 +914,13 @@ func (a *App) createOrUpdateAccount(ctx context.Context, orgID uuid.UUID, phoneI
 		if account.DeletedAt.Valid {
 			return nil, nil, false, nil, errAuditedIntegrationChanged
 		}
+		managed, lookupErr := a.managedAccount(account.ID, orgID)
+		if lookupErr != nil {
+			return nil, nil, false, nil, lookupErr
+		}
+		if managed {
+			return nil, nil, false, nil, errManagedConflict
+		}
 		existingAccount = true
 		temp := account
 		oldAccount = &temp
@@ -1007,6 +1054,9 @@ func (a *App) RegisterPhoneNumber(r *fastglue.Request) error {
 	}
 
 	oldAccount := *account
+	if a.rejectManagedAccountAction(r, id, orgID) {
+		return nil
+	}
 
 	// If PIN is not provided, generate a random one
 	pin := req.Pin

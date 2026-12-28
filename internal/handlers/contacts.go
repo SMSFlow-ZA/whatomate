@@ -428,8 +428,10 @@ func (a *App) GetMessages(r *fastglue.Request) error {
 		return r.SendErrorEnvelope(fasthttp.StatusInternalServerError, "Failed to list messages", nil, "")
 	}
 
-	// Mark messages as read
-	a.markMessagesAsRead(orgID, contactID, &contact, accountFilter)
+	// Inspection by a read-only user must not mutate unread state or send receipts.
+	if a.HasPermission(userID, models.ResourceChat, models.ActionWrite, orgID) {
+		a.markMessagesAsRead(orgID, contactID, &contact, accountFilter)
+	}
 
 	response := a.buildMessagesResponse(messages)
 	return r.SendEnvelope(map[string]any{
@@ -636,6 +638,9 @@ func (a *App) SendMessage(r *fastglue.Request) error {
 	orgID, userID, err := a.getOrgAndUserID(r)
 	if err != nil {
 		return r.SendErrorEnvelope(fasthttp.StatusUnauthorized, "Unauthorized", nil, "")
+	}
+	if a.outboundHeld() {
+		return r.SendErrorEnvelope(503, "Sending is paused for recovery", nil, "outbound_held")
 	}
 	contactID, err := parsePathUUID(r, "id", "contact")
 	if err != nil {
@@ -885,6 +890,9 @@ func (a *App) SendMediaMessage(r *fastglue.Request) error {
 	orgID, userID, err := a.getOrgAndUserID(r)
 	if err != nil {
 		return r.SendErrorEnvelope(fasthttp.StatusUnauthorized, "Unauthorized", nil, "")
+	}
+	if a.outboundHeld() {
+		return r.SendErrorEnvelope(503, "Sending is paused for recovery", nil, "outbound_held")
 	}
 
 	// Parse multipart form

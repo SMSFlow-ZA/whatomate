@@ -29,6 +29,7 @@ import (
 type App struct {
 	// Nil uses the hardened HTTP client. Tests may inject a fake provider.
 	InboxIntegrationExecutor inboxintegration.Executor
+	ManagedWhatsAppSchema    bool
 	BuildSourceURL           string
 	Config                   *config.Config
 	DB                       *gorm.DB
@@ -139,8 +140,11 @@ func (a *App) ReadyCheck(r *fastglue.Request) error {
 		return r.SendErrorEnvelope(500, "Redis connection error", nil, "")
 	}
 
-	return r.SendEnvelope(map[string]string{
-		"status": "ready",
+	return r.SendEnvelope(map[string]any{
+		"status":                    "ready",
+		"initial_admin_verifier":    "identity-v3-sha512-v1",
+		"managed_whatsapp_protocol": 1,
+		"outbound_held":             a.outboundHeld(),
 	})
 }
 
@@ -149,6 +153,9 @@ func (a *App) GetEmbeddedSignupConfig(r *fastglue.Request) error {
 	orgID, err := a.getOrgID(r)
 	if err != nil {
 		return r.SendErrorEnvelope(fasthttp.StatusUnauthorized, "Unauthorized", nil, "")
+	}
+	if a.Config.ManagedWhatsApp.Enabled && a.Config.ManagedWhatsApp.Validate() == nil && a.Config.ManagedWhatsApp.OrganizationID == orgID.String() {
+		return r.SendEnvelope(map[string]any{"managed_onboarding": true})
 	}
 
 	appID, _, configID, err := a.resolveMetaAppCreds(orgID)
