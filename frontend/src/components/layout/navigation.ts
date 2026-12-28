@@ -170,7 +170,7 @@ export const navigationSections: NavSection[] = [
 /** Groups for the in-page Settings menu (SettingsNav.vue). */
 export const settingsSections: { label: string; paths: string[] }[] = [
   { label: 'nav.settingsWorkspace', paths: ['/settings', '/settings/accounts', '/settings/users', '/settings/teams', '/settings/roles'] },
-  { label: 'nav.settingsMessaging', paths: ['/settings/canned-responses', '/settings/tags', '/settings/chatbot'] },
+  { label: 'nav.settingsMessaging', paths: ['/settings/inbox-workflows', '/settings/canned-responses', '/settings/tags', '/settings/chatbot'] },
   { label: 'nav.settingsIntegrations', paths: ['/settings/api-keys', '/settings/webhooks', '/settings/custom-actions', '/settings/sso'] },
   { label: 'nav.settingsSecurity', paths: ['/settings/audit-logs'] },
 ]

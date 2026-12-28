@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import Modal from '@/components/oat/Modal.vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useTeamsStore } from '@/stores/teams'
 import { toast } from '@/lib/toast'
@@ -51,7 +51,14 @@ const caseId = ref('')
 const cases = ref<QueueCase[]>([])
 const dryRunId = ref('')
 const preview = ref<InboxWorkflowPreview | null>(null)
+const previewBusy = ref(false)
+const casesBusy = ref(false)
+let loadGeneration = 0, caseGeneration = 0, previewGeneration = 0
+watch([dryRunId, caseId], () => { ++previewGeneration; preview.value = null; previewBusy.value = false }, { flush: 'sync' })
+onUnmounted(() => { ++loadGeneration; ++caseGeneration; ++previewGeneration })
 function closePreview() {
+  ++caseGeneration
+  casesBusy.value = false
   dryRunId.value = ''
   preview.value = null
 }
@@ -103,26 +110,21 @@ const readyToSave = computed(
     ).length <= 1,
 )
 async function load() {
+  const generation = ++loadGeneration, kind = mode.value
   busy.value = true
   try {
-    enabled.value = (await inboxService.settings()).data.data.enabled
-    if (enabled.value) {
+    const settings = (await inboxService.settings()).data.data.enabled
+    if (generation !== loadGeneration || kind !== mode.value) return
+    if (settings) {
       const [w, r, state] = await Promise.all([
-        inboxService.workflowDefinitions(mode.value),
-        inboxService.workflowRuns(),
-        inboxService.automationState(),
+        inboxService.workflowDefinitions(kind), inboxService.workflowRuns(), inboxService.automationState(),
       ])
-      list.value = w.data.data.workflows
-      runs.value = r.data.data.runs
-      switchState.value = state.data.data
-    }
-    ready.value = true
-    failed.value = false
-  } catch {
-    failed.value = true
-  } finally {
-    busy.value = false
-  }
+      if (generation !== loadGeneration || kind !== mode.value) return
+      list.value = w.data.data.workflows; runs.value = r.data.data.runs; switchState.value = state.data.data
+    } else { list.value = []; runs.value = [] }
+    enabled.value = settings; ready.value = true; failed.value = false
+  } catch { if (generation === loadGeneration) failed.value = true }
+  finally { if (generation === loadGeneration) busy.value = false }
 }
 function select(w?: InboxWorkflow, open = true) {
   editing.value = open
@@ -195,24 +197,23 @@ async function stopOrStart() {
   }
 }
 async function prepare(w: InboxWorkflow) {
-  dryRunId.value = w.id
-  preview.value = null
-  caseId.value = ''
+  const generation = ++caseGeneration
+  dryRunId.value = w.id; preview.value = null; caseId.value = ''; cases.value = []; casesBusy.value = true
   try {
-    cases.value = (await inboxService.queue({})).data.data.cases
-  } catch {
-    toast.error(t('inboxRules.previewError'))
-  }
+    const result = (await inboxService.queue({})).data.data.cases
+    if (generation === caseGeneration && dryRunId.value === w.id) cases.value = result
+  } catch { if (generation === caseGeneration) toast.error(t('inboxRules.previewError')) }
+  finally { if (generation === caseGeneration) casesBusy.value = false }
 }
 async function runPreview() {
-  preview.value = null
+  const workflow = dryRunId.value, selectedCase = caseId.value, generation = ++previewGeneration
+  if (!workflow || !selectedCase) return
+  preview.value = null; previewBusy.value = true
   try {
-    preview.value = (
-      await inboxService.previewWorkflow(dryRunId.value, caseId.value)
-    ).data.data
-  } catch {
-    toast.error(t('inboxRules.previewError'))
-  }
+    const result = (await inboxService.previewWorkflow(workflow, selectedCase)).data.data
+    if (generation === previewGeneration && workflow === dryRunId.value && selectedCase === caseId.value) preview.value = result
+  } catch { if (generation === previewGeneration) toast.error(t('inboxRules.previewError')) }
+  finally { if (generation === previewGeneration) previewBusy.value = false }
 }
 function move(index: number, delta: number) {
   const items = form.value.actions
@@ -496,8 +497,8 @@ onMounted(async () => {
                 </p>
                 <button
                   class="outline my-3"
-                  :disabled="!caseId"
-                  @click="runPreview"
+                  :disabled="!caseId || previewBusy || casesBusy"
+                  @click="runPreview" :aria-busy="previewBusy"
                   type="button"
                 >
                   {{ t('inboxRules.review') }}</button
@@ -603,7 +604,7 @@ onMounted(async () => {
                     required
                     :placeholder="t('inboxUX.nameExample')"
                 /></label>
-                <div v-if="mode === 'rule'" class="inbox-grid mt-4">
+                <div v-if="form.kind === 'rule'" class="inbox-grid mt-4">
                   <label class="inbox-label"
                     >{{ t('inboxRules.trigger')
                     }}<select v-model="form.trigger">
@@ -628,12 +629,12 @@ onMounted(async () => {
                     }}</span></label
                   >
                 </div>
-                <label v-if="mode === 'rule' && id" class="inbox-check mt-4"
+                <label v-if="form.kind === 'rule' && id" class="inbox-check mt-4"
                   ><input v-model="form.enabled" type="checkbox" />{{
                     t('inboxRules.enableRule')
                   }}</label
                 >
-                <p v-if="mode === 'rule' && !id" class="inbox-caption mt-4">
+                <p v-if="form.kind === 'rule' && !id" class="inbox-caption mt-4">
                   {{ t('inboxUX.newRulesDisabled') }}
                 </p>
               </section>

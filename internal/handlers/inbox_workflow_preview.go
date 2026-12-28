@@ -143,7 +143,11 @@ func (a *App) PreviewInboxWorkflow(r *fastglue.Request) error {
 		return a.inboxError(r, err)
 	}
 	name, phone := contact.ProfileName, contact.PhoneNumber
-	if a.ShouldMaskPhoneNumbers(org) {
+	mask, err := inboxMessageMasking(a.DB, org)
+	if err != nil {
+		return a.inboxError(r, err)
+	}
+	if mask {
 		name = utils.MaskIfPhoneNumber(name)
 		phone = utils.MaskPhoneNumber(phone)
 	}
