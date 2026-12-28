@@ -86,7 +86,8 @@ test('filters queues, saves a view, and reviews a bulk resolve', async ({
     const results = page.getByRole('dialog', { name: 'Bulk action results', exact: true })
     await expect(results.getByText('Selected: 2. Updated: 2. Need attention: 0.', { exact: true })).toBeVisible()
     for (const name of names) await expect(results.getByText(name, { exact: true })).toBeVisible()
-    await results.getByRole('button', { name: 'Close', exact: true }).click()
+    await results.getByRole('button', { name: 'Close', exact: true }).last().click()
+    await expect(results).not.toBeVisible()
     await expect(page.getByText('No cases match these filters.')).toBeVisible()
   } finally {
     const views = await api.get('/api/inbox/views')
