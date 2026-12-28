@@ -592,7 +592,7 @@ async function recoveryChanged(runId: string) {
           "
           :disabled="busy"
           @click="select()"
-          class="hidden sm:inline-flex"
+          v-show="!narrowScreen"
            type="button"><Plus class="mr-2 h-4 w-4" aria-hidden="true" />{{
             t(mode === 'rule' ? 'inboxUX.newRule' : 'inboxUX.newMacro')
           }}</button></template
@@ -719,7 +719,7 @@ async function recoveryChanged(runId: string) {
               <button
                 v-if="!showHistory && !showTargets && !showIntegrations"
                 type="button"
-                class="sm:hidden"
+                v-show="narrowScreen"
                 :disabled="busy"
                 @click="select()"
                 ><Plus class="mr-1 h-4 w-4" aria-hidden="true" />{{
