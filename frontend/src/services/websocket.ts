@@ -1,25 +1,25 @@
-import {inboxNoticesChanged} from './inboxNotices'
-import { useContactsStore } from '@/stores/contacts'
-import { useTransfersStore } from '@/stores/transfers'
-import { useCallingStore } from '@/stores/calling'
-import { useAuthStore } from '@/stores/auth'
-import { useNotesStore } from '@/stores/notes'
-import { contactsService } from '@/services/api'
-import { toast } from '@/lib/toast'
-import router from '@/router'
+import { inboxNoticesChanged } from "./inboxNotices";
+import { useContactsStore } from "@/stores/contacts";
+import { useTransfersStore } from "@/stores/transfers";
+import { useCallingStore } from "@/stores/calling";
+import { useAuthStore } from "@/stores/auth";
+import { useNotesStore } from "@/stores/notes";
+import { contactsService } from "@/services/api";
+import { toast } from "@/lib/toast";
+import router from "@/router";
 
 // Notification sound
-let notificationSound: HTMLAudioElement | null = null
+let notificationSound: HTMLAudioElement | null = null;
 
 function playNotificationSound() {
   if (!notificationSound) {
-    notificationSound = new Audio('/notification.mp3')
-    notificationSound.volume = 0.5
+    notificationSound = new Audio("/notification.mp3");
+    notificationSound.volume = 0.5;
   }
-  notificationSound.currentTime = 0
+  notificationSound.currentTime = 0;
   notificationSound.play().catch(() => {
     // Ignore autoplay errors (browser may block until user interaction)
-  })
+  });
 }
 
 // Show toast notification with click handler
@@ -28,80 +28,80 @@ function showNotification(title: string, body: string, contactId: string) {
     description: body,
     duration: 5000,
     action: {
-      label: 'View',
+      label: "View",
       onClick: () => {
-        router.push(`/chat/${contactId}`)
-      }
-    }
-  })
+        router.push(`/chat/${contactId}`);
+      },
+    },
+  });
 }
 
 // WebSocket message types
-const WS_TYPE_AUTH = 'auth'
-const WS_TYPE_NEW_MESSAGE = 'new_message'
-const WS_TYPE_STATUS_UPDATE = 'status_update'
-const WS_TYPE_SET_CONTACT = 'set_contact'
-const WS_TYPE_PING = 'ping'
-const WS_TYPE_PONG = 'pong'
+const WS_TYPE_AUTH = "auth";
+const WS_TYPE_NEW_MESSAGE = "new_message";
+const WS_TYPE_STATUS_UPDATE = "status_update";
+const WS_TYPE_SET_CONTACT = "set_contact";
+const WS_TYPE_PING = "ping";
+const WS_TYPE_PONG = "pong";
 
 // Reaction types
-const WS_TYPE_REACTION_UPDATE = 'reaction_update'
+const WS_TYPE_REACTION_UPDATE = "reaction_update";
 
 // Agent transfer types
-const WS_TYPE_AGENT_TRANSFER = 'agent_transfer'
-const WS_TYPE_AGENT_TRANSFER_RESUME = 'agent_transfer_resume'
-const WS_TYPE_AGENT_TRANSFER_ASSIGN = 'agent_transfer_assign'
-const WS_TYPE_TRANSFER_ESCALATION = 'transfer_escalation'
+const WS_TYPE_AGENT_TRANSFER = "agent_transfer";
+const WS_TYPE_AGENT_TRANSFER_RESUME = "agent_transfer_resume";
+const WS_TYPE_AGENT_TRANSFER_ASSIGN = "agent_transfer_assign";
+const WS_TYPE_TRANSFER_ESCALATION = "transfer_escalation";
 
 // Campaign types
-const WS_TYPE_CAMPAIGN_STATS_UPDATE = 'campaign_stats_update'
+const WS_TYPE_CAMPAIGN_STATS_UPDATE = "campaign_stats_update";
 
 // Permission types
-const WS_TYPE_PERMISSIONS_UPDATED = 'permissions_updated'
+const WS_TYPE_PERMISSIONS_UPDATED = "permissions_updated";
 
 // Call types
-const WS_TYPE_CALL_INCOMING = 'call_incoming'
-const WS_TYPE_CALL_ANSWERED = 'call_answered'
-const WS_TYPE_CALL_ENDED = 'call_ended'
+const WS_TYPE_CALL_INCOMING = "call_incoming";
+const WS_TYPE_CALL_ANSWERED = "call_answered";
+const WS_TYPE_CALL_ENDED = "call_ended";
 
 // Call transfer types
-const WS_TYPE_CALL_TRANSFER_WAITING = 'call_transfer_waiting'
-const WS_TYPE_CALL_TRANSFER_CONNECTED = 'call_transfer_connected'
-const WS_TYPE_CALL_TRANSFER_COMPLETED = 'call_transfer_completed'
-const WS_TYPE_CALL_TRANSFER_ABANDONED = 'call_transfer_abandoned'
-const WS_TYPE_CALL_TRANSFER_NO_ANSWER = 'call_transfer_no_answer'
+const WS_TYPE_CALL_TRANSFER_WAITING = "call_transfer_waiting";
+const WS_TYPE_CALL_TRANSFER_CONNECTED = "call_transfer_connected";
+const WS_TYPE_CALL_TRANSFER_COMPLETED = "call_transfer_completed";
+const WS_TYPE_CALL_TRANSFER_ABANDONED = "call_transfer_abandoned";
+const WS_TYPE_CALL_TRANSFER_NO_ANSWER = "call_transfer_no_answer";
 
 // Outgoing call types
-const WS_TYPE_OUTGOING_CALL_INITIATED = 'outgoing_call_initiated'
-const WS_TYPE_OUTGOING_CALL_RINGING = 'outgoing_call_ringing'
-const WS_TYPE_OUTGOING_CALL_ANSWERED = 'outgoing_call_answered'
-const WS_TYPE_OUTGOING_CALL_REJECTED = 'outgoing_call_rejected'
-const WS_TYPE_OUTGOING_CALL_ENDED = 'outgoing_call_ended'
+const WS_TYPE_OUTGOING_CALL_INITIATED = "outgoing_call_initiated";
+const WS_TYPE_OUTGOING_CALL_RINGING = "outgoing_call_ringing";
+const WS_TYPE_OUTGOING_CALL_ANSWERED = "outgoing_call_answered";
+const WS_TYPE_OUTGOING_CALL_REJECTED = "outgoing_call_rejected";
+const WS_TYPE_OUTGOING_CALL_ENDED = "outgoing_call_ended";
 
 // Conversation note types
-const WS_TYPE_CONVERSATION_NOTE_CREATED = 'conversation_note_created'
-const WS_TYPE_CONVERSATION_NOTE_UPDATED = 'conversation_note_updated'
-const WS_TYPE_CONVERSATION_NOTE_DELETED = 'conversation_note_deleted'
+const WS_TYPE_CONVERSATION_NOTE_CREATED = "conversation_note_created";
+const WS_TYPE_CONVERSATION_NOTE_UPDATED = "conversation_note_updated";
+const WS_TYPE_CONVERSATION_NOTE_DELETED = "conversation_note_deleted";
 
 interface WSMessage {
-  type: string
-  payload: any
+  type: string;
+  payload: any;
 }
 
 class WebSocketService {
-  private ws: WebSocket | null = null
-  private isConnecting = false
-  private reconnectAttempts = 0
-  private reconnectDelay = 1000
-  private maxReconnectDelay = 30000
-  private reconnectTimer: number | null = null
-  private intentionalClose = false
-  private lifecycleListenersInstalled = false
-  private pingInterval: number | null = null
-  private isConnected = false
-  private hasConnectedBefore = false
-  private campaignStatsCallbacks: ((payload: any) => void)[] = []
-  private getTokenFn: (() => Promise<string | null>) | null = null
+  private ws: WebSocket | null = null;
+  private isConnecting = false;
+  private reconnectAttempts = 0;
+  private reconnectDelay = 1000;
+  private maxReconnectDelay = 30000;
+  private reconnectTimer: number | null = null;
+  private intentionalClose = false;
+  private lifecycleListenersInstalled = false;
+  private pingInterval: number | null = null;
+  private isConnected = false;
+  private hasConnectedBefore = false;
+  private campaignStatsCallbacks: ((payload: any) => void)[] = [];
+  private getTokenFn: (() => Promise<string | null>) | null = null;
 
   async connect(getToken?: () => Promise<string | null>) {
     // isConnecting covers the async token-fetch window below, during which
@@ -115,189 +115,197 @@ class WebSocketService {
       this.ws?.readyState === WebSocket.OPEN ||
       this.ws?.readyState === WebSocket.CONNECTING
     ) {
-      return
+      return;
     }
-    this.isConnecting = true
+    this.isConnecting = true;
 
-    this.intentionalClose = false
-    this.installLifecycleListeners()
+    this.intentionalClose = false;
+    this.installLifecycleListeners();
 
     // Store the token function for reconnects
     if (getToken) {
-      this.getTokenFn = getToken
+      this.getTokenFn = getToken;
     }
 
     // Get a fresh short-lived WS token. A rejecting getTokenFn must not escape:
     // this await is outside the try below, so an uncaught rejection would leave
     // isConnecting = true forever and the top-of-function guard would then block
     // every future reconnect — the exact permanent-disconnect state this avoids.
-    let token: string | null = null
+    let token: string | null = null;
     try {
-      token = this.getTokenFn ? await this.getTokenFn() : null
+      token = this.getTokenFn ? await this.getTokenFn() : null;
     } catch {
-      token = null
+      token = null;
     }
     if (!token) {
       // No socket was created, so no onclose will ever fire: schedule the
       // retry here or the reconnect chain would silently end on a transient
       // token-fetch failure (backoff keeps this cheap if auth truly expired).
-      this.isConnecting = false
-      this.handleReconnect()
-      return
+      this.isConnecting = false;
+      this.handleReconnect();
+      return;
     }
 
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-    const host = window.location.host
-    const basePath = ((window as any).__BASE_PATH__ ?? '').replace(/\/$/, '')
-    const url = `${protocol}//${host}${basePath}/ws`
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const host = window.location.host;
+    const basePath = ((window as any).__BASE_PATH__ ?? "").replace(/\/$/, "");
+    const url = `${protocol}//${host}${basePath}/ws`;
 
     try {
-      this.ws = new WebSocket(url)
+      this.ws = new WebSocket(url);
 
       this.ws.onopen = () => {
-        this.isConnecting = false
+        this.isConnecting = false;
         // Send auth message as the first message (token not in URL for security)
-        this.send({ type: WS_TYPE_AUTH, payload: { token } })
+        this.send({ type: WS_TYPE_AUTH, payload: { token } });
 
-        const isReconnection = this.hasConnectedBefore
-        this.isConnected = true
-        this.hasConnectedBefore = true
-        this.reconnectAttempts = 0
-        this.startPing()
+        const isReconnection = this.hasConnectedBefore;
+        this.isConnected = true;
+        this.hasConnectedBefore = true;
+        this.reconnectAttempts = 0;
+        this.startPing();
 
         // Force refresh data after reconnection to sync any missed updates
         if (isReconnection) {
-          this.refreshStaleData()
+          this.refreshStaleData();
         }
-      }
+      };
 
       this.ws.onmessage = (event) => {
-        this.handleMessage(event.data)
-      }
+        this.handleMessage(event.data);
+      };
 
       this.ws.onclose = () => {
-        this.isConnecting = false
-        this.isConnected = false
-        this.stopPing()
-        this.handleReconnect()
-      }
+        this.isConnecting = false;
+        this.isConnected = false;
+        this.stopPing();
+        this.handleReconnect();
+      };
 
       this.ws.onerror = () => {
         // Error handled by onclose
-      }
+      };
     } catch {
-      this.isConnecting = false
-      this.handleReconnect()
+      this.isConnecting = false;
+      this.handleReconnect();
     }
   }
 
   disconnect() {
-    this.stopPing()
-    this.removeLifecycleListeners() // Drop wake listeners; connect() reinstalls on next login.
-    this.intentionalClose = true // Prevent reconnect (deliberate close, e.g. logout)
-    this.isConnecting = false
+    this.stopPing();
+    this.removeLifecycleListeners(); // Drop wake listeners; connect() reinstalls on next login.
+    this.intentionalClose = true; // Prevent reconnect (deliberate close, e.g. logout)
+    this.isConnecting = false;
     // Cancel any pending backoff: otherwise a timer scheduled before disconnect()
     // still fires connect(), which resets intentionalClose = false and reopens.
     if (this.reconnectTimer !== null) {
-      clearTimeout(this.reconnectTimer)
-      this.reconnectTimer = null
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
     }
     if (this.ws) {
-      this.ws.close()
-      this.ws = null
+      this.ws.close();
+      this.ws = null;
     }
-    this.isConnected = false
+    this.isConnected = false;
   }
 
   private handleMessage(data: string) {
     try {
-      const message: WSMessage = JSON.parse(data)
-      const store = useContactsStore()
+      const message: WSMessage = JSON.parse(data);
+      const store = useContactsStore();
 
       switch (message.type) {
-case 'inbox_notice_available': window.dispatchEvent(new Event(inboxNoticesChanged));break;
+        case "inbox_notice_available":
+          window.dispatchEvent(new Event(inboxNoticesChanged));
+          break;
         case WS_TYPE_NEW_MESSAGE:
-          this.handleNewMessage(store, message.payload)
-          break
+          this.handleNewMessage(store, message.payload);
+          break;
         case WS_TYPE_STATUS_UPDATE:
-          this.handleStatusUpdate(store, message.payload)
-          break
+          this.handleStatusUpdate(store, message.payload);
+          break;
         case WS_TYPE_AGENT_TRANSFER:
-          this.handleAgentTransfer(message.payload)
-          break
+          this.handleAgentTransfer(message.payload);
+          break;
         case WS_TYPE_AGENT_TRANSFER_RESUME:
-          this.handleAgentTransferResume(message.payload)
-          break
+          this.handleAgentTransferResume(message.payload);
+          break;
         case WS_TYPE_AGENT_TRANSFER_ASSIGN:
-          this.handleAgentTransferAssign(message.payload)
-          break
+          this.handleAgentTransferAssign(message.payload);
+          break;
         case WS_TYPE_TRANSFER_ESCALATION:
-          this.handleTransferEscalation(message.payload)
-          break
+          this.handleTransferEscalation(message.payload);
+          break;
         case WS_TYPE_REACTION_UPDATE:
-          this.handleReactionUpdate(store, message.payload)
-          break
+          this.handleReactionUpdate(store, message.payload);
+          break;
         case WS_TYPE_PONG:
           // Pong received, connection is alive
-          break
+          break;
         case WS_TYPE_CAMPAIGN_STATS_UPDATE:
-          this.handleCampaignStatsUpdate(message.payload)
-          break
+          this.handleCampaignStatsUpdate(message.payload);
+          break;
         case WS_TYPE_PERMISSIONS_UPDATED:
-          this.handlePermissionsUpdated()
-          break
+          this.handlePermissionsUpdated();
+          break;
         case WS_TYPE_CALL_INCOMING:
-          this.handleCallIncoming(message.payload)
-          break
+          this.handleCallIncoming(message.payload);
+          break;
         case WS_TYPE_CALL_ANSWERED:
         case WS_TYPE_CALL_ENDED:
-          useCallingStore().handleCallEvent(message.type, message.payload)
-          break
+          useCallingStore().handleCallEvent(message.type, message.payload);
+          break;
         case WS_TYPE_CALL_TRANSFER_WAITING:
-          this.handleCallTransferWaiting(message.payload)
-          break
+          this.handleCallTransferWaiting(message.payload);
+          break;
         case WS_TYPE_CALL_TRANSFER_CONNECTED:
         case WS_TYPE_CALL_TRANSFER_COMPLETED:
         case WS_TYPE_CALL_TRANSFER_ABANDONED:
         case WS_TYPE_CALL_TRANSFER_NO_ANSWER:
-          useCallingStore().handleCallEvent(message.type, message.payload)
-          break
+          useCallingStore().handleCallEvent(message.type, message.payload);
+          break;
         case WS_TYPE_OUTGOING_CALL_INITIATED:
         case WS_TYPE_OUTGOING_CALL_RINGING:
         case WS_TYPE_OUTGOING_CALL_ANSWERED:
         case WS_TYPE_OUTGOING_CALL_REJECTED:
         case WS_TYPE_OUTGOING_CALL_ENDED:
-          useCallingStore().handleCallEvent(message.type, message.payload)
-          break
+          useCallingStore().handleCallEvent(message.type, message.payload);
+          break;
         case WS_TYPE_CONVERSATION_NOTE_CREATED:
-          useNotesStore().addNote(message.payload)
-          break
+          useNotesStore().addNote(message.payload);
+          break;
         case WS_TYPE_CONVERSATION_NOTE_UPDATED:
-          useNotesStore().onNoteUpdated(message.payload)
-          break
+          useNotesStore().onNoteUpdated(message.payload);
+          break;
         case WS_TYPE_CONVERSATION_NOTE_DELETED:
-          useNotesStore().onNoteDeleted(message.payload.id)
-          break
+          useNotesStore().onNoteDeleted(message.payload.id);
+          break;
         default:
           // Unknown message type, ignore
-          break
+          break;
       }
     } catch {
       // Failed to parse message, ignore
     }
   }
 
-  private handleNewMessage(store: ReturnType<typeof useContactsStore>, payload: any) {
+  private handleNewMessage(
+    store: ReturnType<typeof useContactsStore>,
+    payload: any,
+  ) {
     // Check if this message is for the current contact
-    const currentContact = store.currentContact
-    const isViewingThisContact = currentContact && payload.contact_id === currentContact.id
-      && (!store.accountFilter || payload.whatsapp_account === store.accountFilter)
+    const currentContact = store.currentContact;
+    const isViewingThisContact =
+      currentContact &&
+      payload.contact_id === currentContact.id &&
+      (!store.accountFilter ||
+        payload.whatsapp_account === store.accountFilter);
 
     // The sidebar row is updated in place (addMessage does it for the open
     // chat). Only refetch, coalesced, when the contact isn't loaded yet,
     // e.g. a brand-new conversation.
-    if (!store.contacts.some(c => c.id === payload.contact_id)) {
-      store.scheduleContactsRefresh()
+    if (!store.contacts.some((c) => c.id === payload.contact_id)) {
+      store.scheduleContactsRefresh();
     }
 
     if (isViewingThisContact) {
@@ -321,10 +329,10 @@ case 'inbox_notice_available': window.dispatchEvent(new Event(inboxNoticesChange
         reply_to_message: payload.reply_to_message,
         reactions: payload.reactions,
         created_at: payload.created_at,
-        updated_at: payload.updated_at
-      })
+        updated_at: payload.updated_at,
+      });
     } else {
-      store.updateContactFromMessage(payload)
+      store.updateContactFromMessage(payload);
     }
 
     // Show toast notification for incoming messages if:
@@ -332,28 +340,29 @@ case 'inbox_notice_available': window.dispatchEvent(new Event(inboxNoticesChange
     // 2. Current user is assigned to this contact
     // 3. User has new_message_alerts enabled
     // 4. User is not currently viewing this contact
-    if (payload.direction === 'incoming' && !isViewingThisContact) {
-      const authStore = useAuthStore()
-      const currentUserId = authStore.user?.id
-      const settings = authStore.userSettings
+    if (payload.direction === "incoming" && !isViewingThisContact) {
+      const authStore = useAuthStore();
+      const currentUserId = authStore.user?.id;
+      const settings = authStore.userSettings;
 
       // Check if user is assigned to this contact
-      const isAssignedToUser = payload.assigned_user_id === currentUserId
+      const isAssignedToUser = payload.assigned_user_id === currentUserId;
 
       // Check if new message alerts are enabled (default to true if not set)
-      const alertsEnabled = settings.new_message_alerts !== false
+      const alertsEnabled = settings.new_message_alerts !== false;
 
       if (isAssignedToUser && alertsEnabled) {
-        const senderName = payload.profile_name || 'Unknown'
-        const messagePreview = payload.content?.body || 'New message'
-        const preview = messagePreview.length > 50
-          ? messagePreview.substring(0, 50) + '...'
-          : messagePreview
-        const contactId = payload.contact_id
+        const senderName = payload.profile_name || "Unknown";
+        const messagePreview = payload.content?.body || "New message";
+        const preview =
+          messagePreview.length > 50
+            ? messagePreview.substring(0, 50) + "..."
+            : messagePreview;
+        const contactId = payload.contact_id;
 
         // Play notification sound and show browser notification
-        playNotificationSound()
-        showNotification(senderName, preview, contactId)
+        playNotificationSound();
+        showNotification(senderName, preview, contactId);
       }
     }
 
@@ -372,31 +381,54 @@ case 'inbox_notice_available': window.dispatchEvent(new Event(inboxNoticesChange
     // cases would send a WhatsApp read receipt to the customer (blue ticks)
     // for a message no one has read. The mark fires when the user comes
     // back instead (handled in ChatView's focus/visibility listeners).
-    const alreadyRead = payload.status === 'read'
-    const userActive = typeof document === 'undefined'
-      || (document.visibilityState === 'visible' && document.hasFocus())
-    if (isViewingThisContact && currentContact && payload.direction === 'incoming' && !alreadyRead && userActive) {
-      contactsService.markRead(currentContact.id, store.accountFilter || payload.whatsapp_account || undefined)
+    const alreadyRead = payload.status === "read";
+    const userActive =
+      typeof document === "undefined" ||
+      (document.visibilityState === "visible" && document.hasFocus());
+    if (
+      isViewingThisContact &&
+      currentContact &&
+      payload.direction === "incoming" &&
+      !alreadyRead &&
+      userActive
+    ) {
+      contactsService
+        .markRead(
+          currentContact.id,
+          store.accountFilter || payload.whatsapp_account || undefined,
+        )
         .then(() => store.markContactRead(currentContact.id))
-        .catch(() => { /* non-critical, will resync on next chat-open */ })
+        .catch(() => {
+          /* non-critical, will resync on next chat-open */
+        });
     }
   }
 
-  private handleStatusUpdate(store: ReturnType<typeof useContactsStore>, payload: any) {
-    store.updateMessageStatus(payload.message_id, payload.status, payload.error_message)
+  private handleStatusUpdate(
+    store: ReturnType<typeof useContactsStore>,
+    payload: any,
+  ) {
+    store.updateMessageStatus(
+      payload.message_id,
+      payload.status,
+      payload.error_message,
+    );
   }
 
-  private handleReactionUpdate(store: ReturnType<typeof useContactsStore>, payload: any) {
+  private handleReactionUpdate(
+    store: ReturnType<typeof useContactsStore>,
+    payload: any,
+  ) {
     // Update the message reactions if we're viewing the contact
-    const currentContact = store.currentContact
+    const currentContact = store.currentContact;
     if (currentContact && payload.contact_id === currentContact.id) {
-      store.updateMessageReactions(payload.message_id, payload.reactions)
+      store.updateMessageReactions(payload.message_id, payload.reactions);
     }
   }
 
   private handleAgentTransfer(payload: any) {
-    const transfersStore = useTransfersStore()
-    const authStore = useAuthStore()
+    const transfersStore = useTransfersStore();
+    const authStore = useAuthStore();
 
     // Add transfer to store with default SLA values
     transfersStore.addTransfer({
@@ -406,178 +438,180 @@ case 'inbox_notice_available': window.dispatchEvent(new Event(inboxNoticesChange
       phone_number: payload.phone_number,
       whatsapp_account: payload.whatsapp_account,
       status: payload.status,
-      source: payload.source || 'manual',
+      source: payload.source || "manual",
       agent_id: payload.agent_id,
       team_id: payload.team_id,
       notes: payload.notes,
       transferred_at: payload.transferred_at,
       // Default SLA values - will be updated on next fetch
       sla_breached: false,
-      escalation_level: 0
-    })
+      escalation_level: 0,
+    });
 
     // Refresh to get complete data including SLA fields
-    transfersStore.fetchTransfers({ status: 'active' })
+    transfersStore.fetchTransfers({ status: "active" });
 
     // Toast only the assigned agent — managers/admins get notification noise
     // for every transfer in the org otherwise. They can keep the Transfers
     // page open if they want live updates.
-    const currentUserId = authStore.user?.id
-    const isAssignedToMe = payload.agent_id === currentUserId
+    const currentUserId = authStore.user?.id;
+    const isAssignedToMe = payload.agent_id === currentUserId;
 
     if (isAssignedToMe) {
-      const contactName = payload.contact_name || payload.phone_number
-      toast.info('New Transfer', {
-        description: `${contactName} has been transferred to ${isAssignedToMe ? 'you' : 'agent queue'}`,
+      const contactName = payload.contact_name || payload.phone_number;
+      toast.info("New Transfer", {
+        description: `${contactName} has been transferred to ${isAssignedToMe ? "you" : "agent queue"}`,
         duration: 5000,
         action: {
-          label: 'View',
-          onClick: () => router.push('/chatbot/transfers')
-        }
-      })
+          label: "View",
+          onClick: () => router.push("/chatbot/transfers"),
+        },
+      });
     }
   }
 
   private handleAgentTransferResume(payload: any) {
-    const transfersStore = useTransfersStore()
+    const transfersStore = useTransfersStore();
 
     const updated = transfersStore.updateTransfer(payload.id, {
       status: payload.status,
       resumed_at: payload.resumed_at,
-      resumed_by: payload.resumed_by
-    })
+      resumed_by: payload.resumed_by,
+    });
 
     // If transfer wasn't found in store, refresh to get latest data
     if (!updated) {
-      transfersStore.fetchTransfers()
+      transfersStore.fetchTransfers();
     }
   }
 
   private handleAgentTransferAssign(payload: any) {
-    const transfersStore = useTransfersStore()
-    const authStore = useAuthStore()
+    const transfersStore = useTransfersStore();
+    const authStore = useAuthStore();
 
     // Try to update existing transfer
     transfersStore.updateTransfer(payload.id, {
       agent_id: payload.agent_id,
-      team_id: payload.team_id
-    })
+      team_id: payload.team_id,
+    });
 
     // Always refresh to ensure UI is in sync (queue counts, etc.)
-    transfersStore.fetchTransfers()
+    transfersStore.fetchTransfers();
 
     // Notify if assigned to current user
-    const currentUserId = authStore.user?.id
+    const currentUserId = authStore.user?.id;
     if (payload.agent_id === currentUserId) {
-      toast.info('Transfer Assigned', {
-        description: 'A transfer has been assigned to you',
+      toast.info("Transfer Assigned", {
+        description: "A transfer has been assigned to you",
         duration: 5000,
         action: {
-          label: 'View',
-          onClick: () => router.push('/chatbot/transfers')
-        }
-      })
+          label: "View",
+          onClick: () => router.push("/chatbot/transfers"),
+        },
+      });
     }
   }
 
   private handleTransferEscalation(payload: any) {
-    const authStore = useAuthStore()
-    const currentUserId = authStore.user?.id
+    const authStore = useAuthStore();
+    const currentUserId = authStore.user?.id;
 
     // Check if current user should be notified
-    const notifyIds: string[] = payload.escalation_notify_ids || []
-    const shouldNotify = notifyIds.includes(currentUserId || '')
+    const notifyIds: string[] = payload.escalation_notify_ids || [];
+    const shouldNotify = notifyIds.includes(currentUserId || "");
 
     // Trust the backend's escalation_notify_ids list — it already includes
     // the right people per the escalation rules. Don't broadcast to every
     // manager too; that's just noise and risks burying real alerts.
     if (shouldNotify) {
-      const levelName = payload.level_name === 'critical' ? 'Critical' : 'Warning'
-      const contactName = payload.contact_name || payload.phone_number
+      const levelName =
+        payload.level_name === "critical" ? "Critical" : "Warning";
+      const contactName = payload.contact_name || payload.phone_number;
 
       // Play notification sound
-      playNotificationSound()
+      playNotificationSound();
 
       // Show urgent toast
       toast.warning(`SLA Escalation: ${levelName}`, {
         description: `${contactName} has been waiting since ${new Date(payload.waiting_since).toLocaleTimeString()}`,
         duration: 10000,
         action: {
-          label: 'View',
-          onClick: () => router.push('/chatbot/transfers')
-        }
-      })
+          label: "View",
+          onClick: () => router.push("/chatbot/transfers"),
+        },
+      });
     }
   }
 
   private handleCallIncoming(payload: any) {
-    const callingStore = useCallingStore()
-    callingStore.handleCallEvent('call_incoming', payload)
+    const callingStore = useCallingStore();
+    callingStore.handleCallEvent("call_incoming", payload);
 
-    const contactName = payload.caller_phone || 'Unknown'
-    playNotificationSound()
-    toast.info('Incoming Call', {
+    const contactName = payload.caller_phone || "Unknown";
+    playNotificationSound();
+    toast.info("Incoming Call", {
       description: `Call from ${contactName}`,
       duration: 5000,
       action: {
-        label: 'View',
-        onClick: () => router.push('/calling/logs')
-      }
-    })
+        label: "View",
+        onClick: () => router.push("/calling/logs"),
+      },
+    });
   }
 
   private handleCallTransferWaiting(payload: any) {
-    const callingStore = useCallingStore()
-    callingStore.handleCallEvent('call_transfer_waiting', payload)
+    const callingStore = useCallingStore();
+    callingStore.handleCallEvent("call_transfer_waiting", payload);
 
     // No one-shot beep here — the calling store rings a looping tone for as
     // long as the transfer is waiting.
-    const contactName = payload.caller_phone || 'Unknown'
-    toast.info('Incoming Call Transfer', {
+    const contactName = payload.caller_phone || "Unknown";
+    toast.info("Incoming Call Transfer", {
       description: `Call from ${contactName} waiting for an agent`,
       duration: 10000,
       action: {
-        label: 'Accept',
+        label: "Accept",
         onClick: () => {
-          router.push('/calling/transfers')
-        }
-      }
-    })
+          router.push("/calling/transfers");
+        },
+      },
+    });
   }
 
   private handleCampaignStatsUpdate(payload: any) {
     // Notify all registered callbacks
-    this.campaignStatsCallbacks.forEach(callback => callback(payload))
+    this.campaignStatsCallbacks.forEach((callback) => callback(payload));
   }
 
   private async handlePermissionsUpdated() {
-    const authStore = useAuthStore()
+    const authStore = useAuthStore();
 
     // Refresh user data from server
-    const success = await authStore.refreshUserData()
+    const success = await authStore.refreshUserData();
 
     if (success) {
-      toast.info('Permissions Updated', {
-        description: 'Your permissions have been updated. The page will refresh.',
-        duration: 3000
-      })
+      toast.info("Permissions Updated", {
+        description:
+          "Your permissions have been updated. The page will refresh.",
+        duration: 3000,
+      });
 
       // Reload the page after a short delay to apply new permissions
       setTimeout(() => {
-        window.location.reload()
-      }, 1500)
+        window.location.reload();
+      }, 1500);
     }
   }
 
   onCampaignStatsUpdate(callback: (payload: any) => void) {
-    this.campaignStatsCallbacks.push(callback)
+    this.campaignStatsCallbacks.push(callback);
     // Return unsubscribe function
     return () => {
-      const index = this.campaignStatsCallbacks.indexOf(callback)
+      const index = this.campaignStatsCallbacks.indexOf(callback);
       if (index > -1) {
-        this.campaignStatsCallbacks.splice(index, 1)
+        this.campaignStatsCallbacks.splice(index, 1);
       }
-    }
+    };
   }
 
   // Reconnection must not outlive the session: logout is a client-side nav, so
@@ -589,131 +623,132 @@ case 'inbox_notice_available': window.dispatchEvent(new Event(inboxNoticesChange
   // this may run before Pinia is ready; treat "unknown" as unauthenticated.
   private isAuthenticated(): boolean {
     try {
-      return useAuthStore().isAuthenticated
+      return useAuthStore().isAuthenticated;
     } catch {
-      return false
+      return false;
     }
   }
 
   private handleReconnect() {
     if (this.intentionalClose || !this.isAuthenticated()) {
-      return
+      return;
     }
 
     // Never give up: mobile browsers freeze background tabs for arbitrarily
     // long, so a retry cap would leave the app permanently disconnected.
     // Exponential backoff capped at maxReconnectDelay keeps retries cheap.
-    this.reconnectAttempts++
+    this.reconnectAttempts++;
     const delay = Math.min(
-      this.reconnectDelay * Math.pow(2, Math.min(this.reconnectAttempts - 1, 10)),
-      this.maxReconnectDelay
-    )
+      this.reconnectDelay *
+        Math.pow(2, Math.min(this.reconnectAttempts - 1, 10)),
+      this.maxReconnectDelay,
+    );
 
     // Track the pending timer so disconnect() can cancel it; clear any prior one
     // so overlapping triggers can't stack multiple backoff chains.
     if (this.reconnectTimer !== null) {
-      clearTimeout(this.reconnectTimer)
+      clearTimeout(this.reconnectTimer);
     }
     this.reconnectTimer = window.setTimeout(() => {
-      this.reconnectTimer = null
-      this.connect()
-    }, delay)
+      this.reconnectTimer = null;
+      this.connect();
+    }, delay);
   }
 
   private reconnectIfDead() {
     if (this.intentionalClose || !this.isAuthenticated()) {
-      return
+      return;
     }
-    const state = this.ws?.readyState
+    const state = this.ws?.readyState;
     if (state !== WebSocket.OPEN && state !== WebSocket.CONNECTING) {
-      this.reconnectAttempts = 0
-      this.connect()
+      this.reconnectAttempts = 0;
+      this.connect();
     }
   }
 
   // Stable handler references so removeLifecycleListeners() can detach them;
   // an inline arrow would be a new function each call and impossible to remove.
   private onVisibilityChange = () => {
-    if (document.visibilityState === 'visible') {
-      this.reconnectIfDead()
+    if (document.visibilityState === "visible") {
+      this.reconnectIfDead();
     }
-  }
+  };
   private onWake = () => {
-    this.reconnectIfDead()
-  }
+    this.reconnectIfDead();
+  };
 
   // Reconnect immediately when the device wakes up: phones freeze background
   // tabs (killing the socket and throttling timers), so waiting for the next
   // backoff tick would leave the agent minutes behind after unlocking.
   private installLifecycleListeners() {
     if (this.lifecycleListenersInstalled) {
-      return
+      return;
     }
-    this.lifecycleListenersInstalled = true
+    this.lifecycleListenersInstalled = true;
 
-    document.addEventListener('visibilitychange', this.onVisibilityChange)
-    window.addEventListener('online', this.onWake)
-    window.addEventListener('pageshow', this.onWake)
+    document.addEventListener("visibilitychange", this.onVisibilityChange);
+    window.addEventListener("online", this.onWake);
+    window.addEventListener("pageshow", this.onWake);
   }
 
   private removeLifecycleListeners() {
     if (!this.lifecycleListenersInstalled) {
-      return
+      return;
     }
-    this.lifecycleListenersInstalled = false
+    this.lifecycleListenersInstalled = false;
 
-    document.removeEventListener('visibilitychange', this.onVisibilityChange)
-    window.removeEventListener('online', this.onWake)
-    window.removeEventListener('pageshow', this.onWake)
+    document.removeEventListener("visibilitychange", this.onVisibilityChange);
+    window.removeEventListener("online", this.onWake);
+    window.removeEventListener("pageshow", this.onWake);
   }
 
   setCurrentContact(contactId: string | null) {
     this.send({
       type: WS_TYPE_SET_CONTACT,
-      payload: { contact_id: contactId || '' }
-    })
+      payload: { contact_id: contactId || "" },
+    });
   }
 
   private send(message: WSMessage) {
     if (this.ws?.readyState === WebSocket.OPEN) {
-      this.ws.send(JSON.stringify(message))
+      this.ws.send(JSON.stringify(message));
     }
   }
 
   private startPing() {
-    this.stopPing()
+    this.stopPing();
     this.pingInterval = window.setInterval(() => {
-      this.send({ type: WS_TYPE_PING, payload: {} })
-    }, 30000) // Ping every 30 seconds
+      this.send({ type: WS_TYPE_PING, payload: {} });
+    }, 30000); // Ping every 30 seconds
   }
 
   private stopPing() {
     if (this.pingInterval) {
-      clearInterval(this.pingInterval)
-      this.pingInterval = null
+      clearInterval(this.pingInterval);
+      this.pingInterval = null;
     }
   }
 
   private refreshStaleData() {
     // Refresh contacts list
-    const contactsStore = useContactsStore()
-    contactsStore.fetchContacts()
+    const contactsStore = useContactsStore();
+    contactsStore.fetchContacts();
 
     // Refresh transfers
-    const transfersStore = useTransfersStore()
-    transfersStore.fetchTransfers()
+    const transfersStore = useTransfersStore();
+    transfersStore.fetchTransfers();
 
     // Show subtle notification
-    toast.info('Connection restored', {
-      description: 'Data has been refreshed',
-      duration: 3000
-    })
+    toast.info("Connection restored", {
+      description: "Data has been refreshed",
+      duration: 3000,
+    });
   }
 
   getIsConnected() {
-    return this.isConnected
+    return this.isConnected;
   }
 }
 
 // Export singleton instance
-export const wsService = new WebSocketService()
+export const wsService = new WebSocketService();

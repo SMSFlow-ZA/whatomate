@@ -285,7 +285,7 @@ void _displayStats.value // Suppress unused warning
       </template>
     </PageHeader>
     <div v-if="isAdminOrManager" class="inbox-ui p-4"><InboxTabs v-model="analyticsTab" :label="t('agentAnalytics.title')" :items="[{value:'overview',label:t('inboxUX.analyticsOverview')},{value:'inbox',label:t('inboxUX.liveInbox')}]" /></div>
-    <div v-if="isAdminOrManager && analyticsTab === 'inbox'" class="flex-1 scroll-y p-4"><InboxSLAReport /></div>
+    <div v-if="isAdminOrManager && analyticsTab === 'inbox'" class="flex-1 scroll-y p-4"><div class="inbox-ui"><RouterLink class="inbox-supervisor-notice-entry" to="/inbox/notices">{{ t('inboxNotice.title') }}</RouterLink></div><InboxSLAReport /></div>
 
     <!-- Content -->
     <div v-if="analyticsTab === 'overview'" class="flex-1 scroll-y p-4">

@@ -814,6 +814,7 @@ const inboxPopover1=useInboxPopoverId()
     :aria-label="t('inboxQueue.title')"
   >
     <div class="inbox-queue-tools">
+<RouterLink class="inbox-notice-entry" to="/inbox/notices">{{t('inboxNotice.title')}}</RouterLink>
       <label class="inbox-label inbox-queue-search"
         >{{ t('inboxFollowup.search') }}
         <input
