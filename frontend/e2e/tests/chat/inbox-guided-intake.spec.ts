@@ -13,6 +13,13 @@ test('reviews consent-based intake mapping without enabling collection or sends'
   const definition=await api.post('/api/inbox/fields',{key:'intake_reference',label:'Enquiry reference',scope:'case',kind:'text',required_on_resolve:false})
   expect(definition.ok()).toBe(true)
   const field=(await definition.json()).data.definition
+  const account=await api.createWhatsAppAccount({name:scope.name('inbox'),phone_id:scope.phone().replace(/\D/g,''),business_id:'100000000056',access_token:'synthetic-no-send'})
+  const contact=await api.createContact(scope.phone(),'Example intake customer')
+  const thread=`/api/inbox/accounts/${account.id}/contacts/${contact.id}`
+  const opened=(await(await api.put(thread,{status:'open'})).json()).data.case
+  const summary=await api.get(thread+'/intake?case_id='+opened.id)
+  expect(summary.status(),await summary.text()).toBe(200)
+  expect((await summary.json()).data).toMatchObject({case_id:opened.id,summaries:[],has_more:false})
   const profile=(await(await api.get('/api/me')).json()).data
   await page.context().addCookies((await request.storageState()).cookies)
   await page.addInitScript(user=>localStorage.setItem('user',JSON.stringify(user)),profile)
