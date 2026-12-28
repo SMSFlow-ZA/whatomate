@@ -361,3 +361,33 @@ triggering event.
 
 ![Native workflow dry run](/images/inbox-automation-desktop.png)
 ![Mobile macro review](/images/inbox-macro-review-mobile.png)
+
+
+## Required details and atomic resolution
+
+Administrators define contact or case fields under **Settings → Custom fields**.
+Supported kinds are text, HTTPS link, email, number, date, yes/no and single select.
+A label generates a stable key; the advanced key override is explicit. Add help
+text so agents understand what to enter. Type-specific limits and validation are
+shown in the editor. Definitions use revisions to reject stale concurrent edits.
+
+A field can be optional, always required at resolution, or required when bounded
+case conditions match. Account/team restrictions apply outside all/any matching.
+Missing is different from false or numeric zero: an explicit No and 0 are valid
+answers. Archiving retains previously recorded values and existing filters.
+
+When an agent resolves a case with missing details, **Complete required details**
+shows the selected customer, account, case and editable requirements. **Save and
+resolve** validates the case version and every requirement, saves permitted
+values and resolves in one transaction. A stale case, invalid value or denied
+field leaves both values and status unchanged. No customer message is sent.
+
+Required contact fields still need contact-edit permission. The dialog provides
+a permitted editor link or a clear supervisor handoff instead of granting extra
+rights. Context changes cancel stale loads/results, failed lookups offer Retry,
+and keyboard focus returns to the case action after successful completion.
+Sensitive field values and conditions are excluded from SQL diagnostics; clients
+receive a safe error category rather than raw persistence errors.
+
+![Field editor](/images/inbox-field-editor-desktop.png)
+![Mobile required details](/images/inbox-fields-resolution-mobile.png)
