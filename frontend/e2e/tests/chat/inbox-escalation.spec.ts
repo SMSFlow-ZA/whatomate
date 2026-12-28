@@ -9,6 +9,7 @@ import {
 import { Client } from "pg";
 import { ApiHelper } from "../../helpers/api";
 import { createTestScope } from "../../framework";
+import { settleInboxAnimations } from "../../helpers/inbox-animations";
 import { inboxContrast } from "../../helpers/inbox-contrast";
 
 test("configures and reviews durable internal risk and breach notices without sending", async ({
@@ -74,16 +75,9 @@ document.documentElement.style.colorScheme=theme;
           await new Promise<void>((done) =>
             requestAnimationFrame(() => requestAnimationFrame(() => done())),
           );
-          await Promise.all(
-            document
-              .getAnimations()
-              .filter(
-                (animation) =>
-                  animation.effect?.getComputedTiming().iterations !== Infinity,
-              )
-              .map((animation) => animation.finished.catch(() => {})),
-          );
+          
         }, theme);
+        await settleInboxAnimations(page);
         if (heading)
           await page
             .getByRole("heading", { name: heading, exact: true })
@@ -365,6 +359,7 @@ document.documentElement.style.colorScheme=theme;
           document.documentElement.classList.remove("light", "dark");
           document.documentElement.classList.add(value);
         }, theme);
+        await settleInboxAnimations(page);
         const lower = noticeList.locator(":scope > li").last();
         await lower.locator("summary").click();
         await lower
