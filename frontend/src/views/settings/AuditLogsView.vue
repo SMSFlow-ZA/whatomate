@@ -306,7 +306,7 @@ onUnmounted(() => {
             the API for other recorded actors.
           </p>
           <div class="flex items-center gap-3 flex-wrap">
-            <button type="submit" :disabled="busy" class="min-h-11">
+            <button type="submit" :disabled="busy" class="outline min-h-11">
               Apply filters</button
             ><button
               type="button"
@@ -500,7 +500,7 @@ onUnmounted(() => {
 </select></label
             ><button
               :disabled="exporting || busy || dirty"
-              class="min-h-11"
+              class="outline min-h-11"
               @click="download(false)"
               type="button"
             >
