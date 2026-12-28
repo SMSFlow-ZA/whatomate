@@ -615,7 +615,7 @@ async function applyBulk() {
             "
           /><button
             type="button"
-            class="inbox-queue-open"
+            class="ghost inbox-queue-open"
             :aria-current="isCurrent(row) ? 'page' : undefined"
             @click="emit('open', row)"
           >
