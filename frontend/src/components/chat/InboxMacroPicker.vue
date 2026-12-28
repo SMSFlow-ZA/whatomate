@@ -178,7 +178,7 @@ const restoreDialogFocus = useInboxDialogFocus(open)
     ><Zap class="h-4 w-4" aria-hidden="true" />{{
       t('inboxRules.macros')
     }}</button>
-  <Modal @close="restoreDialogFocus" :open="open" @update:open="changeOpen"
+  <Modal :prevent-close="applying" @close="restoreDialogFocus" :open="open" @update:open="changeOpen"
      :title="(t('inboxRules.macros'))" :description="(t('inboxPresentation.macroSelectionHelp'))" class="inbox-ui" size="large">
       <p v-if="error" role="alert" class="inbox-notice text-destructive">
         {{ error }}

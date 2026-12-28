@@ -155,3 +155,34 @@ func TestInboxQualityRevokedContactFieldAccessDoesNotPoisonRules(t *testing.T) {
 	require.NoError(t, db.Model(&models.InboxWorkflowRun{}).Where("organization_id=?", org.ID).Count(&count).Error)
 	require.EqualValues(t, 2, count)
 }
+
+func TestInboxMacroConfirmationIsConsumedAcrossDifferentRunIdentifiers(t *testing.T) {
+	db := testutil.SetupTestDB(t)
+	a := &App{DB: db, Log: testutil.NopLogger()}
+	org := testutil.CreateTestOrganization(t, db)
+	user := testutil.CreateTestUser(t, db, org.ID, testutil.WithSuperAdmin())
+	account := testutil.CreateTestWhatsAppAccount(t, db, org.ID)
+	contact := testutil.CreateTestContact(t, db, org.ID)
+	require.NoError(t, db.Model(org).Update("inbox_workflows_enabled", true).Error)
+	a.recordInboxInbound(account, contact, "macro-once", time.Now(), nil)
+	c, err := (inboxThread{org.ID, account.ID, contact.ID}).latest(db)
+	require.NoError(t, err)
+	w := models.InboxWorkflow{OrganizationID: org.ID, CreatedByID: user.ID, Name: "Reviewed note", Kind: "macro", Visibility: "organization", Actions: []models.InboxAction{{Type: "note", Value: "One reviewed note"}}}
+	require.NoError(t, db.Create(&w).Error)
+	preview, err := a.evaluateInboxWorkflow(db, w, c, *account, *contact, user.ID, time.Now())
+	require.NoError(t, err)
+	first := uuid.New()
+	execute := func(run uuid.UUID) int {
+		r := testutil.NewJSONRequest(t, map[string]any{"case_id": c.ID, "run_id": run, "confirmation": preview.Confirmation})
+		testutil.SetAuthContext(r, org.ID, user.ID)
+		testutil.SetPathParam(r, "id", w.ID.String())
+		require.NoError(t, a.ExecuteInboxMacro(r))
+		return testutil.GetResponseStatusCode(r)
+	}
+	require.Equal(t, 200, execute(first))
+	require.Equal(t, 200, execute(first))
+	require.Equal(t, 409, execute(uuid.New()))
+	var count int64
+	require.NoError(t, db.Model(&models.InboxCaseActivity{}).Where("case_id=? AND kind='workflow_note'", c.ID).Count(&count).Error)
+	require.EqualValues(t, 1, count)
+}
