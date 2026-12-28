@@ -77,4 +77,18 @@ describe('Modal', () => {
     await nextTick()
     expect(dialog.querySelector('header button')).toBeNull()
   })
+
+  it('retains an in-progress operation when Escape, backdrop or close is used', async () => {
+    const { dialog, emitted } = mount({ open: true, title: 'Applying', preventClose: true })
+    await nextTick()
+    const cancel = new Event('cancel', { cancelable: true })
+    dialog.dispatchEvent(cancel)
+    dialog.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    const close = dialog.querySelector('header button') as HTMLButtonElement
+    close.click()
+    expect(close.disabled).toBe(true)
+    expect(cancel.defaultPrevented).toBe(true)
+    expect(dialog.hasAttribute('open')).toBe(true)
+    expect(emitted).toEqual([])
+  })
 })

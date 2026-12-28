@@ -290,7 +290,7 @@ function saveSnooze() {
             t(
               current.status === 'resolved'
                 ? 'inboxWorkflow.reopen'
-                : 'inboxUX.resolveAction',
+                : 'inboxQueue.resolve',
             )
           }}
         </button>
