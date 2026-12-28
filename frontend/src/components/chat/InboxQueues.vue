@@ -866,9 +866,6 @@ const inboxPopover1 = useInboxPopoverId();
               }}
             </button></template
           >
-          <h2 class="inbox-section-heading mb-4 hidden sm:block">
-            {{ t("inboxUX.queueFilters") }}
-          </h2>
           <div class="grid gap-3">
             <label class="inbox-label"
               >{{ t("inboxQueue.account")
@@ -992,9 +989,6 @@ const inboxPopover1 = useInboxPopoverId();
               }}
             </button></template
           >
-          <h2 class="inbox-section-heading mb-3 hidden sm:block">
-            {{ t("inboxQueue.savedViews") }}
-          </h2>
           <label class="inbox-label"
             >{{ t("inboxQueue.chooseView")
             }}<select v-model="activeView" @change="chooseView">
