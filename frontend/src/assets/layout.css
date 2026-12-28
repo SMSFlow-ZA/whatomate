@@ -2983,3 +2983,4 @@
 .inbox-ui :is(.inbox-notice-entry,.inbox-supervisor-notice-entry){display:inline-flex;align-items:center;min-height:44px;padding:0.5rem 0;text-decoration:underline;text-underline-offset:3px}
 
 .inbox-notices a{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:640px),(pointer:coarse){.inbox-ui a,.inbox-ui summary{display:inline-flex;align-items:center;min-height:44px}}
