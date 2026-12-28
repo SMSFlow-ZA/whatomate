@@ -1,3 +1,4 @@
+import {inboxNoticesChanged} from './inboxNotices'
 import { useContactsStore } from '@/stores/contacts'
 import { useTransfersStore } from '@/stores/transfers'
 import { useCallingStore } from '@/stores/calling'
@@ -214,6 +215,7 @@ class WebSocketService {
       const store = useContactsStore()
 
       switch (message.type) {
+case 'inbox_notice_available': window.dispatchEvent(new Event(inboxNoticesChanged));break;
         case WS_TYPE_NEW_MESSAGE:
           this.handleNewMessage(store, message.payload)
           break

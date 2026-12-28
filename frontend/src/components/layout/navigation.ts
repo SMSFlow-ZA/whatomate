@@ -1,4 +1,5 @@
 import {
+  Bell,
   LayoutDashboard,
   MessageSquare,
   Bot,
@@ -60,6 +61,7 @@ export const navigationSections: NavSection[] = [
         icon: MessageSquare,
         permission: 'chat'
       },
+{path:'/inbox/notices',name:'inboxNotices.title',icon:Bell,permission:'chat'},
       {
         name: 'nav.contacts',
         path: '/contacts',

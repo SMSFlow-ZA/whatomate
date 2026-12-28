@@ -10,6 +10,7 @@ type WSMessage struct {
 
 // Message types
 const (
+TypeInboxNoticeAvailable="inbox_notice_available"
 	TypeAuth          = "auth"
 	TypeNewMessage    = "new_message"
 	TypeStatusUpdate  = "status_update"

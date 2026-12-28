@@ -52,6 +52,7 @@ const router = createRouter({
           props: true,
           meta: { permission: 'chat', stableKey: true }
         },
+        { path:'inbox/notices', name:'inbox-notices', component:()=>import('@/views/chat/InboxNoticesView.vue'), meta:{permission:'chat'} },
         {
           path: 'profile',
           name: 'profile',
