@@ -9,7 +9,7 @@ import (
 )
 
 func (a *App) GetInboxWorkload(r *fastglue.Request) error {
-	org, user, err := a.requireAuth(r, models.ResourceAnalyticsAgents, models.ActionRead)
+	org, user, err := a.requireCurrentInboxAuth(r, models.ResourceAnalyticsAgents, models.ActionRead)
 	if err != nil {
 		return nil
 	}
@@ -34,10 +34,10 @@ func (a *App) GetInboxWorkload(r *fastglue.Request) error {
 		Joins("LEFT JOIN inbox_agent_capacities lim ON lim.organization_id=? AND lim.account_id=wa.id AND lim.agent_id=u.id", org).
 		Joins("LEFT JOIN (?) workload ON workload.agent_id=u.id AND workload.account_id=wa.id", loads).
 		Where("u.deleted_at IS NULL AND (t.id IS NOT NULL OR COALESCE(workload.active,0)>0)")
-	if !a.HasPermission(user, models.ResourceTeams, models.ActionRead, org) || !a.HasPermission(user, models.ResourceContacts, models.ActionRead, org) {
+	if !a.currentInboxPermission(user, models.ResourceTeams, models.ActionRead, org) {
 		q = q.Where("u.id=?", user)
 	}
-	if !a.HasPermission(user, models.ResourceContacts, models.ActionRead, org) {
+	if !a.currentInboxPermission(user, models.ResourceContacts, models.ActionRead, org) {
 		q = q.Where("wa.id IN (?)", a.scopeInboxCases(a.DB.Model(&models.InboxCase{}), user, org).Select("inbox_cases.account_id"))
 	}
 	for _, key := range []string{"team_id", "account_id"} {
@@ -70,6 +70,14 @@ func (a *App) GetInboxWorkload(r *fastglue.Request) error {
 	more := len(rows) > 100
 	if more {
 		rows = rows[:100]
+	}
+	contexts := make([]inboxRoutingCapacityContext, 0, len(rows))
+	fullCounts := a.currentInboxPermission(user, models.ResourceTeams, models.ActionRead, org) && a.currentInboxPermission(user, models.ResourceContacts, models.ActionRead, org)
+	for i := range rows {
+		contexts = append(contexts, inboxRoutingCapacityContext{Row: &rows[i].InboxCapacityRow, Account: rows[i].AccountID, Team: rows[i].TeamID, ShowCounts: fullCounts || rows[i].AgentID == user})
+	}
+	if err := decorateInboxRoutingCapacity(a.DB, org, contexts); err != nil {
+		return a.inboxError(r, err)
 	}
 	return r.SendEnvelope(map[string]any{"agents": rows, "has_more": more, "unique_agents": uniqueAgents, "updated_at": time.Now().UTC()})
 }
