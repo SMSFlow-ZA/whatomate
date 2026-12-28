@@ -60,6 +60,15 @@ test('filters queues, saves a view, and reviews a bulk resolve', async ({
     ).toHaveText(viewName)
     await page.keyboard.press('Escape')
 
+    if (process.env.INBOX_CAPTURE) {
+      const viewport = page.viewportSize()
+      await page.screenshot({ path: testInfo.outputPath('inbox-queues-desktop.png') })
+      await page.setViewportSize({ width: 390, height: 844 })
+      await expect(page.getByRole('checkbox', { name: 'Select case for ' + names[0] })).toBeVisible()
+      await page.screenshot({ path: testInfo.outputPath('inbox-queues-mobile.png') })
+      if (viewport) await page.setViewportSize(viewport)
+    }
+
     for (const name of names)
       await page
         .getByRole('checkbox', { name: 'Select case for ' + name })
