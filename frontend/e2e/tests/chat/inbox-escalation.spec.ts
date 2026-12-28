@@ -306,11 +306,11 @@ test("configures and reviews durable internal risk and breach notices without se
     await page.goto("/chat");
     await page.getByRole("button", { name: "Queues", exact: true }).click();
     await expect(
-      page.getByRole("link", { name: "Response alerts", exact: true }),
+      page.locator(".inbox-notice-entry,.inbox-supervisor-notice-entry"),
     ).toBeVisible();
     await captures("internal-alert-entry-inbox");
     await page
-      .getByRole("link", { name: "Response alerts", exact: true })
+      .locator(".inbox-notice-entry,.inbox-supervisor-notice-entry")
       .click();
     await expect(
       page.getByRole("heading", { name: "Response alerts", exact: true }),
@@ -442,7 +442,7 @@ test("configures and reviews durable internal risk and breach notices without se
     await page.goto("/analytics/agents");
     await page.getByRole("tab", { name: "Live inbox", exact: true }).click();
     await expect(
-      page.getByRole("link", { name: "Response alerts", exact: true }),
+      page.locator(".inbox-notice-entry,.inbox-supervisor-notice-entry"),
     ).toBeVisible();
     await captures("internal-alert-entry-supervision");
     const unchanged = (await data(await api.get(thread))).case;

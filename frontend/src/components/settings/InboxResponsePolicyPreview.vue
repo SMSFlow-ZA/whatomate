@@ -153,7 +153,7 @@ onUnmounted(() => {
     <h4 class="inbox-section-heading">
       {{ t("inboxPolicy.previewTitle") }}
     </h4>
-    <InboxInformation class="mt-3" :title="t('inboxPolicy.previewOnly')"
+    <InboxInformation class="mt-3 outline" :title="t('inboxPolicy.previewOnly')"
       ><p>{{ t("inboxPolicy.previewHelp") }}</p></InboxInformation
     >
     <form
@@ -167,7 +167,7 @@ onUnmounted(() => {
         {{ t("common.search") }}
       </button>
     </form>
-    <p v-if="casesBusy" class="mt-3" role="status">
+    <p v-if="casesBusy" class="mt-3 outline" role="status">
       {{ t("common.loading") }}
     </p>
     <p v-else-if="casesFailed" class="inbox-notice mt-3" role="alert">
@@ -209,7 +209,7 @@ onUnmounted(() => {
       </div></template
     >
     <button
-      class="mt-3"
+      class="mt-3 outline"
       type="button"
       :disabled="!sample || casesBusy || previewBusy"
       @click="runPreview"
