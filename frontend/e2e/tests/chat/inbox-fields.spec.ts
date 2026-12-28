@@ -68,7 +68,7 @@ test('assigned agents can complete required case fields without rule administrat
         '&inbox_account_id=' +
         account.id,
     )
-    await page.getByRole('button', { name: 'Contact info', exact: true }).click()
+    await page.getByRole('button', { name: 'Case details', exact: true }).click()
     const input = page.locator('#field-input-' + field)
     await expect(input).toBeEditable()
     await input.fill('DEMO-AGENT-REFERENCE')
