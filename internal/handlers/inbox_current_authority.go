@@ -9,7 +9,7 @@ import (
 var errInboxViewerUnauthenticated=errors.New("inbox identity unavailable")
 var errInboxViewerForbidden=errors.New("inbox access denied")
 var errInboxViewerStorage=errors.New("inbox authority unavailable")
-type inboxCurrentViewer struct {Org,User uuid.UUID;Role,Membership *uuid.UUID;Super,MaskPhones bool;Permissions map[string]bool}
+type inboxCurrentViewer struct {Org,User uuid.UUID;Role,Membership *uuid.UUID;Super bool;Permissions map[string]bool}
 func(v inboxCurrentViewer)has(resource,action string)bool{return v.Super||v.Permissions[resource+":"+action]}
 func loadInboxCurrentViewer(db *gorm.DB, org, user uuid.UUID, _ any) (inboxCurrentViewer, error) {
 	v := inboxCurrentViewer{Org: org, User: user, Permissions: map[string]bool{}}
@@ -27,13 +27,12 @@ func loadInboxCurrentViewer(db *gorm.DB, org, user uuid.UUID, _ any) (inboxCurre
 		return v, err
 	}
 	var organization models.Organization
-	if err := db.Select("id,settings").First(&organization, "id=?", org).Error; err != nil {
+	if err := db.Select("id").First(&organization, "id=?", org).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return v, errInboxViewerForbidden
 		}
 		return v, err
 	}
-	v.MaskPhones, _ = organization.Settings["mask_phone_numbers"].(bool)
 	v.Super = person.IsSuperAdmin
 	if v.Super {
 		return v, nil
