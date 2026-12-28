@@ -236,7 +236,7 @@ onUnmounted(() => {
       </fieldset>
       <template v-if="selected">
         <form class="inbox-form" @submit.prevent="save()">
-          <p class="inbox-caption mt-4">{{ t("inboxPolicy.defaultHelp") }}</p>
+          <p class="inbox-caption mt-4">{{ t("inboxSla.defaultHelp") }}</p>
           <p v-if="!canWrite" class="inbox-notice">
             {{ t("inboxPolicy.readOnly") }}
           </p>

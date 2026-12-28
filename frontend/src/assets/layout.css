@@ -168,6 +168,10 @@
   font-size: 0.875rem;
   line-height: 1.5; color: var(--foreground);
   font-size: 0.875rem;
+  line-height: 1.5; color: var(--foreground);
+  font-size: 0.875rem;
+  line-height: 1.5; color: var(--foreground);
+  font-size: 0.875rem;
   line-height: 1.5;
   color: var(--foreground);
   font-size: 1rem;
@@ -195,14 +199,34 @@
   flex-direction: column;
   min-height: 0;
   height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
 }
 .inbox-page > header {
   flex-shrink: 0;
   flex-shrink: 0;
   flex-shrink: 0;
   flex-shrink: 0;
+  flex-shrink: 0;
+  flex-shrink: 0;
 }
 .inbox-page-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 1.5rem;
+  scroll-padding: 1rem;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 1.5rem;
+  scroll-padding: 1rem;
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -241,6 +265,14 @@
   max-width: 72rem;
   margin-inline: auto;
   padding-bottom: 1.5rem;
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding-bottom: 1.5rem;
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding-bottom: 1.5rem;
 }
 .inbox-toolbar {
   display: flex;
@@ -263,8 +295,20 @@
   flex-wrap: wrap;
   gap: 0.75rem;
   margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
 }
 .inbox-toolbar > :first-child {
+  margin-right: auto;
+  margin-right: auto;
   margin-right: auto;
   margin-right: auto;
   margin-right: auto;
@@ -295,9 +339,21 @@
   gap: 1.25rem;
   border-bottom: 1px solid var(--border);
   margin-bottom: 1.5rem;
+  overflow-x: auto;
+  flex-shrink: 0;
+  display: flex;
+  gap: 1.25rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 1.5rem;
+  overflow-x: auto;
+  flex-shrink: 0;
+  display: flex;
+  gap: 1.25rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 1.5rem;
   padding-block: 0.25rem;
 }
-.inbox-tabs button { background: transparent; border-width: 0 0 2px; border-radius: 0; padding: .25rem; background: transparent; border-width: 0 0 2px; border-radius: 0; padding: .25rem; background: transparent; border-width: 0 0 2px; border-radius: 0; padding: .25rem;
+.inbox-tabs button { background: transparent; border-width: 0 0 2px; border-radius: 0; padding: .25rem; background: transparent; border-width: 0 0 2px; border-radius: 0; padding: .25rem; background: transparent; border-width: 0 0 2px; border-radius: 0; padding: .25rem; background: transparent; border-width: 0 0 2px; border-radius: 0; padding: .25rem; background: transparent; border-width: 0 0 2px; border-radius: 0; padding: .25rem;
   flex: 0 0 auto;
   white-space: nowrap;
   min-height: 2.75rem;
@@ -313,6 +369,10 @@
   border-bottom-color: var(--primary);
   color: var(--foreground);
   border-bottom-color: var(--primary);
+  color: var(--foreground);
+  border-bottom-color: var(--primary);
+  color: var(--foreground);
+  border-bottom-color: var(--primary);
   font-weight: 600;
 }
 .inbox-tabs button:hover {
@@ -320,8 +380,18 @@
   color: var(--foreground);
   color: var(--foreground);
   color: var(--foreground);
+  color: var(--foreground);
+  color: var(--foreground);
 }
 .inbox-panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  overflow: clip;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  overflow: clip;
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 0.75rem;
@@ -352,14 +422,32 @@
   list-style: none;
   margin: 0;
   padding: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 .inbox-list > li + li {
   border-top: 1px solid var(--border);
   border-top: 1px solid var(--border);
   border-top: 1px solid var(--border);
   border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border);
 }
 .inbox-list-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -390,8 +478,16 @@
   min-width: 10rem;
   flex: 1;
   min-width: 10rem;
+  flex: 1;
+  min-width: 10rem;
+  flex: 1;
+  min-width: 10rem;
 }
 .inbox-list-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  overflow-wrap: anywhere;
   font-weight: 600;
   overflow-wrap: anywhere;
   font-weight: 600;
@@ -404,10 +500,28 @@
 .inbox-caption { color: var(--muted-foreground);
   font-size: 0.8125rem; color: var(--muted-foreground);
   font-size: 0.8125rem; color: var(--muted-foreground);
+  font-size: 0.8125rem; color: var(--muted-foreground);
+  font-size: 0.8125rem; color: var(--muted-foreground);
   font-size: 0.8125rem;
   color: var(--muted-foreground);
   font-size: 0.875rem; }
 .inbox-badge { display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.375rem;
+  background: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap; display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.375rem;
+  background: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap; display: inline-flex;
   align-items: center;
   gap: 0.375rem;
   padding: 0.125rem 0.5rem;
@@ -444,10 +558,28 @@
 .inbox-badge[data-state='active'] { color: var(--primary);
   background: color-mix(in srgb, var(--primary) 10%, transparent); color: var(--primary);
   background: color-mix(in srgb, var(--primary) 10%, transparent); color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, transparent); color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, transparent); color: var(--primary);
   background: color-mix(in srgb, var(--primary) 10%, transparent);
   color: var(--primary);
   background: color-mix(in srgb, var(--primary) 10%, transparent); }
 .inbox-search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: min(100%, 22rem);
+  border: 1px solid var(--input);
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--background);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: min(100%, 22rem);
+  border: 1px solid var(--input);
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--background);
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -498,8 +630,20 @@
   min-width: 0;
   background: transparent;
   outline: none;
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  outline: none;
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  outline: none;
 }
 .inbox-search:focus-within {
+  outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
+  outline-offset: 2px;
+  outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
+  outline-offset: 2px;
   outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
   outline-offset: 2px;
   outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
@@ -518,8 +662,16 @@
   margin-inline: auto;
   max-width: 56rem;
   margin-inline: auto;
+  max-width: 56rem;
+  margin-inline: auto;
+  max-width: 56rem;
+  margin-inline: auto;
 }
 .inbox-form-section {
+  padding-block: 1.5rem;
+  border-top: 1px solid var(--border);
+  padding-block: 1.5rem;
+  border-top: 1px solid var(--border);
   padding-block: 1.5rem;
   border-top: 1px solid var(--border);
   padding-block: 1.5rem;
@@ -538,8 +690,16 @@
   padding-top: 0;
   border-top: 0;
   padding-top: 0;
+  border-top: 0;
+  padding-top: 0;
+  border-top: 0;
+  padding-top: 0;
 }
 .inbox-form-section h2 {
+  font-size: 1rem;
+  font-weight: 600;
+  font-size: 1rem;
+  font-weight: 600;
   font-size: 1rem;
   font-weight: 600;
   font-size: 1rem;
@@ -558,10 +718,22 @@
   font-size: 1rem;
   font-weight: 600;
   font-size: 1rem;
+  font-weight: 600;
+  font-size: 1rem;
+  font-weight: 600;
+  font-size: 1rem;
   line-height: 1.5;
   font-weight: 600;
 }
 .inbox-form-section > p {
+  margin-top: 0.25rem;
+  margin-bottom: 1rem;
+  color: var(--muted-foreground);
+  max-width: 65ch;
+  margin-top: 0.25rem;
+  margin-bottom: 1rem;
+  color: var(--muted-foreground);
+  max-width: 65ch;
   margin-top: 0.25rem;
   margin-bottom: 1rem;
   color: var(--muted-foreground);
@@ -592,8 +764,22 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
 }
 .inbox-label { display: grid;
+  align-content: start;
+  gap: 0.375rem;
+  font-weight: 500;
+  font-size: 0.8125rem; display: grid;
+  align-content: start;
+  gap: 0.375rem;
+  font-weight: 500;
+  font-size: 0.8125rem; display: grid;
   align-content: start;
   gap: 0.375rem;
   font-weight: 500;
@@ -612,6 +798,28 @@
   font-weight: 500;
   font-size: 0.875rem; }
 .inbox-control {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.5rem;
+  border: 1px solid var(--input);
+  border-radius: 0.5rem;
+  background: var(--background);
+  color: var(--foreground);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.5rem;
+  border: 1px solid var(--input);
+  border-radius: 0.5rem;
+  background: var(--background);
+  color: var(--foreground);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 400;
   display: block;
   width: 100%;
   min-width: 0;
@@ -699,6 +907,28 @@
   min-height: 2.5rem;
   border: 1px solid var(--input);
   border-radius: 0.5rem;
+  background: var(--background);
+  color: var(--foreground);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.5rem;
+  border: 1px solid var(--input);
+  border-radius: 0.5rem;
+  background: var(--background);
+  color: var(--foreground);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.5rem;
+  border: 1px solid var(--input);
+  border-radius: 0.5rem;
   background: color-mix(in srgb, var(--muted) 35%, transparent);
   color: var(--foreground);
   padding: 0.5rem 0.75rem;
@@ -708,6 +938,28 @@
   color-scheme: inherit;
 }
 .inbox-label > select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.5rem;
+  border: 1px solid var(--input);
+  border-radius: 0.5rem;
+  background: var(--background);
+  color: var(--foreground);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.5rem;
+  border: 1px solid var(--input);
+  border-radius: 0.5rem;
+  background: var(--background);
+  color: var(--foreground);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 400;
   display: block;
   width: 100%;
   min-width: 0;
@@ -758,6 +1010,8 @@
 .inbox-label > textarea { min-height: 5.5rem;
   resize: vertical; min-height: 5.5rem;
   resize: vertical; min-height: 5.5rem;
+  resize: vertical; min-height: 5.5rem;
+  resize: vertical; min-height: 5.5rem;
   resize: vertical;
   display: block;
   width: 100%;
@@ -783,8 +1037,16 @@
   outline-offset: 2px;
   outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
   outline-offset: 2px;
+  outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
+  outline-offset: 2px;
+  outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
+  outline-offset: 2px;
 }
 .inbox-label > input:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
+  outline-offset: 2px;
+  outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
+  outline-offset: 2px;
   outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
   outline-offset: 2px;
   outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
@@ -803,8 +1065,16 @@
   outline-offset: 2px;
   outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
   outline-offset: 2px;
+  outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
+  outline-offset: 2px;
+  outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
+  outline-offset: 2px;
 }
 .inbox-label > textarea:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
+  outline-offset: 2px;
+  outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
+  outline-offset: 2px;
   outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
   outline-offset: 2px;
   outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
@@ -823,8 +1093,16 @@
   outline-offset: 2px;
   outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
   outline-offset: 2px;
+  outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
+  outline-offset: 2px;
+  outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
+  outline-offset: 2px;
 }
 .inbox-ui summary:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
+  outline-offset: 2px;
+  outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
+  outline-offset: 2px;
   outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
   outline-offset: 2px;
   outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
@@ -837,10 +1115,14 @@
 .inbox-ui input:disabled { opacity: 0.6;
   cursor: not-allowed; opacity: 0.6;
   cursor: not-allowed; opacity: 0.6;
+  cursor: not-allowed; opacity: 0.6;
+  cursor: not-allowed; opacity: 0.6;
   cursor: not-allowed;
   opacity: 0.6;
   cursor: not-allowed; }
 .inbox-ui select:disabled { opacity: 0.6;
+  cursor: not-allowed; opacity: 0.6;
+  cursor: not-allowed; opacity: 0.6;
   cursor: not-allowed; opacity: 0.6;
   cursor: not-allowed; opacity: 0.6;
   cursor: not-allowed;
@@ -849,10 +1131,20 @@
 .inbox-ui textarea:disabled { opacity: 0.6;
   cursor: not-allowed; opacity: 0.6;
   cursor: not-allowed; opacity: 0.6;
+  cursor: not-allowed; opacity: 0.6;
+  cursor: not-allowed; opacity: 0.6;
   cursor: not-allowed;
   opacity: 0.6;
   cursor: not-allowed; }
 .inbox-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.875rem;
   display: flex;
   align-items: flex-start;
   gap: 0.5rem;
@@ -883,8 +1175,24 @@
   margin-top: 0.25rem;
   flex-shrink: 0;
   accent-color: var(--primary);
+  margin-top: 0.25rem;
+  flex-shrink: 0;
+  accent-color: var(--primary);
+  margin-top: 0.25rem;
+  flex-shrink: 0;
+  accent-color: var(--primary);
 }
 .inbox-action-row {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--border);
   display: grid;
   grid-template-columns: 2rem minmax(0, 1fr) auto;
   gap: 0.75rem;
@@ -943,8 +1251,32 @@
   color: var(--muted-foreground);
   font-size: 0.75rem;
   margin-top: 0.25rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  margin-top: 0.25rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  margin-top: 0.25rem;
 }
 .inbox-action-controls {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.125rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.125rem;
   display: flex;
   align-items: flex-start;
   gap: 0.125rem;
@@ -967,8 +1299,24 @@
   height: 2rem;
   width: 2rem;
   height: 2rem;
+  width: 2rem;
+  height: 2rem;
+  width: 2rem;
+  height: 2rem;
 }
 .inbox-form-footer {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-block: 1rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-block: 1rem;
+  border-top: 1px solid var(--border);
   display: flex;
   gap: 0.5rem;
   flex-wrap: wrap;
@@ -1023,8 +1371,26 @@
   border-radius: 0.5rem;
   padding: 0.875rem 1rem;
   margin-bottom: 1.25rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  background: color-mix(in srgb, var(--muted) 50%, transparent);
+  border-radius: 0.5rem;
+  padding: 0.875rem 1rem;
+  margin-bottom: 1.25rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  background: color-mix(in srgb, var(--muted) 50%, transparent);
+  border-radius: 0.5rem;
+  padding: 0.875rem 1rem;
+  margin-bottom: 1.25rem;
 }
 .inbox-notice svg {
+  flex-shrink: 0;
+  margin-top: 0.125rem;
+  flex-shrink: 0;
+  margin-top: 0.125rem;
   flex-shrink: 0;
   margin-top: 0.125rem;
   flex-shrink: 0;
@@ -1043,8 +1409,16 @@
   text-align: center;
   padding: 2.5rem 1.5rem;
   text-align: center;
+  padding: 2.5rem 1.5rem;
+  text-align: center;
+  padding: 2.5rem 1.5rem;
+  text-align: center;
 }
 .inbox-empty svg {
+  margin: 0 auto 1rem;
+  color: var(--muted-foreground);
+  margin: 0 auto 1rem;
+  color: var(--muted-foreground);
   margin: 0 auto 1rem;
   color: var(--muted-foreground);
   margin: 0 auto 1rem;
@@ -1063,8 +1437,16 @@
   margin-bottom: 0.375rem;
   font-weight: 600;
   margin-bottom: 0.375rem;
+  font-weight: 600;
+  margin-bottom: 0.375rem;
+  font-weight: 600;
+  margin-bottom: 0.375rem;
 }
 .inbox-empty h3 {
+  font-weight: 600;
+  margin-bottom: 0.375rem;
+  font-weight: 600;
+  margin-bottom: 0.375rem;
   font-weight: 600;
   margin-bottom: 0.375rem;
   font-weight: 600;
@@ -1087,14 +1469,28 @@
   max-width: 50ch;
   margin: 0 auto 1rem;
   color: var(--muted-foreground);
+  max-width: 50ch;
+  margin: 0 auto 1rem;
+  color: var(--muted-foreground);
+  max-width: 50ch;
+  margin: 0 auto 1rem;
+  color: var(--muted-foreground);
 }
 .inbox-table-wrap {
   overflow-x: auto;
   overflow-x: auto;
   overflow-x: auto;
   overflow-x: auto;
+  overflow-x: auto;
+  overflow-x: auto;
 }
 .inbox-table {
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
   width: 100%;
   text-align: left;
   border-collapse: collapse;
@@ -1133,8 +1529,26 @@
   font-weight: 500;
   font-size: 0.75rem;
   white-space: nowrap;
+  background: color-mix(in srgb, var(--muted) 50%, transparent);
+  padding: 0.75rem 1rem;
+  color: var(--muted-foreground);
+  font-weight: 500;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--muted) 50%, transparent);
+  padding: 0.75rem 1rem;
+  color: var(--muted-foreground);
+  font-weight: 500;
+  font-size: 0.75rem;
+  white-space: nowrap;
 }
 .inbox-table td {
+  border-top: 1px solid var(--border);
+  padding: 0.875rem 1rem;
+  vertical-align: middle;
+  border-top: 1px solid var(--border);
+  padding: 0.875rem 1rem;
+  vertical-align: middle;
   border-top: 1px solid var(--border);
   padding: 0.875rem 1rem;
   vertical-align: middle;
@@ -1153,8 +1567,12 @@
   background: color-mix(in srgb, var(--muted) 25%, transparent);
   background: color-mix(in srgb, var(--muted) 25%, transparent);
   background: color-mix(in srgb, var(--muted) 25%, transparent);
+  background: color-mix(in srgb, var(--muted) 25%, transparent);
+  background: color-mix(in srgb, var(--muted) 25%, transparent);
 }
 .inbox-subsection {
+  padding: 1.25rem;
+  padding: 1.25rem;
   padding: 1.25rem;
   padding: 1.25rem;
   padding: 1.25rem;
@@ -1165,20 +1583,22 @@
   border-top: 1px solid var(--border);
   border-top: 1px solid var(--border);
   border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border);
 }
-.inbox-case-toolbar { padding: 0.625rem 0.75rem; padding: 0.625rem 0.75rem; padding: 0.625rem 0.75rem;
+.inbox-case-toolbar { padding: 0.625rem 0.75rem; padding: 0.625rem 0.75rem; padding: 0.625rem 0.75rem; padding: 0.625rem 0.75rem; padding: 0.625rem 0.75rem;
   padding: 0.625rem 1rem;
   border-bottom: 1px solid var(--border);
   background: var(--card);
   flex-shrink: 0;
   position: relative;
   padding-right: 2.75rem; }
-.inbox-case-controls { gap: 0.375rem; gap: 0.375rem; gap: 0.375rem;
+.inbox-case-controls { gap: 0.375rem; gap: 0.375rem; gap: 0.375rem; gap: 0.375rem; gap: 0.375rem;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.5rem; }
-.inbox-case-select { padding: 0.375rem; padding: 0.375rem; padding: 0.375rem;
+.inbox-case-select { padding: 0.375rem; padding: 0.375rem; padding: 0.375rem; padding: 0.375rem; padding: 0.375rem;
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
@@ -1195,6 +1615,12 @@
   max-width: 12rem; min-width: 0;
   background: transparent;
   font-size: 0.8125rem;
+  max-width: 12rem; min-width: 0;
+  background: transparent;
+  font-size: 0.8125rem;
+  max-width: 12rem; min-width: 0;
+  background: transparent;
+  font-size: 0.8125rem;
   max-width: 12rem;
   min-width: 0;
   background: transparent;
@@ -1203,16 +1629,28 @@
 .inbox-case-select:focus-within { outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
   outline-offset: 2px; outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
   outline-offset: 2px; outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
+  outline-offset: 2px; outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
+  outline-offset: 2px; outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
   outline-offset: 2px;
   outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
   outline-offset: 2px; }
 .inbox-case-details { display: grid;
   gap: 1rem; display: grid;
   gap: 1rem; display: grid;
+  gap: 1rem; display: grid;
+  gap: 1rem; display: grid;
   gap: 1rem;
   display: grid;
   gap: 1rem; }
 .inbox-history summary { cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600; cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600; cursor: pointer;
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -1242,6 +1680,14 @@
   padding: 0;
   max-height: 20rem;
   overflow: auto;
+  list-style: none; margin-top: 0.75rem;
+  padding: 0;
+  max-height: 20rem;
+  overflow: auto;
+  list-style: none; margin-top: 0.75rem;
+  padding: 0;
+  max-height: 20rem;
+  overflow: auto;
   list-style: none;
   margin-top: 0.75rem;
   padding: 0;
@@ -1254,103 +1700,115 @@
   padding-block: 0.625rem;
   font-size: 0.8125rem; border-top: 1px solid var(--border);
   padding-block: 0.625rem;
+  font-size: 0.8125rem; border-top: 1px solid var(--border);
+  padding-block: 0.625rem;
+  font-size: 0.8125rem; border-top: 1px solid var(--border);
+  padding-block: 0.625rem;
   font-size: 0.8125rem;
   border-top: 1px solid var(--border);
   padding-block: 0.625rem;
   font-size: 0.8125rem; }
-.inbox-ui :is(h1,h2,h3,p,fieldset) { margin: 0; margin: 0; margin: 0; }
-.inbox-ui :is(h2,h3) { font-size: 1rem; font-size: 1rem; font-size: 1rem; }
-.inbox-ui .inbox-section-heading { font-size: 1rem; font-size: 1rem; font-size: 1rem; }
-.inbox-ui .inbox-list { list-style: none; padding: 0; list-style: none; padding: 0; list-style: none; padding: 0; }
-:where(.inbox-ui, .inbox-ui *).grid { display:grid; display:grid; display:grid; }
-:where(.inbox-ui, .inbox-ui *).block { display:block; display:block; display:block; }
-:where(.inbox-ui, .inbox-ui *).flex { display:flex; display:flex; display:flex; }
-:where(.inbox-ui, .inbox-ui *).items-center { align-items:center; align-items:center; align-items:center; }
-:where(.inbox-ui, .inbox-ui *).items-start { align-items:flex-start; align-items:flex-start; align-items:flex-start; }
-:where(.inbox-ui, .inbox-ui *).flex-wrap { flex-wrap:wrap; flex-wrap:wrap; flex-wrap:wrap; }
-:where(.inbox-ui, .inbox-ui *).flex-1 { flex:1 1 0%; flex:1 1 0%; flex:1 1 0%; }
-:where(.inbox-ui, .inbox-ui *).shrink-0 { flex-shrink:0; flex-shrink:0; flex-shrink:0; }
-:where(.inbox-ui, .inbox-ui *).min-w-0 { min-width:0; min-width:0; min-width:0; }
-:where(.inbox-ui, .inbox-ui *).font-medium { font-weight:500; font-weight:500; font-weight:500; }
-:where(.inbox-ui, .inbox-ui *).font-semibold { font-weight:600; font-weight:600; font-weight:600; }
-:where(.inbox-ui, .inbox-ui *).whitespace-pre-wrap { white-space:pre-wrap; white-space:pre-wrap; white-space:pre-wrap; }
-:where(.inbox-ui, .inbox-ui *).break-words { overflow-wrap:anywhere; overflow-wrap:anywhere; overflow-wrap:anywhere; }
-:where(.inbox-ui, .inbox-ui *).truncate { overflow:hidden;text-overflow:ellipsis;white-space:nowrap; overflow:hidden;text-overflow:ellipsis;white-space:nowrap; overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
-:where(.inbox-ui, .inbox-ui *).text-sm { font-size:.875rem; font-size:.875rem; font-size:.875rem; }
-:where(.inbox-ui, .inbox-ui *).text-xs { font-size:.75rem; font-size:.75rem; font-size:.75rem; }
-:where(.inbox-ui, .inbox-ui *).text-destructive { color:var(--danger); color:var(--danger); color:var(--danger); }
-:where(.inbox-ui, .inbox-ui *).overflow-auto { overflow:auto; overflow:auto; overflow:auto; }
-:where(.inbox-ui, .inbox-ui *).self-end { align-self:flex-end; align-self:flex-end; align-self:flex-end; }
-:where(.inbox-ui, .inbox-ui *).border-t { border-top:1px solid var(--border); border-top:1px solid var(--border); border-top:1px solid var(--border); }
-:where(.inbox-ui, .inbox-ui *).border-border { border-color:var(--border); border-color:var(--border); border-color:var(--border); }
-:where(.inbox-ui, .inbox-ui *).rounded-lg { border-radius:.5rem; border-radius:.5rem; border-radius:.5rem; }
-:where(.inbox-ui, .inbox-ui *).inbox-preview-surface { background:color-mix(in srgb,var(--muted) 60%,transparent); background:color-mix(in srgb,var(--muted) 60%,transparent); background:color-mix(in srgb,var(--muted) 60%,transparent); }
-:where(.inbox-ui, .inbox-ui *).min-w-40 { min-width:10rem; min-width:10rem; min-width:10rem; }
-:where(.inbox-ui, .inbox-ui *).max-h-28 { max-height:7rem; max-height:7rem; max-height:7rem; }
-:where(.inbox-ui, .inbox-ui *).gap-1 { gap:0.25rem; gap:0.25rem; gap:0.25rem; }
-:where(.inbox-ui, .inbox-ui *).mt-1 { margin-top:0.25rem; margin-top:0.25rem; margin-top:0.25rem; }
-:where(.inbox-ui, .inbox-ui *).mb-1 { margin-bottom:0.25rem; margin-bottom:0.25rem; margin-bottom:0.25rem; }
-:where(.inbox-ui, .inbox-ui *).mr-1 { margin-right:0.25rem; margin-right:0.25rem; margin-right:0.25rem; }
-:where(.inbox-ui, .inbox-ui *).my-1 { margin-top:0.25rem;margin-bottom:0.25rem; margin-top:0.25rem;margin-bottom:0.25rem; margin-top:0.25rem;margin-bottom:0.25rem; }
-:where(.inbox-ui, .inbox-ui *).p-1 { padding:0.25rem; padding:0.25rem; padding:0.25rem; }
-:where(.inbox-ui, .inbox-ui *).py-1 { padding-top:0.25rem;padding-bottom:0.25rem; padding-top:0.25rem;padding-bottom:0.25rem; padding-top:0.25rem;padding-bottom:0.25rem; }
-:where(.inbox-ui, .inbox-ui *).px-1 { padding-left:0.25rem;padding-right:0.25rem; padding-left:0.25rem;padding-right:0.25rem; padding-left:0.25rem;padding-right:0.25rem; }
-:where(.inbox-ui, .inbox-ui *).pt-1 { padding-top:0.25rem; padding-top:0.25rem; padding-top:0.25rem; }
-:where(.inbox-ui, .inbox-ui *).pb-1 { padding-bottom:0.25rem; padding-bottom:0.25rem; padding-bottom:0.25rem; }
-:where(.inbox-ui, .inbox-ui *).inbox-gap-small { gap:0.375rem; gap:0.375rem; gap:0.375rem; }
-:where(.inbox-ui, .inbox-ui *).inbox-icon-gap { margin-right:0.375rem; margin-right:0.375rem; margin-right:0.375rem; }
-:where(.inbox-ui, .inbox-ui *).gap-2 { gap:0.5rem; gap:0.5rem; gap:0.5rem; }
-:where(.inbox-ui, .inbox-ui *).mt-2 { margin-top:0.5rem; margin-top:0.5rem; margin-top:0.5rem; }
-:where(.inbox-ui, .inbox-ui *).mb-2 { margin-bottom:0.5rem; margin-bottom:0.5rem; margin-bottom:0.5rem; }
-:where(.inbox-ui, .inbox-ui *).mr-2 { margin-right:0.5rem; margin-right:0.5rem; margin-right:0.5rem; }
-:where(.inbox-ui, .inbox-ui *).my-2 { margin-top:0.5rem;margin-bottom:0.5rem; margin-top:0.5rem;margin-bottom:0.5rem; margin-top:0.5rem;margin-bottom:0.5rem; }
-:where(.inbox-ui, .inbox-ui *).p-2 { padding:0.5rem; padding:0.5rem; padding:0.5rem; }
-:where(.inbox-ui, .inbox-ui *).py-2 { padding-top:0.5rem;padding-bottom:0.5rem; padding-top:0.5rem;padding-bottom:0.5rem; padding-top:0.5rem;padding-bottom:0.5rem; }
-:where(.inbox-ui, .inbox-ui *).px-2 { padding-left:0.5rem;padding-right:0.5rem; padding-left:0.5rem;padding-right:0.5rem; padding-left:0.5rem;padding-right:0.5rem; }
-:where(.inbox-ui, .inbox-ui *).pt-2 { padding-top:0.5rem; padding-top:0.5rem; padding-top:0.5rem; }
-:where(.inbox-ui, .inbox-ui *).pb-2 { padding-bottom:0.5rem; padding-bottom:0.5rem; padding-bottom:0.5rem; }
-:where(.inbox-ui, .inbox-ui *).gap-3 { gap:0.75rem; gap:0.75rem; gap:0.75rem; }
-:where(.inbox-ui, .inbox-ui *).mt-3 { margin-top:0.75rem; margin-top:0.75rem; margin-top:0.75rem; }
-:where(.inbox-ui, .inbox-ui *).mb-3 { margin-bottom:0.75rem; margin-bottom:0.75rem; margin-bottom:0.75rem; }
-:where(.inbox-ui, .inbox-ui *).mr-3 { margin-right:0.75rem; margin-right:0.75rem; margin-right:0.75rem; }
-:where(.inbox-ui, .inbox-ui *).my-3 { margin-top:0.75rem;margin-bottom:0.75rem; margin-top:0.75rem;margin-bottom:0.75rem; margin-top:0.75rem;margin-bottom:0.75rem; }
-:where(.inbox-ui, .inbox-ui *).p-3 { padding:0.75rem; padding:0.75rem; padding:0.75rem; }
-:where(.inbox-ui, .inbox-ui *).py-3 { padding-top:0.75rem;padding-bottom:0.75rem; padding-top:0.75rem;padding-bottom:0.75rem; padding-top:0.75rem;padding-bottom:0.75rem; }
-:where(.inbox-ui, .inbox-ui *).px-3 { padding-left:0.75rem;padding-right:0.75rem; padding-left:0.75rem;padding-right:0.75rem; padding-left:0.75rem;padding-right:0.75rem; }
-:where(.inbox-ui, .inbox-ui *).pt-3 { padding-top:0.75rem; padding-top:0.75rem; padding-top:0.75rem; }
-:where(.inbox-ui, .inbox-ui *).pb-3 { padding-bottom:0.75rem; padding-bottom:0.75rem; padding-bottom:0.75rem; }
-:where(.inbox-ui, .inbox-ui *).gap-4 { gap:1rem; gap:1rem; gap:1rem; }
-:where(.inbox-ui, .inbox-ui *).mt-4 { margin-top:1rem; margin-top:1rem; margin-top:1rem; }
-:where(.inbox-ui, .inbox-ui *).mb-4 { margin-bottom:1rem; margin-bottom:1rem; margin-bottom:1rem; }
-:where(.inbox-ui, .inbox-ui *).mr-4 { margin-right:1rem; margin-right:1rem; margin-right:1rem; }
-:where(.inbox-ui, .inbox-ui *).my-4 { margin-top:1rem;margin-bottom:1rem; margin-top:1rem;margin-bottom:1rem; margin-top:1rem;margin-bottom:1rem; }
-:where(.inbox-ui, .inbox-ui *).p-4 { padding:1rem; padding:1rem; padding:1rem; }
-:where(.inbox-ui, .inbox-ui *).py-4 { padding-top:1rem;padding-bottom:1rem; padding-top:1rem;padding-bottom:1rem; padding-top:1rem;padding-bottom:1rem; }
-:where(.inbox-ui, .inbox-ui *).px-4 { padding-left:1rem;padding-right:1rem; padding-left:1rem;padding-right:1rem; padding-left:1rem;padding-right:1rem; }
-:where(.inbox-ui, .inbox-ui *).pt-4 { padding-top:1rem; padding-top:1rem; padding-top:1rem; }
-:where(.inbox-ui, .inbox-ui *).pb-4 { padding-bottom:1rem; padding-bottom:1rem; padding-bottom:1rem; }
-:where(.inbox-ui, .inbox-ui *).gap-6 { gap:1.5rem; gap:1.5rem; gap:1.5rem; }
-:where(.inbox-ui, .inbox-ui *).mt-6 { margin-top:1.5rem; margin-top:1.5rem; margin-top:1.5rem; }
-:where(.inbox-ui, .inbox-ui *).mb-6 { margin-bottom:1.5rem; margin-bottom:1.5rem; margin-bottom:1.5rem; }
-:where(.inbox-ui, .inbox-ui *).mr-6 { margin-right:1.5rem; margin-right:1.5rem; margin-right:1.5rem; }
-:where(.inbox-ui, .inbox-ui *).my-6 { margin-top:1.5rem;margin-bottom:1.5rem; margin-top:1.5rem;margin-bottom:1.5rem; margin-top:1.5rem;margin-bottom:1.5rem; }
-:where(.inbox-ui, .inbox-ui *).p-6 { padding:1.5rem; padding:1.5rem; padding:1.5rem; }
-:where(.inbox-ui, .inbox-ui *).py-6 { padding-top:1.5rem;padding-bottom:1.5rem; padding-top:1.5rem;padding-bottom:1.5rem; padding-top:1.5rem;padding-bottom:1.5rem; }
-:where(.inbox-ui, .inbox-ui *).px-6 { padding-left:1.5rem;padding-right:1.5rem; padding-left:1.5rem;padding-right:1.5rem; padding-left:1.5rem;padding-right:1.5rem; }
-:where(.inbox-ui, .inbox-ui *).pt-6 { padding-top:1.5rem; padding-top:1.5rem; padding-top:1.5rem; }
-:where(.inbox-ui, .inbox-ui *).pb-6 { padding-bottom:1.5rem; padding-bottom:1.5rem; padding-bottom:1.5rem; }
-:where(.inbox-ui, .inbox-ui *).inbox-icon-height-small { height:0.875rem; height:0.875rem; height:0.875rem; }
-:where(.inbox-ui, .inbox-ui *).inbox-icon-width-small { width:0.875rem; width:0.875rem; width:0.875rem; }
-:where(.inbox-ui, .inbox-ui *).h-4 { height:1rem; height:1rem; height:1rem; }
-:where(.inbox-ui, .inbox-ui *).w-4 { width:1rem; width:1rem; width:1rem; }
-:where(.inbox-ui, .inbox-ui *).h-5 { height:1.25rem; height:1.25rem; height:1.25rem; }
-:where(.inbox-ui, .inbox-ui *).w-5 { width:1.25rem; width:1.25rem; width:1.25rem; }
-:where(.inbox-ui, .inbox-ui *).h-6 { height:1.5rem; height:1.5rem; height:1.5rem; }
-:where(.inbox-ui, .inbox-ui *).w-6 { width:1.5rem; width:1.5rem; width:1.5rem; }
-:where(.inbox-ui, .inbox-ui *).h-8 { height:2rem; height:2rem; height:2rem; }
-:where(.inbox-ui, .inbox-ui *).w-8 { width:2rem; width:2rem; width:2rem; }
-:where(.inbox-ui, .inbox-ui *).ml-auto { margin-left:auto; margin-left:auto; margin-left:auto; }
+.inbox-ui :is(h1,h2,h3,p,fieldset) { margin: 0; margin: 0; margin: 0; margin: 0; margin: 0; }
+.inbox-ui :is(h2,h3) { font-size: 1rem; font-size: 1rem; font-size: 1rem; font-size: 1rem; font-size: 1rem; }
+.inbox-ui .inbox-section-heading { font-size: 1rem; font-size: 1rem; font-size: 1rem; font-size: 1rem; font-size: 1rem; }
+.inbox-ui .inbox-list { list-style: none; padding: 0; list-style: none; padding: 0; list-style: none; padding: 0; list-style: none; padding: 0; list-style: none; padding: 0; }
+:where(.inbox-ui, .inbox-ui *).grid { display:grid; display:grid; display:grid; display:grid; display:grid; }
+:where(.inbox-ui, .inbox-ui *).block { display:block; display:block; display:block; display:block; display:block; }
+:where(.inbox-ui, .inbox-ui *).flex { display:flex; display:flex; display:flex; display:flex; display:flex; }
+:where(.inbox-ui, .inbox-ui *).items-center { align-items:center; align-items:center; align-items:center; align-items:center; align-items:center; }
+:where(.inbox-ui, .inbox-ui *).items-start { align-items:flex-start; align-items:flex-start; align-items:flex-start; align-items:flex-start; align-items:flex-start; }
+:where(.inbox-ui, .inbox-ui *).flex-wrap { flex-wrap:wrap; flex-wrap:wrap; flex-wrap:wrap; flex-wrap:wrap; flex-wrap:wrap; }
+:where(.inbox-ui, .inbox-ui *).flex-1 { flex:1 1 0%; flex:1 1 0%; flex:1 1 0%; flex:1 1 0%; flex:1 1 0%; }
+:where(.inbox-ui, .inbox-ui *).shrink-0 { flex-shrink:0; flex-shrink:0; flex-shrink:0; flex-shrink:0; flex-shrink:0; }
+:where(.inbox-ui, .inbox-ui *).min-w-0 { min-width:0; min-width:0; min-width:0; min-width:0; min-width:0; }
+:where(.inbox-ui, .inbox-ui *).font-medium { font-weight:500; font-weight:500; font-weight:500; font-weight:500; font-weight:500; }
+:where(.inbox-ui, .inbox-ui *).font-semibold { font-weight:600; font-weight:600; font-weight:600; font-weight:600; font-weight:600; }
+:where(.inbox-ui, .inbox-ui *).whitespace-pre-wrap { white-space:pre-wrap; white-space:pre-wrap; white-space:pre-wrap; white-space:pre-wrap; white-space:pre-wrap; }
+:where(.inbox-ui, .inbox-ui *).break-words { overflow-wrap:anywhere; overflow-wrap:anywhere; overflow-wrap:anywhere; overflow-wrap:anywhere; overflow-wrap:anywhere; }
+:where(.inbox-ui, .inbox-ui *).truncate { overflow:hidden;text-overflow:ellipsis;white-space:nowrap; overflow:hidden;text-overflow:ellipsis;white-space:nowrap; overflow:hidden;text-overflow:ellipsis;white-space:nowrap; overflow:hidden;text-overflow:ellipsis;white-space:nowrap; overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+:where(.inbox-ui, .inbox-ui *).text-sm { font-size:.875rem; font-size:.875rem; font-size:.875rem; font-size:.875rem; font-size:.875rem; }
+:where(.inbox-ui, .inbox-ui *).text-xs { font-size:.75rem; font-size:.75rem; font-size:.75rem; font-size:.75rem; font-size:.75rem; }
+:where(.inbox-ui, .inbox-ui *).text-destructive { color:var(--danger); color:var(--danger); color:var(--danger); color:var(--danger); color:var(--danger); }
+:where(.inbox-ui, .inbox-ui *).overflow-auto { overflow:auto; overflow:auto; overflow:auto; overflow:auto; overflow:auto; }
+:where(.inbox-ui, .inbox-ui *).self-end { align-self:flex-end; align-self:flex-end; align-self:flex-end; align-self:flex-end; align-self:flex-end; }
+:where(.inbox-ui, .inbox-ui *).border-t { border-top:1px solid var(--border); border-top:1px solid var(--border); border-top:1px solid var(--border); border-top:1px solid var(--border); border-top:1px solid var(--border); }
+:where(.inbox-ui, .inbox-ui *).border-border { border-color:var(--border); border-color:var(--border); border-color:var(--border); border-color:var(--border); border-color:var(--border); }
+:where(.inbox-ui, .inbox-ui *).rounded-lg { border-radius:.5rem; border-radius:.5rem; border-radius:.5rem; border-radius:.5rem; border-radius:.5rem; }
+:where(.inbox-ui, .inbox-ui *).inbox-preview-surface { background:color-mix(in srgb,var(--muted) 60%,transparent); background:color-mix(in srgb,var(--muted) 60%,transparent); background:color-mix(in srgb,var(--muted) 60%,transparent); background:color-mix(in srgb,var(--muted) 60%,transparent); background:color-mix(in srgb,var(--muted) 60%,transparent); }
+:where(.inbox-ui, .inbox-ui *).min-w-40 { min-width:10rem; min-width:10rem; min-width:10rem; min-width:10rem; min-width:10rem; }
+:where(.inbox-ui, .inbox-ui *).max-h-28 { max-height:7rem; max-height:7rem; max-height:7rem; max-height:7rem; max-height:7rem; }
+:where(.inbox-ui, .inbox-ui *).gap-1 { gap:0.25rem; gap:0.25rem; gap:0.25rem; gap:0.25rem; gap:0.25rem; }
+:where(.inbox-ui, .inbox-ui *).mt-1 { margin-top:0.25rem; margin-top:0.25rem; margin-top:0.25rem; margin-top:0.25rem; margin-top:0.25rem; }
+:where(.inbox-ui, .inbox-ui *).mb-1 { margin-bottom:0.25rem; margin-bottom:0.25rem; margin-bottom:0.25rem; margin-bottom:0.25rem; margin-bottom:0.25rem; }
+:where(.inbox-ui, .inbox-ui *).mr-1 { margin-right:0.25rem; margin-right:0.25rem; margin-right:0.25rem; margin-right:0.25rem; margin-right:0.25rem; }
+:where(.inbox-ui, .inbox-ui *).my-1 { margin-top:0.25rem;margin-bottom:0.25rem; margin-top:0.25rem;margin-bottom:0.25rem; margin-top:0.25rem;margin-bottom:0.25rem; margin-top:0.25rem;margin-bottom:0.25rem; margin-top:0.25rem;margin-bottom:0.25rem; }
+:where(.inbox-ui, .inbox-ui *).p-1 { padding:0.25rem; padding:0.25rem; padding:0.25rem; padding:0.25rem; padding:0.25rem; }
+:where(.inbox-ui, .inbox-ui *).py-1 { padding-top:0.25rem;padding-bottom:0.25rem; padding-top:0.25rem;padding-bottom:0.25rem; padding-top:0.25rem;padding-bottom:0.25rem; padding-top:0.25rem;padding-bottom:0.25rem; padding-top:0.25rem;padding-bottom:0.25rem; }
+:where(.inbox-ui, .inbox-ui *).px-1 { padding-left:0.25rem;padding-right:0.25rem; padding-left:0.25rem;padding-right:0.25rem; padding-left:0.25rem;padding-right:0.25rem; padding-left:0.25rem;padding-right:0.25rem; padding-left:0.25rem;padding-right:0.25rem; }
+:where(.inbox-ui, .inbox-ui *).pt-1 { padding-top:0.25rem; padding-top:0.25rem; padding-top:0.25rem; padding-top:0.25rem; padding-top:0.25rem; }
+:where(.inbox-ui, .inbox-ui *).pb-1 { padding-bottom:0.25rem; padding-bottom:0.25rem; padding-bottom:0.25rem; padding-bottom:0.25rem; padding-bottom:0.25rem; }
+:where(.inbox-ui, .inbox-ui *).inbox-gap-small { gap:0.375rem; gap:0.375rem; gap:0.375rem; gap:0.375rem; gap:0.375rem; }
+:where(.inbox-ui, .inbox-ui *).inbox-icon-gap { margin-right:0.375rem; margin-right:0.375rem; margin-right:0.375rem; margin-right:0.375rem; margin-right:0.375rem; }
+:where(.inbox-ui, .inbox-ui *).gap-2 { gap:0.5rem; gap:0.5rem; gap:0.5rem; gap:0.5rem; gap:0.5rem; }
+:where(.inbox-ui, .inbox-ui *).mt-2 { margin-top:0.5rem; margin-top:0.5rem; margin-top:0.5rem; margin-top:0.5rem; margin-top:0.5rem; }
+:where(.inbox-ui, .inbox-ui *).mb-2 { margin-bottom:0.5rem; margin-bottom:0.5rem; margin-bottom:0.5rem; margin-bottom:0.5rem; margin-bottom:0.5rem; }
+:where(.inbox-ui, .inbox-ui *).mr-2 { margin-right:0.5rem; margin-right:0.5rem; margin-right:0.5rem; margin-right:0.5rem; margin-right:0.5rem; }
+:where(.inbox-ui, .inbox-ui *).my-2 { margin-top:0.5rem;margin-bottom:0.5rem; margin-top:0.5rem;margin-bottom:0.5rem; margin-top:0.5rem;margin-bottom:0.5rem; margin-top:0.5rem;margin-bottom:0.5rem; margin-top:0.5rem;margin-bottom:0.5rem; }
+:where(.inbox-ui, .inbox-ui *).p-2 { padding:0.5rem; padding:0.5rem; padding:0.5rem; padding:0.5rem; padding:0.5rem; }
+:where(.inbox-ui, .inbox-ui *).py-2 { padding-top:0.5rem;padding-bottom:0.5rem; padding-top:0.5rem;padding-bottom:0.5rem; padding-top:0.5rem;padding-bottom:0.5rem; padding-top:0.5rem;padding-bottom:0.5rem; padding-top:0.5rem;padding-bottom:0.5rem; }
+:where(.inbox-ui, .inbox-ui *).px-2 { padding-left:0.5rem;padding-right:0.5rem; padding-left:0.5rem;padding-right:0.5rem; padding-left:0.5rem;padding-right:0.5rem; padding-left:0.5rem;padding-right:0.5rem; padding-left:0.5rem;padding-right:0.5rem; }
+:where(.inbox-ui, .inbox-ui *).pt-2 { padding-top:0.5rem; padding-top:0.5rem; padding-top:0.5rem; padding-top:0.5rem; padding-top:0.5rem; }
+:where(.inbox-ui, .inbox-ui *).pb-2 { padding-bottom:0.5rem; padding-bottom:0.5rem; padding-bottom:0.5rem; padding-bottom:0.5rem; padding-bottom:0.5rem; }
+:where(.inbox-ui, .inbox-ui *).gap-3 { gap:0.75rem; gap:0.75rem; gap:0.75rem; gap:0.75rem; gap:0.75rem; }
+:where(.inbox-ui, .inbox-ui *).mt-3 { margin-top:0.75rem; margin-top:0.75rem; margin-top:0.75rem; margin-top:0.75rem; margin-top:0.75rem; }
+:where(.inbox-ui, .inbox-ui *).mb-3 { margin-bottom:0.75rem; margin-bottom:0.75rem; margin-bottom:0.75rem; margin-bottom:0.75rem; margin-bottom:0.75rem; }
+:where(.inbox-ui, .inbox-ui *).mr-3 { margin-right:0.75rem; margin-right:0.75rem; margin-right:0.75rem; margin-right:0.75rem; margin-right:0.75rem; }
+:where(.inbox-ui, .inbox-ui *).my-3 { margin-top:0.75rem;margin-bottom:0.75rem; margin-top:0.75rem;margin-bottom:0.75rem; margin-top:0.75rem;margin-bottom:0.75rem; margin-top:0.75rem;margin-bottom:0.75rem; margin-top:0.75rem;margin-bottom:0.75rem; }
+:where(.inbox-ui, .inbox-ui *).p-3 { padding:0.75rem; padding:0.75rem; padding:0.75rem; padding:0.75rem; padding:0.75rem; }
+:where(.inbox-ui, .inbox-ui *).py-3 { padding-top:0.75rem;padding-bottom:0.75rem; padding-top:0.75rem;padding-bottom:0.75rem; padding-top:0.75rem;padding-bottom:0.75rem; padding-top:0.75rem;padding-bottom:0.75rem; padding-top:0.75rem;padding-bottom:0.75rem; }
+:where(.inbox-ui, .inbox-ui *).px-3 { padding-left:0.75rem;padding-right:0.75rem; padding-left:0.75rem;padding-right:0.75rem; padding-left:0.75rem;padding-right:0.75rem; padding-left:0.75rem;padding-right:0.75rem; padding-left:0.75rem;padding-right:0.75rem; }
+:where(.inbox-ui, .inbox-ui *).pt-3 { padding-top:0.75rem; padding-top:0.75rem; padding-top:0.75rem; padding-top:0.75rem; padding-top:0.75rem; }
+:where(.inbox-ui, .inbox-ui *).pb-3 { padding-bottom:0.75rem; padding-bottom:0.75rem; padding-bottom:0.75rem; padding-bottom:0.75rem; padding-bottom:0.75rem; }
+:where(.inbox-ui, .inbox-ui *).gap-4 { gap:1rem; gap:1rem; gap:1rem; gap:1rem; gap:1rem; }
+:where(.inbox-ui, .inbox-ui *).mt-4 { margin-top:1rem; margin-top:1rem; margin-top:1rem; margin-top:1rem; margin-top:1rem; }
+:where(.inbox-ui, .inbox-ui *).mb-4 { margin-bottom:1rem; margin-bottom:1rem; margin-bottom:1rem; margin-bottom:1rem; margin-bottom:1rem; }
+:where(.inbox-ui, .inbox-ui *).mr-4 { margin-right:1rem; margin-right:1rem; margin-right:1rem; margin-right:1rem; margin-right:1rem; }
+:where(.inbox-ui, .inbox-ui *).my-4 { margin-top:1rem;margin-bottom:1rem; margin-top:1rem;margin-bottom:1rem; margin-top:1rem;margin-bottom:1rem; margin-top:1rem;margin-bottom:1rem; margin-top:1rem;margin-bottom:1rem; }
+:where(.inbox-ui, .inbox-ui *).p-4 { padding:1rem; padding:1rem; padding:1rem; padding:1rem; padding:1rem; }
+:where(.inbox-ui, .inbox-ui *).py-4 { padding-top:1rem;padding-bottom:1rem; padding-top:1rem;padding-bottom:1rem; padding-top:1rem;padding-bottom:1rem; padding-top:1rem;padding-bottom:1rem; padding-top:1rem;padding-bottom:1rem; }
+:where(.inbox-ui, .inbox-ui *).px-4 { padding-left:1rem;padding-right:1rem; padding-left:1rem;padding-right:1rem; padding-left:1rem;padding-right:1rem; padding-left:1rem;padding-right:1rem; padding-left:1rem;padding-right:1rem; }
+:where(.inbox-ui, .inbox-ui *).pt-4 { padding-top:1rem; padding-top:1rem; padding-top:1rem; padding-top:1rem; padding-top:1rem; }
+:where(.inbox-ui, .inbox-ui *).pb-4 { padding-bottom:1rem; padding-bottom:1rem; padding-bottom:1rem; padding-bottom:1rem; padding-bottom:1rem; }
+:where(.inbox-ui, .inbox-ui *).gap-6 { gap:1.5rem; gap:1.5rem; gap:1.5rem; gap:1.5rem; gap:1.5rem; }
+:where(.inbox-ui, .inbox-ui *).mt-6 { margin-top:1.5rem; margin-top:1.5rem; margin-top:1.5rem; margin-top:1.5rem; margin-top:1.5rem; }
+:where(.inbox-ui, .inbox-ui *).mb-6 { margin-bottom:1.5rem; margin-bottom:1.5rem; margin-bottom:1.5rem; margin-bottom:1.5rem; margin-bottom:1.5rem; }
+:where(.inbox-ui, .inbox-ui *).mr-6 { margin-right:1.5rem; margin-right:1.5rem; margin-right:1.5rem; margin-right:1.5rem; margin-right:1.5rem; }
+:where(.inbox-ui, .inbox-ui *).my-6 { margin-top:1.5rem;margin-bottom:1.5rem; margin-top:1.5rem;margin-bottom:1.5rem; margin-top:1.5rem;margin-bottom:1.5rem; margin-top:1.5rem;margin-bottom:1.5rem; margin-top:1.5rem;margin-bottom:1.5rem; }
+:where(.inbox-ui, .inbox-ui *).p-6 { padding:1.5rem; padding:1.5rem; padding:1.5rem; padding:1.5rem; padding:1.5rem; }
+:where(.inbox-ui, .inbox-ui *).py-6 { padding-top:1.5rem;padding-bottom:1.5rem; padding-top:1.5rem;padding-bottom:1.5rem; padding-top:1.5rem;padding-bottom:1.5rem; padding-top:1.5rem;padding-bottom:1.5rem; padding-top:1.5rem;padding-bottom:1.5rem; }
+:where(.inbox-ui, .inbox-ui *).px-6 { padding-left:1.5rem;padding-right:1.5rem; padding-left:1.5rem;padding-right:1.5rem; padding-left:1.5rem;padding-right:1.5rem; padding-left:1.5rem;padding-right:1.5rem; padding-left:1.5rem;padding-right:1.5rem; }
+:where(.inbox-ui, .inbox-ui *).pt-6 { padding-top:1.5rem; padding-top:1.5rem; padding-top:1.5rem; padding-top:1.5rem; padding-top:1.5rem; }
+:where(.inbox-ui, .inbox-ui *).pb-6 { padding-bottom:1.5rem; padding-bottom:1.5rem; padding-bottom:1.5rem; padding-bottom:1.5rem; padding-bottom:1.5rem; }
+:where(.inbox-ui, .inbox-ui *).inbox-icon-height-small { height:0.875rem; height:0.875rem; height:0.875rem; height:0.875rem; height:0.875rem; }
+:where(.inbox-ui, .inbox-ui *).inbox-icon-width-small { width:0.875rem; width:0.875rem; width:0.875rem; width:0.875rem; width:0.875rem; }
+:where(.inbox-ui, .inbox-ui *).h-4 { height:1rem; height:1rem; height:1rem; height:1rem; height:1rem; }
+:where(.inbox-ui, .inbox-ui *).w-4 { width:1rem; width:1rem; width:1rem; width:1rem; width:1rem; }
+:where(.inbox-ui, .inbox-ui *).h-5 { height:1.25rem; height:1.25rem; height:1.25rem; height:1.25rem; height:1.25rem; }
+:where(.inbox-ui, .inbox-ui *).w-5 { width:1.25rem; width:1.25rem; width:1.25rem; width:1.25rem; width:1.25rem; }
+:where(.inbox-ui, .inbox-ui *).h-6 { height:1.5rem; height:1.5rem; height:1.5rem; height:1.5rem; height:1.5rem; }
+:where(.inbox-ui, .inbox-ui *).w-6 { width:1.5rem; width:1.5rem; width:1.5rem; width:1.5rem; width:1.5rem; }
+:where(.inbox-ui, .inbox-ui *).h-8 { height:2rem; height:2rem; height:2rem; height:2rem; height:2rem; }
+:where(.inbox-ui, .inbox-ui *).w-8 { width:2rem; width:2rem; width:2rem; width:2rem; width:2rem; }
+:where(.inbox-ui, .inbox-ui *).ml-auto { margin-left:auto; margin-left:auto; margin-left:auto; margin-left:auto; margin-left:auto; }
 .inbox-queue {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -1369,6 +1827,10 @@
   min-height: 0;
 }
 .inbox-queue-tools {
+  padding: 0.875rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  padding: 0.875rem 0.75rem;
+  border-bottom: 1px solid var(--border);
   padding: 0.875rem 0.75rem;
   border-bottom: 1px solid var(--border);
   padding: 0.875rem 0.75rem;
@@ -1394,8 +1856,14 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
 }
-.inbox-queue-shortcuts button { background:transparent; color:var(--foreground); border:1px solid transparent; padding:.375rem .5rem; min-height:2rem; font-size:.8125rem; background:transparent; color:var(--foreground); border:1px solid transparent; padding:.375rem .5rem; min-height:2rem; font-size:.8125rem; background:transparent; color:var(--foreground); border:1px solid transparent; padding:.375rem .5rem; min-height:2rem; font-size:.8125rem;
+.inbox-queue-shortcuts button { background:transparent; color:var(--foreground); border:1px solid transparent; padding:.375rem .5rem; min-height:2rem; font-size:.8125rem; background:transparent; color:var(--foreground); border:1px solid transparent; padding:.375rem .5rem; min-height:2rem; font-size:.8125rem; background:transparent; color:var(--foreground); border:1px solid transparent; padding:.375rem .5rem; min-height:2rem; font-size:.8125rem; background:transparent; color:var(--foreground); border:1px solid transparent; padding:.375rem .5rem; min-height:2rem; font-size:.8125rem; background:transparent; color:var(--foreground); border:1px solid transparent; padding:.375rem .5rem; min-height:2rem; font-size:.8125rem;
   padding: 0.375rem 0.5rem;
   min-height: 2rem;
   border-radius: 0.375rem;
@@ -1407,8 +1875,16 @@
   background: var(--muted);
   background: var(--muted);
   background: var(--muted);
+  background: var(--muted);
+  background: var(--muted);
 }
 .inbox-queue-shortcuts button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--foreground);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 35%, transparent);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--foreground);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 35%, transparent);
   background: color-mix(in srgb, var(--primary) 12%, transparent);
   color: var(--foreground);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 35%, transparent);
@@ -1435,8 +1911,22 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
 }
 .inbox-queue-row {
+  display: flex;
+  align-items: flex-start;
+  padding: 0.875rem 0.75rem;
+  gap: 0.625rem;
+  display: flex;
+  align-items: flex-start;
+  padding: 0.875rem 0.75rem;
+  gap: 0.625rem;
   display: flex;
   align-items: flex-start;
   padding: 0.875rem 0.75rem;
@@ -1460,8 +1950,12 @@
   background: color-mix(in srgb, var(--muted) 30%, transparent);
   background: color-mix(in srgb, var(--muted) 30%, transparent);
   background: color-mix(in srgb, var(--muted) 30%, transparent);
+  background: color-mix(in srgb, var(--muted) 30%, transparent);
+  background: color-mix(in srgb, var(--muted) 30%, transparent);
 }
 .inbox-queue-row-selected {
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
   background: color-mix(in srgb, var(--primary) 8%, transparent);
   background: color-mix(in srgb, var(--primary) 8%, transparent);
   background: color-mix(in srgb, var(--primary) 8%, transparent);
@@ -1476,10 +1970,14 @@
   accent-color: var(--primary);
   margin-top: 0.25rem;
   accent-color: var(--primary);
+  margin-top: 0.25rem;
+  accent-color: var(--primary);
+  margin-top: 0.25rem;
+  accent-color: var(--primary);
   grid-column: 1;
   grid-row: 1;
 }
-.inbox-queue-open { display:block; flex:1; min-width:0; padding:0; text-align:left; white-space:normal; border:0; color:var(--foreground); display:block; flex:1; min-width:0; padding:0; text-align:left; white-space:normal; border:0; color:var(--foreground); display:block; flex:1; min-width:0; padding:0; text-align:left; white-space:normal; border:0; color:var(--foreground);
+.inbox-queue-open { display:block; flex:1; min-width:0; padding:0; text-align:left; white-space:normal; border:0; color:var(--foreground); display:block; flex:1; min-width:0; padding:0; text-align:left; white-space:normal; border:0; color:var(--foreground); display:block; flex:1; min-width:0; padding:0; text-align:left; white-space:normal; border:0; color:var(--foreground); display:block; flex:1; min-width:0; padding:0; text-align:left; white-space:normal; border:0; color:var(--foreground); display:block; flex:1; min-width:0; padding:0; text-align:left; white-space:normal; border:0; color:var(--foreground);
   flex: 1;
   min-width: 0;
   text-align: start; }
@@ -1496,27 +1994,42 @@
   padding: 0.75rem;
   border-bottom: 1px solid var(--border);
   background: color-mix(in srgb, var(--muted) 50%, transparent);
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--muted) 50%, transparent);
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--muted) 50%, transparent);
   flex-wrap: wrap;
 }
-.inbox-ui .underline { text-decoration:underline; text-decoration:underline; text-decoration:underline; }
-.inbox-ui .h-16 { height:4rem; height:4rem; height:4rem; }
-.inbox-ui .rounded { border-radius:.25rem; border-radius:.25rem; border-radius:.25rem; }
-.inbox-ui .bg-muted { background:var(--muted); background:var(--muted); background:var(--muted); }
-.inbox-ui .px-5 { padding-inline:1.25rem; padding-inline:1.25rem; padding-inline:1.25rem; }
-.inbox-ui .h-7 { height:1.75rem; height:1.75rem; height:1.75rem; }
-.inbox-ui .w-7 { width:1.75rem; width:1.75rem; width:1.75rem; }
-.inbox-capacity-table input { width:5rem; width:5rem; width:5rem;
-  width: 5rem; }
-.inbox-ui .max-w-sm { max-width:24rem; max-width:24rem; max-width:24rem; }
-.inbox-ui .ml-2 { margin-left:.5rem; margin-left:.5rem; margin-left:.5rem; }
-.inbox-ui .tabular-nums { font-variant-numeric:tabular-nums; font-variant-numeric:tabular-nums; font-variant-numeric:tabular-nums; }
-.inbox-ui .w-20 { width:5rem; width:5rem; width:5rem; }
-.inbox-ui .sr-only { position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0; position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0; position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0; }
 
-.inbox-ui .mb-5 { margin-bottom:1.25rem; margin-bottom:1.25rem; margin-bottom:1.25rem; }
-.inbox-ui .max-w-md { max-width:28rem; max-width:28rem; max-width:28rem; }
-.inbox-ui .underline-offset-4 { text-underline-offset:.25rem; text-underline-offset:.25rem; text-underline-offset:.25rem; }
+
+.inbox-filter-popover { width: min(22rem,100vw - 2rem); max-height:75dvh; overflow:auto; padding:1rem; width: min(22rem,100vw - 2rem); max-height:75dvh; overflow:auto; padding:1rem; }
+.inbox-ui .underline { text-decoration:underline; text-decoration:underline; text-decoration:underline; text-decoration:underline; text-decoration:underline; }
+.inbox-ui .h-16 { height:4rem; height:4rem; height:4rem; height:4rem; height:4rem; }
+.inbox-ui .rounded { border-radius:.25rem; border-radius:.25rem; border-radius:.25rem; border-radius:.25rem; border-radius:.25rem; }
+.inbox-ui .bg-muted { background:var(--muted); background:var(--muted); background:var(--muted); background:var(--muted); background:var(--muted); }
+.inbox-ui .px-5 { padding-inline:1.25rem; padding-inline:1.25rem; padding-inline:1.25rem; padding-inline:1.25rem; padding-inline:1.25rem; }
+.inbox-ui .h-7 { height:1.75rem; height:1.75rem; height:1.75rem; height:1.75rem; height:1.75rem; }
+.inbox-ui .w-7 { width:1.75rem; width:1.75rem; width:1.75rem; width:1.75rem; width:1.75rem; }
+.inbox-capacity-table input { width:5rem; width:5rem; width:5rem; width:5rem; width:5rem;
+  width: 5rem; }
+.inbox-ui .max-w-sm { max-width:24rem; max-width:24rem; max-width:24rem; max-width:24rem; max-width:24rem; }
+.inbox-ui .ml-2 { margin-left:.5rem; margin-left:.5rem; margin-left:.5rem; margin-left:.5rem; margin-left:.5rem; }
+.inbox-ui .tabular-nums { font-variant-numeric:tabular-nums; font-variant-numeric:tabular-nums; font-variant-numeric:tabular-nums; font-variant-numeric:tabular-nums; font-variant-numeric:tabular-nums; }
+.inbox-ui .w-20 { width:5rem; width:5rem; width:5rem; width:5rem; width:5rem; }
+.inbox-ui .sr-only { position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0; position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0; position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0; position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0; position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0; }
+
+.inbox-ui .mb-5 { margin-bottom:1.25rem; margin-bottom:1.25rem; margin-bottom:1.25rem; margin-bottom:1.25rem; margin-bottom:1.25rem; }
+.inbox-ui .max-w-md { max-width:28rem; max-width:28rem; max-width:28rem; max-width:28rem; max-width:28rem; }
+.inbox-ui .underline-offset-4 { text-underline-offset:.25rem; text-underline-offset:.25rem; text-underline-offset:.25rem; text-underline-offset:.25rem; text-underline-offset:.25rem; }
 .inbox-macro-layout {
+  display: grid;
+  grid-template-columns: minmax(13rem, 0.9fr) minmax(0, 1.2fr);
+  gap: 1.25rem;
+  display: grid;
+  grid-template-columns: minmax(13rem, 0.9fr) minmax(0, 1.2fr);
+  gap: 1.25rem;
   display: grid;
   grid-template-columns: minmax(13rem, 0.9fr) minmax(0, 1.2fr);
   gap: 1.25rem;
@@ -1547,10 +2060,18 @@
   max-height: 55vh;
   overflow: auto;
   padding: 0.125rem;
+  min-width: 0;
+  max-height: 55vh;
+  overflow: auto;
+  padding: 0.125rem;
+  min-width: 0;
+  max-height: 55vh;
+  overflow: auto;
+  padding: 0.125rem;
 }
 
 
-.inbox-macro-option { display:block; width:100%; text-align:left; white-space:normal; background:transparent; border:0; color:var(--foreground); display:block; width:100%; text-align:left; white-space:normal; background:transparent; border:0; color:var(--foreground); display:block; width:100%; text-align:left; white-space:normal; background:transparent; border:0; color:var(--foreground);
+.inbox-macro-option { display:block; width:100%; text-align:left; white-space:normal; background:transparent; border:0; color:var(--foreground); display:block; width:100%; text-align:left; white-space:normal; background:transparent; border:0; color:var(--foreground); display:block; width:100%; text-align:left; white-space:normal; background:transparent; border:0; color:var(--foreground); display:block; width:100%; text-align:left; white-space:normal; background:transparent; border:0; color:var(--foreground); display:block; width:100%; text-align:left; white-space:normal; background:transparent; border:0; color:var(--foreground);
   display: block;
   text-align: left;
   width: 100%;
@@ -1561,8 +2082,14 @@
   background: color-mix(in srgb, var(--muted) 50%, transparent);
   background: color-mix(in srgb, var(--muted) 50%, transparent);
   background: color-mix(in srgb, var(--muted) 50%, transparent);
+  background: color-mix(in srgb, var(--muted) 50%, transparent);
+  background: color-mix(in srgb, var(--muted) 50%, transparent);
 }
 .inbox-macro-option[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 40%, transparent);
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 40%, transparent);
   background: color-mix(in srgb, var(--primary) 10%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 40%, transparent);
   background: color-mix(in srgb, var(--primary) 10%, transparent);
@@ -1585,13 +2112,23 @@
   border-left: 1px solid var(--border);
   padding-left: 1.25rem;
   min-width: 0;
+  border-left: 1px solid var(--border);
+  padding-left: 1.25rem;
+  min-width: 0;
+  border-left: 1px solid var(--border);
+  padding-left: 1.25rem;
+  min-width: 0;
 }
-.inbox-ui .mx-2 { margin-inline:.5rem; margin-inline:.5rem; margin-inline:.5rem; }
-.inbox-ui .mt-5 { margin-top:1.25rem; margin-top:1.25rem; margin-top:1.25rem; }
-.inbox-ui .p-5 { padding:1.25rem; padding:1.25rem; padding:1.25rem; }
-.inbox-ui .cursor-pointer { cursor:pointer; cursor:pointer; cursor:pointer; }
-.inbox-ui .-ml-2 { margin-left:-.5rem; margin-left:-.5rem; margin-left:-.5rem; }
+.inbox-ui .mx-2 { margin-inline:.5rem; margin-inline:.5rem; margin-inline:.5rem; margin-inline:.5rem; margin-inline:.5rem; }
+.inbox-ui .mt-5 { margin-top:1.25rem; margin-top:1.25rem; margin-top:1.25rem; margin-top:1.25rem; margin-top:1.25rem; }
+.inbox-ui .p-5 { padding:1.25rem; padding:1.25rem; padding:1.25rem; padding:1.25rem; padding:1.25rem; }
+.inbox-ui .cursor-pointer { cursor:pointer; cursor:pointer; cursor:pointer; cursor:pointer; cursor:pointer; }
+.inbox-ui .-ml-2 { margin-left:-.5rem; margin-left:-.5rem; margin-left:-.5rem; margin-left:-.5rem; margin-left:-.5rem; }
 .inbox-fields-panel {
+  border-top: 1px solid var(--border);
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  padding-top: 1rem;
   border-top: 1px solid var(--border);
   padding-top: 1rem;
   border-top: 1px solid var(--border);
@@ -1607,8 +2144,12 @@
   padding-block: 0.375rem;
   padding-block: 0.375rem;
   padding-block: 0.375rem;
+  padding-block: 0.375rem;
+  padding-block: 0.375rem;
 }
 .inbox-fields-panel input {
+  flex: 1;
+  flex: 1;
   flex: 1;
   flex: 1;
   flex: 1;
@@ -1619,20 +2160,25 @@
   flex: 1;
   flex: 1;
   flex: 1;
+  flex: 1;
+  flex: 1;
 }
-.inbox-ui .break-all { overflow-wrap:anywhere; overflow-wrap:anywhere; overflow-wrap:anywhere; }
-.inbox-ui .rounded-md { border-radius:.375rem; border-radius:.375rem; border-radius:.375rem; }
-.inbox-ui .border { border:1px solid var(--border); border:1px solid var(--border); border:1px solid var(--border); }
-.inbox-ui .border-input { border-color:var(--input); border-color:var(--input); border-color:var(--input); }
-.inbox-ui .bg-background { background:var(--background); background:var(--background); background:var(--background); }
-.inbox-ui .min-w-20 { min-width:5rem; min-width:5rem; min-width:5rem; }
-.inbox-queue-open > strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.inbox-queue-open > span { display:block; display:block; display:block; }
-.inbox-queue-open > span:last-of-type { display:flex; gap:.375rem; flex-wrap:wrap; display:flex; gap:.375rem; flex-wrap:wrap; display:flex; gap:.375rem; flex-wrap:wrap; }
-.inbox-macro-option > span { display:block; overflow-wrap:anywhere; display:block; overflow-wrap:anywhere; display:block; overflow-wrap:anywhere; }
-.inbox-ui button { min-height: 44px; min-height: 44px; min-height: 44px; }
+.inbox-ui .break-all { overflow-wrap:anywhere; overflow-wrap:anywhere; overflow-wrap:anywhere; overflow-wrap:anywhere; overflow-wrap:anywhere; }
+.inbox-ui .rounded-md { border-radius:.375rem; border-radius:.375rem; border-radius:.375rem; border-radius:.375rem; border-radius:.375rem; }
+.inbox-ui .border { border:1px solid var(--border); border:1px solid var(--border); border:1px solid var(--border); border:1px solid var(--border); border:1px solid var(--border); }
+.inbox-ui .border-input { border-color:var(--input); border-color:var(--input); border-color:var(--input); border-color:var(--input); border-color:var(--input); }
+.inbox-ui .bg-background { background:var(--background); background:var(--background); background:var(--background); background:var(--background); background:var(--background); }
+.inbox-ui .min-w-20 { min-width:5rem; min-width:5rem; min-width:5rem; min-width:5rem; min-width:5rem; }
+.inbox-queue-open > strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.inbox-queue-open > span { display:block; display:block; display:block; display:block; display:block; }
+.inbox-queue-open > span:last-of-type { display:flex; gap:.375rem; flex-wrap:wrap; display:flex; gap:.375rem; flex-wrap:wrap; display:flex; gap:.375rem; flex-wrap:wrap; display:flex; gap:.375rem; flex-wrap:wrap; display:flex; gap:.375rem; flex-wrap:wrap; }
+.inbox-macro-option > span { display:block; overflow-wrap:anywhere; display:block; overflow-wrap:anywhere; display:block; overflow-wrap:anywhere; display:block; overflow-wrap:anywhere; display:block; overflow-wrap:anywhere; }
+.inbox-ui button { min-height: 44px; min-height: 44px; min-height: 44px; min-height: 44px; min-height: 44px; }
 
 .inbox-sla-targets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1rem;
@@ -1656,8 +2202,13 @@
   align-items: end;
   flex-wrap: wrap;
   gap: 0.75rem;
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 0.75rem;
 }
 .inbox-shift-row > label:first-child {
+  min-width: 9rem;
   min-width: 9rem;
   min-width: 9rem;
   min-width: 9rem;
@@ -1667,8 +2218,10 @@
   color-scheme: inherit;
   color-scheme: inherit;
   color-scheme: inherit;
+  color-scheme: inherit;
 }
 .dark .inbox-response-targets {
+  color-scheme: inherit;
   color-scheme: inherit;
   color-scheme: inherit;
   color-scheme: inherit;
@@ -1677,8 +2230,12 @@
   display: none;
   display: none;
   display: none;
+  display: none;
 }
 .inbox-workflow-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1.25rem;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem 1.25rem;
@@ -1696,8 +2253,13 @@
   color: var(--muted-foreground);
   font-size: 0.8125rem;
   color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
 }
 .inbox-workflow-facts dd {
+  font-size: 0.875rem;
+  margin-top: 0.125rem;
+  overflow-wrap: anywhere;
   font-size: 0.875rem;
   margin-top: 0.125rem;
   overflow-wrap: anywhere;
@@ -1718,8 +2280,12 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.75rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
 }
 .inbox-summary[data-count='4'] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1737,8 +2303,14 @@
   border-radius: 0.75rem;
   padding: 0.75rem 1rem;
   min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 0.75rem 1rem;
+  min-width: 0;
 }
 .inbox-summary dt {
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
   font-size: 0.8125rem;
   overflow-wrap: anywhere;
   font-size: 0.8125rem;
@@ -1762,8 +2334,15 @@
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
   margin-top: 0.375rem;
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  margin-top: 0.375rem;
 }
 .inbox-summary > [data-tone='danger'] {
+  color: #991b1b;
+  background: #fee2e2;
   color: #991b1b;
   background: #fee2e2;
   color: #991b1b;
@@ -1778,8 +2357,12 @@
   background: #fee2e2;
   color: #991b1b;
   background: #fee2e2;
+  color: #991b1b;
+  background: #fee2e2;
 }
 .inbox-summary > [data-tone='warning'] {
+  color: #854d0e;
+  background: #fef9c3;
   color: #854d0e;
   background: #fef9c3;
   color: #854d0e;
@@ -1794,8 +2377,12 @@
   background: #fef9c3;
   color: #854d0e;
   background: #fef9c3;
+  color: #854d0e;
+  background: #fef9c3;
 }
 .inbox-target-badge[data-state='unanswered'] {
+  color: #854d0e;
+  background: #fef9c3;
   color: #854d0e;
   background: #fef9c3;
   color: #854d0e;
@@ -1810,8 +2397,12 @@
   background: #dcfce7;
   color: #166534;
   background: #dcfce7;
+  color: #166534;
+  background: #dcfce7;
 }
 .inbox-target-badge[data-state='met'] {
+  color: #166534;
+  background: #dcfce7;
   color: #166534;
   background: #dcfce7;
   color: #166534;
@@ -1826,8 +2417,12 @@
   background: #dcfce7;
   color: #166534;
   background: #dcfce7;
+  color: #166534;
+  background: #dcfce7;
 }
 .dark .inbox-summary > [data-tone='danger'] {
+  color: #fecaca;
+  background: #7f1d1d;
   color: #fecaca;
   background: #7f1d1d;
   color: #fecaca;
@@ -1842,8 +2437,12 @@
   background: #7f1d1d;
   color: #fecaca;
   background: #7f1d1d;
+  color: #fecaca;
+  background: #7f1d1d;
 }
 .dark .inbox-summary > [data-tone='warning'] {
+  color: #fef08a;
+  background: #713f12;
   color: #fef08a;
   background: #713f12;
   color: #fef08a;
@@ -1858,8 +2457,12 @@
   background: #713f12;
   color: #fef08a;
   background: #713f12;
+  color: #fef08a;
+  background: #713f12;
 }
 .dark .inbox-target-badge[data-state='unanswered'] {
+  color: #fef08a;
+  background: #713f12;
   color: #fef08a;
   background: #713f12;
   color: #fef08a;
@@ -1874,6 +2477,8 @@
   background: #14532d;
   color: #bbf7d0;
   background: #14532d;
+  color: #bbf7d0;
+  background: #14532d;
 }
 .dark .inbox-target-badge[data-state='met'] {
   color: #bbf7d0;
@@ -1882,8 +2487,12 @@
   background: #14532d;
   color: #bbf7d0;
   background: #14532d;
+  color: #bbf7d0;
+  background: #14532d;
 }
 .dark .inbox-target-badge[data-state='on_track'] {
+  color: #bbf7d0;
+  background: #14532d;
   color: #bbf7d0;
   background: #14532d;
   color: #bbf7d0;
@@ -1904,13 +2513,22 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
 }
 .inbox-report-freshness > button {
   margin-left: auto;
   margin-left: auto;
   margin-left: auto;
+  margin-left: auto;
 }
 .inbox-report-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
@@ -1955,8 +2573,21 @@
   padding: 0.25rem 0.5rem;
   font-size: 0.8125rem;
   line-height: 1.5;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  border-radius: 0.375rem;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
 }
 .inbox-target-detail {
+  width: 100%;
+  padding-block: 0.5rem;
+  font-size: 0.875rem;
   width: 100%;
   padding-block: 0.5rem;
   font-size: 0.875rem;
@@ -1971,8 +2602,22 @@
   border-top: 1px solid var(--border);
   border-top: 1px solid var(--border);
   border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border);
 }
 .inbox-ui .inbox-input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.5rem;
+  border: 1px solid var(--input);
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--muted) 35%, transparent);
+  color: var(--foreground);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.5;
+  color-scheme: inherit;
   display: block;
   width: 100%;
   min-width: 0;
@@ -2018,9 +2663,11 @@
   color-scheme: inherit;
   color-scheme: inherit;
   color-scheme: inherit;
+  color-scheme: inherit;
 }
 
 .light .inbox-label > input {
+  color-scheme: inherit;
   color-scheme: inherit;
   color-scheme: inherit;
   color-scheme: inherit;
@@ -2030,9 +2677,11 @@
   color-scheme: inherit;
   color-scheme: inherit;
   color-scheme: inherit;
+  color-scheme: inherit;
 }
 
 .light .inbox-label > textarea {
+  color-scheme: inherit;
   color-scheme: inherit;
   color-scheme: inherit;
   color-scheme: inherit;
@@ -2042,13 +2691,17 @@
   color-scheme: inherit;
   color-scheme: inherit;
   color-scheme: inherit;
+  color-scheme: inherit;
 }
 .dark .inbox-ui .inbox-input[type='date'] {
   color-scheme: inherit;
   color-scheme: inherit;
   color-scheme: inherit;
+  color-scheme: inherit;
 }
 .inbox-ui textarea.inbox-input {
+  min-height: 5.5rem;
+  resize: vertical;
   min-height: 5.5rem;
   resize: vertical;
   min-height: 5.5rem;
@@ -2063,8 +2716,12 @@
   outline-offset: 2px;
   outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
   outline-offset: 2px;
+  outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
+  outline-offset: 2px;
 }
 .inbox-ui a:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
+  outline-offset: 2px;
   outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
   outline-offset: 2px;
   outline: 2px solid color-mix(in srgb, var(--foreground) 75%, transparent);
@@ -2082,8 +2739,13 @@
   display: grid;
   gap: 0.5rem;
   min-width: 0;
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
 }
 .inbox-queue-row > .inbox-queue-open {
+  grid-column: 2;
+  grid-row: 1;
   grid-column: 2;
   grid-row: 1;
   grid-column: 2;
@@ -2095,13 +2757,16 @@
   color: var(--inbox-muted);
   color: var(--inbox-muted);
   color: var(--inbox-muted);
+  color: var(--inbox-muted);
 }
 .inbox-ui .text-muted-foreground {
   color: var(--inbox-muted);
   color: var(--inbox-muted);
   color: var(--inbox-muted);
+  color: var(--inbox-muted);
 }
 .inbox-ui .inbox-queue-shortcuts button {
+  color: var(--inbox-muted);
   color: var(--inbox-muted);
   color: var(--inbox-muted);
   color: var(--inbox-muted);
@@ -2116,8 +2781,12 @@
   position: relative;
   display: block;
   min-width: 0;
+  position: relative;
+  display: block;
+  min-width: 0;
 }
 .inbox-ui .inbox-unit-input input {
+  color-scheme: inherit;
   color-scheme: inherit;
   color-scheme: inherit;
   padding-right: 3.25rem;
@@ -2125,6 +2794,14 @@
   color-scheme: inherit;
 }
 .inbox-unit-input > span {
+  position: absolute;
+  right: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--muted-foreground);
+  pointer-events: none;
   position: absolute;
   right: 0.75rem;
   top: 50%;
@@ -2164,8 +2841,16 @@
     padding: 1rem;
     gap: .75rem;
     flex-wrap: wrap;
+    padding: 1rem;
+    gap: .75rem;
+    flex-wrap: wrap;
+    padding: 1rem;
+    gap: .75rem;
+    flex-wrap: wrap;
   }
   .inbox-page > header h1 {
+    font-size: 1.125rem;
+    font-size: 1.125rem;
     font-size: 1.125rem;
     font-size: 1.125rem;
     font-size: 1.125rem;
@@ -2176,8 +2861,12 @@
     max-width: 36ch;
     max-width: 36ch;
     max-width: 36ch;
+    max-width: 36ch;
+    max-width: 36ch;
   }
   .inbox-page-scroll {
+    padding: 1rem;
+    padding: 1rem;
     padding: 1rem;
     padding: 1rem;
     padding: 1rem;
@@ -2188,8 +2877,14 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
   }
   .inbox-action-row {
+    grid-template-columns: 1.5rem minmax(0, 1fr);
+    gap: 0.5rem;
+    grid-template-columns: 1.5rem minmax(0, 1fr);
+    gap: 0.5rem;
     grid-template-columns: 1.5rem minmax(0, 1fr);
     gap: 0.5rem;
     grid-template-columns: 1.5rem minmax(0, 1fr);
@@ -2208,8 +2903,14 @@
     justify-content: flex-end;
     grid-column: 2;
     justify-content: flex-end;
+    grid-column: 2;
+    justify-content: flex-end;
+    grid-column: 2;
+    justify-content: flex-end;
   }
   .inbox-list-row {
+    padding: 1rem;
+    padding: 1rem;
     padding: 1rem;
     padding: 1rem;
     padding: 1rem;
@@ -2220,21 +2921,29 @@
     gap: 1rem;
     gap: 1rem;
     gap: 1rem;
+    gap: 1rem;
+    gap: 1rem;
   }
   .inbox-form-footer {
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
-  } .inbox-case-toolbar { padding-inline: .75rem; padding-inline: .75rem; padding-inline: .75rem;
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  } .inbox-case-toolbar { padding-inline: .75rem; padding-inline: .75rem; padding-inline: .75rem; padding-inline: .75rem; padding-inline: .75rem;
     padding: 0.625rem 0.75rem; }
   .inbox-case-controls {
     gap: 0.375rem;
     gap: 0.375rem;
     gap: 0.375rem;
     gap: 0.375rem;
+    gap: 0.375rem;
+    gap: 0.375rem;
   }
   .inbox-case-select {
+    padding: 0.375rem;
+    padding: 0.375rem;
     padding: 0.375rem;
     padding: 0.375rem;
     padding: 0.375rem;
@@ -2246,8 +2955,12 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
   }
   .inbox-macro-list {
+    max-height: 30vh;
+    max-height: 30vh;
     max-height: 30vh;
     max-height: 30vh;
     max-height: 30vh;
@@ -2266,13 +2979,23 @@
     border-left: 0;
     border-top: 1px solid var(--border);
     padding: 1rem 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+    padding: 1rem 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+    padding: 1rem 0 0;
   }
   .inbox-ui button:not([role='tab']) {
     min-height: 2.75rem;
     min-height: 2.75rem;
     min-height: 2.75rem;
+    min-height: 2.75rem;
+    min-height: 2.75rem;
   }
   .inbox-action-controls button {
+    min-width: 2.75rem;
+    min-width: 2.75rem;
     min-width: 2.75rem;
     min-width: 2.75rem;
     min-width: 2.75rem;
@@ -2283,14 +3006,23 @@
     min-height: 1.75rem;
     min-height: 1.75rem;
     min-height: 1.75rem;
+    min-height: 1.75rem;
+    min-height: 1.75rem;
   }
   .inbox-queue-shortcuts button {
     min-height: 2.25rem;
     min-height: 2.25rem;
     min-height: 2.25rem;
     min-height: 2.25rem;
-  } .inbox-ui button { min-height: 2.75rem; min-height: 2.75rem; min-height: 2.75rem; }
+    min-height: 2.25rem;
+    min-height: 2.25rem;
+  } .inbox-ui button { min-height: 2.75rem; min-height: 2.75rem; min-height: 2.75rem; min-height: 2.75rem; min-height: 2.75rem; }
   .inbox-analytics-header {
+    height: auto;
+    min-height: 4rem;
+    padding: 1rem;
+    flex-wrap: wrap;
+    align-content: start;
     height: auto;
     min-height: 4rem;
     padding: 1rem;
@@ -2309,8 +3041,12 @@
     flex-basis: 100%;
     width: 100%;
     justify-content: flex-start;
+    flex-basis: 100%;
+    width: 100%;
+    justify-content: flex-start;
   }
   .inbox-analytics-header [data-page-actions] > div {
+    justify-content: flex-start;
     justify-content: flex-start;
     justify-content: flex-start;
   }
@@ -2324,8 +3060,12 @@
     display: block;
     width: 100%;
     min-width: 0;
+    display: block;
+    width: 100%;
+    min-width: 0;
   }
   .inbox-capacity-table tbody {
+    padding: 0.875rem;
     padding: 0.875rem;
     padding: 0.875rem;
     display: block;
@@ -2334,6 +3074,12 @@
     padding: 0.875rem;
   }
   .inbox-capacity-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    padding: 0.875rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    gap: 0.875rem;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
     padding: 0.875rem;
@@ -2359,6 +3105,7 @@
   .inbox-capacity-table td {
     padding: 0.625rem 0.5rem;
     padding: 0.625rem 0.5rem;
+    padding: 0.625rem 0.5rem;
     display: block;
     width: 100%;
     min-width: 0;
@@ -2382,8 +3129,14 @@
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   .inbox-capacity-table tr + tr {
+    margin-top: 0.875rem;
     margin-top: 0.875rem;
     margin-top: 0.875rem;
     margin-top: 0.875rem;
@@ -2404,8 +3157,14 @@
     padding: 1rem;
     gap: 0.75rem;
     flex-wrap: wrap;
+    height: auto;
+    min-height: 4.5rem;
+    padding: 1rem;
+    gap: 0.75rem;
+    flex-wrap: wrap;
   }
   .inbox-sla-targets {
+    grid-template-columns: minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr);
@@ -2414,8 +3173,10 @@
     padding: 0.625rem 0.5rem;
     padding: 0.625rem 0.5rem;
     padding: 0.625rem 0.5rem;
+    padding: 0.625rem 0.5rem;
   }
   .inbox-capacity-table input {
+    width: 4rem;
     width: 4rem;
     width: 4rem;
     width: 4rem;
@@ -2424,31 +3185,37 @@
     min-height: 44px;
     min-height: 44px;
     min-height: 44px;
+    min-height: 44px;
   } }
-@media (max-width:40rem) { .inbox-ui button { min-height: 44px; min-height: 44px; min-height: 44px; } .inbox-sla-targets { grid-template-columns:minmax(0,1fr); grid-template-columns:minmax(0,1fr); } }
+@media (max-width:40rem) { .inbox-ui button { min-height: 44px; min-height: 44px; min-height: 44px; min-height: 44px; min-height: 44px; } .inbox-sla-targets { grid-template-columns:minmax(0,1fr); grid-template-columns:minmax(0,1fr); grid-template-columns:minmax(0,1fr); } }
 @media (prefers-reduced-motion: reduce) {
   .inbox-ui .animate-pulse {
     animation: none;
     animation: none;
     animation: none;
     animation: none;
+    animation: none;
+    animation: none;
   } }
 @media (max-width: 639px) {
-    .inbox-capacity-table { width:100%; min-width:0; width:100%; min-width:0; width:100%; min-width:0; }
-    .inbox-capacity-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-    .inbox-capacity-table tbody { display:block; display:block; display:block; }
-    .inbox-capacity-table tr { padding:.5rem 0; padding:.5rem 0; padding:.5rem 0; }
-    .inbox-capacity-table td { display:block; border:0; padding:.5rem .875rem; display:block; border:0; padding:.5rem .875rem; display:block; border:0; padding:.5rem .875rem; }
-    .inbox-capacity-table td[data-label] { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); align-items:center; gap:.5rem; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); align-items:center; gap:.5rem; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); align-items:center; gap:.5rem; }
-    .inbox-capacity-table td[data-label]::before { content:attr(data-label); font-size:.8125rem; color:var(--muted-foreground); content:attr(data-label); font-size:.8125rem; color:var(--muted-foreground); content:attr(data-label); font-size:.8125rem; color:var(--muted-foreground); }
-    .inbox-capacity-table form { flex-wrap:wrap; flex-wrap:wrap; flex-wrap:wrap; }
-    .inbox-capacity-table input { width:4.25rem; width:4.25rem; width:4.25rem; }
+    .inbox-capacity-table { width:100%; min-width:0; width:100%; min-width:0; width:100%; min-width:0; width:100%; min-width:0; width:100%; min-width:0; }
+    .inbox-capacity-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+    .inbox-capacity-table tbody { display:block; display:block; display:block; display:block; display:block; }
+    .inbox-capacity-table tr { padding:.5rem 0; padding:.5rem 0; padding:.5rem 0; padding:.5rem 0; padding:.5rem 0; }
+    .inbox-capacity-table td { display:block; border:0; padding:.5rem .875rem; display:block; border:0; padding:.5rem .875rem; display:block; border:0; padding:.5rem .875rem; display:block; border:0; padding:.5rem .875rem; display:block; border:0; padding:.5rem .875rem; }
+    .inbox-capacity-table td[data-label] { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); align-items:center; gap:.5rem; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); align-items:center; gap:.5rem; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); align-items:center; gap:.5rem; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); align-items:center; gap:.5rem; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); align-items:center; gap:.5rem; }
+    .inbox-capacity-table td[data-label]::before { content:attr(data-label); font-size:.8125rem; color:var(--muted-foreground); content:attr(data-label); font-size:.8125rem; color:var(--muted-foreground); content:attr(data-label); font-size:.8125rem; color:var(--muted-foreground); content:attr(data-label); font-size:.8125rem; color:var(--muted-foreground); content:attr(data-label); font-size:.8125rem; color:var(--muted-foreground); }
+    .inbox-capacity-table form { flex-wrap:wrap; flex-wrap:wrap; flex-wrap:wrap; flex-wrap:wrap; flex-wrap:wrap; }
+    .inbox-capacity-table input { width:4.25rem; width:4.25rem; width:4.25rem; width:4.25rem; width:4.25rem; }
   .inbox-desktop-tabs {
+    display: none;
     display: none;
     display: none;
     display: none;
   }
   .inbox-label.inbox-section-selector {
+    display: grid;
+    margin-bottom: 1rem;
     display: grid;
     margin-bottom: 1rem;
     display: grid;
@@ -2463,8 +3230,11 @@
     font-size: 1rem;
     min-height: 44px;
     font-size: 1rem;
+    min-height: 44px;
+    font-size: 1rem;
   }
   .inbox-workflow-facts {
+    grid-template-columns: 1fr;
     grid-template-columns: 1fr;
     grid-template-columns: 1fr;
     grid-template-columns: 1fr;
@@ -2473,8 +3243,10 @@
     gap: 0.5rem;
     gap: 0.5rem;
     gap: 0.5rem;
+    gap: 0.5rem;
   }
   .inbox-summary[data-count='4'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2483,8 +3255,10 @@
     padding: 0.625rem;
     padding: 0.625rem;
     padding: 0.625rem;
+    padding: 0.625rem;
   }
   .inbox-macro-layout:not([data-review='true']) .inbox-macro-review {
+    display: none;
     display: none;
     display: none;
     display: none;
@@ -2493,8 +3267,10 @@
     display: none;
     display: none;
     display: none;
+    display: none;
   }
   .inbox-case-controls {
+    flex-wrap: nowrap;
     flex-wrap: nowrap;
     flex-wrap: nowrap;
     flex-wrap: nowrap;
@@ -2503,8 +3279,14 @@
     flex-shrink: 0;
     flex-shrink: 0;
     flex-shrink: 0;
+    flex-shrink: 0;
   }
   .inbox-case-controls > button:first-child {
+    min-width: 0;
+    flex-shrink: 1;
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 44px;
     min-width: 0;
     flex-shrink: 1;
     flex-wrap: wrap;
@@ -2526,9 +3308,12 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     grid-template-columns: repeat(4, minmax(0, 1fr));
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   } }
 @media (max-width: 40rem), (pointer: coarse) {
   .inbox-case-controls > .inbox-case-select:first-child {
+    flex: 1;
+    min-width: 0;
     flex: 1;
     min-width: 0;
     flex: 1;
@@ -2543,13 +3328,17 @@
     max-width: 100%;
     width: 100%;
     max-width: 100%;
+    width: 100%;
+    max-width: 100%;
   }
   .inbox-case-toolbar {
     padding-right: 2.75rem;
     padding-right: 2.75rem;
     padding-right: 2.75rem;
+    padding-right: 2.75rem;
   }
   .inbox-ui button {
+    min-width: 44px;
     min-width: 44px;
     min-width: 44px;
     min-height: 44px;
@@ -2559,8 +3348,10 @@
     min-height: 44px;
     min-height: 44px;
     min-height: 44px;
+    min-height: 44px;
   }
   .inbox-ui select {
+    min-height: 44px;
     min-height: 44px;
     min-height: 44px;
     min-height: 44px;
@@ -2569,14 +3360,21 @@
     min-height: 44px;
     min-height: 44px;
     min-height: 44px;
+    min-height: 44px;
   }
   .inbox-ui .inbox-check {
+    min-height: 44px;
     min-height: 44px;
     min-height: 44px;
     min-height: 44px;
   } }
 @media (min-width: 768px) {
   .inbox-response-targets .inbox-shift-row {
+    display: grid;
+    grid-template-columns:
+      minmax(8rem, 1.2fr) repeat(2, minmax(7rem, 1fr))
+      auto auto;
+    align-items: end;
     display: grid;
     grid-template-columns:
       minmax(8rem, 1.2fr) repeat(2, minmax(7rem, 1fr))
