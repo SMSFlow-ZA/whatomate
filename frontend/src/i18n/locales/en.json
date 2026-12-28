@@ -2865,7 +2865,8 @@
     "capacityLimit": "Case limit",
     "capacityLimitHelp": "Zero means unlimited. Limits apply to the agent and inbox across teams.",
     "workloadTab": "Workload",
-    "chooseTeam": "Choose a team to review its workload."
+    "chooseTeam": "Choose a team to review its workload.",
+    "analyticsOverview": "Overview"
   },
   "inboxQueue": {
     "contacts": "Contacts",

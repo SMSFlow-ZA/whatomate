@@ -49,11 +49,17 @@ test('reviews limits and read-only workload, rejecting an over-capacity assignme
     }
     await page.goto('/analytics/agents')
     await page.getByRole('tab', { name: 'Workload', exact: true }).click()
+    await expect(page.getByRole('tab', { name: 'Overview', exact: true })).toBeVisible()
     await page.getByRole('combobox', { name: 'Team', exact: true }).selectOption(team.id)
     await page.getByRole('combobox', { name: 'WhatsApp account', exact: true }).selectOption(account.id)
-    await expect(page.getByText('E2E Support agent', { exact: true })).toBeVisible()
+    await expect(page.locator('.inbox-capacity-table').getByText('E2E Support agent', { exact: true })).toBeVisible()
     await expect(page.getByRole('spinbutton')).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Team settings', exact: true })).toHaveAttribute('href', '/settings/teams/' + team.id)
+    if (process.env.INBOX_CAPTURE) {
+      await page.screenshot({ path: testInfo.outputPath('inbox-supervisor-workload-desktop.png'), animations: 'disabled' })
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.screenshot({ path: testInfo.outputPath('inbox-supervisor-workload-mobile.png'), animations: 'disabled' })
+    }
     expect((await (await api.get('/api/inbox/automation')).json()).data.enabled).toBe(false)
   } finally {
     for (const contact of contacts) await api.del('/api/contacts/' + contact.id)
