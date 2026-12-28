@@ -166,6 +166,7 @@ type DiscoveryQueueState = {
   editView: () => void
   newView: () => void
   selectPage: () => void
+  clearFilters: () => void
   applyBulk: () => Promise<void>
   reviewBulk: (action: 'resolve' | 'assign' | 'tag') => void
   removeFilter: (entry: { key: 'status'; value: string; label: string }) => void
@@ -220,6 +221,34 @@ function discoveryDefaults() {
   mocks.fields.mockResolvedValue({ data: { data: { definitions: [] } } })
   mocks.teams.mockResolvedValue({ teams: [] })
 }
+it('keeps the selected queue and ordering when clearing individual or all criteria', async () => {
+  discoveryDefaults()
+  const f = await discoveryHarness()
+  f.state.filters = {
+    queue: 'unassigned',
+    account_id: 'account-a',
+    status: 'open',
+    priority: 'high',
+  }
+  f.state.discovery = {
+    order: 'oldest',
+    timezone: 'UTC',
+    opened_from: '2026-11-01T00:00:00Z',
+  }
+  await settleDiscovery()
+  f.state.removeFilter({ key: 'status', value: 'open', label: 'Open' })
+  await settleDiscovery()
+  expect(f.state.filters).toMatchObject({
+    queue: 'unassigned',
+    account_id: 'account-a',
+    priority: 'high',
+  })
+  expect(f.state.discovery.order).toBe('oldest')
+  f.state.clearFilters()
+  await settleDiscovery()
+  expect(f.state.filters).toEqual({ tags: [], queue: 'unassigned' })
+  expect(f.state.discovery).toEqual({ order: 'oldest' })
+})
 it('persists sort and exact dates within their viewer context and ignores malformed saved discovery', async () => {
   discoveryDefaults()
   const key = 'inbox-navigation:discovery-user:org-a'

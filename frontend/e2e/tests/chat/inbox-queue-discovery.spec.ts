@@ -46,12 +46,34 @@ test('qualifies queue discovery through normal HTTP while preserving legacy queu
   let viewID = ''
   let uiViewID = ''
   async function captures(name: string, heading?: string) {
+    const panel = heading
+      ? 'filters'
+      : name === 'queue-saved-dates'
+        ? 'views'
+        : ''
+    const ensurePanel = async () => {
+      if (!panel) return
+      const target = page.getByRole('heading', {
+        name: panel === 'filters' ? 'Date ranges' : 'Saved views',
+        exact: true,
+      })
+      if (!(await target.isVisible()))
+        await page
+          .getByRole('button', {
+            name:
+              panel === 'filters' ? /^Filters(?: \(\d+\))?$/ : 'Saved views',
+            exact: panel !== 'filters',
+          })
+          .click()
+    }
+
     for (const width of [1366, 390])
       for (const theme of ['light', 'dark']) {
         await page.setViewportSize({
           width,
           height: width === 390 ? 844 : 1000,
         })
+        await ensurePanel()
         await page.evaluate(async (theme) => {
           document.documentElement.classList.remove('light', 'dark')
           document.documentElement.classList.add(theme)
@@ -91,7 +113,9 @@ test('qualifies queue discovery through normal HTTP while preserving legacy queu
           if (name === 'queue-date-error')
             await page
               .getByRole('alert')
-              .filter({ hasText: 'Through must be on or after From' })
+              .filter({
+                hasText: 'The Through date must be on or after the From date.',
+              })
               .scrollIntoViewIfNeeded()
           await expect(
             page.locator('input[aria-label="Entered human queue — From"]'),
@@ -173,8 +197,23 @@ test('qualifies queue discovery through normal HTTP while preserving legacy queu
             ),
             animations: 'disabled',
           })
+        if (process.env.INBOX_CAPTURE && panel) {
+          await page
+            .getByRole('button', {
+              name: panel === 'filters' ? 'Apply dates' : 'Save view',
+              exact: true,
+            })
+            .scrollIntoViewIfNeeded()
+          await page.screenshot({
+            path: testInfo.outputPath(
+              name + '-footer-' + theme + '-' + width + '.png',
+            ),
+            animations: 'disabled',
+          })
+        }
       }
     await page.setViewportSize({ width: 1366, height: 1000 })
+    await ensurePanel()
   }
   const filters = { account_id: account.id, queue: 'unassigned' }
   const queue = (discovery?: object, cursor?: string) => {
@@ -301,7 +340,7 @@ test('qualifies queue discovery through normal HTTP while preserving legacy queu
         exact: true,
       }),
     ).toBeVisible()
-    const sort = page.getByRole('combobox', { name: 'Sort', exact: true })
+    const sort = page.getByRole('combobox', { name: 'Sort by', exact: true })
     const queueResponse = (
       predicate: (query: Record<string, string>) => boolean,
     ) =>
@@ -369,11 +408,16 @@ test('qualifies queue discovery through normal HTTP while preserving legacy queu
     )
     await fromInput.fill('2026-11-02')
     await throughInput.fill('2026-11-01')
-    await page.getByRole('button', { name: 'Apply dates', exact: true }).click()
     await expect(
-      page
-        .getByRole('alert')
-        .filter({ hasText: 'Through must be on or after From' }),
+      page.getByRole('button', { name: 'Apply dates', exact: true }),
+    ).toBeDisabled()
+    await expect(
+      page.locator('.inbox-date-input[aria-invalid=true]'),
+    ).toHaveCount(2)
+    await expect(
+      page.getByRole('alert').filter({
+        hasText: 'The Through date must be on or after the From date.',
+      }),
     ).toBeVisible()
     await captures('queue-date-error', 'Date ranges')
     await fromInput.fill('2026-11-01')
@@ -385,7 +429,9 @@ test('qualifies queue discovery through normal HTTP while preserving legacy queu
     await captures('queue-dates', 'Date ranges')
     await page.keyboard.press('Escape')
     await page.getByRole('button', { name: 'Saved views', exact: true }).click()
-    const uiViewName = scope.name('calendar queue')
+    const uiViewName = scope
+      .name('calendar queue with a long readable follow-up name')
+      .slice(0, 100)
     await page
       .getByRole('textbox', { name: 'View name', exact: true })
       .fill(uiViewName)
@@ -405,11 +451,15 @@ test('qualifies queue discovery through normal HTTP while preserving legacy queu
     await page.keyboard.press('Escape')
     await page.reload()
     await expect(
-      page.getByRole('combobox', { name: 'Sort', exact: true }),
+      page.getByRole('combobox', { name: 'Sort by', exact: true }),
     ).toHaveValue('oldest')
+    await page.locator('.inbox-active-filters > summary').click()
     await expect(
       page.getByText('Date filters applied · America/New_York'),
     ).toBeVisible()
+    await expect(page.locator('.inbox-applied-dates')).toContainText(
+      '2026-11-01',
+    )
     await page.getByRole('button', { name: 'Next', exact: true }).click()
     await expect(page.getByText('Page 2', { exact: true })).toBeVisible()
     await expect(page.locator('.inbox-queue-row')).toHaveCount(5)
@@ -428,17 +478,50 @@ test('qualifies queue discovery through normal HTTP while preserving legacy queu
     )
     await page.getByRole('button', { name: 'Previous', exact: true }).click()
     await expect(
-      page.getByText('Matching work changed.', { exact: false }),
+      page.getByText('Your current page is preserved.', { exact: false }),
     ).toBeVisible()
     await expect(page.getByText('Page 2', { exact: true })).toBeVisible()
     await expect(page.locator('.inbox-queue-row')).toHaveCount(5)
     await captures('queue-stale-page')
+    await expect(
+      page.getByRole('button', { name: 'Previous', exact: true }),
+    ).toBeDisabled()
+    await expect(
+      page.getByRole('button', { name: 'Next', exact: true }),
+    ).toBeDisabled()
+    const retainedRows = await page
+      .locator('.inbox-queue-row')
+      .allTextContents()
+    await page.route(
+      '**/api/inbox/queue?*',
+      (route) =>
+        route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            status: 'error',
+            message: 'Synthetic refresh outage',
+          }),
+        }),
+      { times: 1 },
+    )
     await page
       .getByRole('button', { name: 'Refresh from first page', exact: true })
       .click()
+    await expect(
+      page
+        .getByRole('alert')
+        .filter({ hasText: 'The current search has not completed.' }),
+    ).toBeVisible()
+    await expect(page.getByText('Page 2', { exact: true })).toBeVisible()
+    expect(await page.locator('.inbox-queue-row').allTextContents()).toEqual(
+      retainedRows,
+    )
+    await captures('queue-refresh-failed')
+    await page.getByRole('button', { name: 'Retry', exact: true }).click()
     await expect(page.getByText('Page 1', { exact: true })).toBeVisible()
     await expect(
-      page.getByText('Matching work changed.', { exact: false }),
+      page.getByText('Your current page is preserved.', { exact: false }),
     ).toHaveCount(0)
     await expect(page.locator('[data-queue-refresh]')).toBeFocused()
     await page.getByRole('button', { name: /^Filters(?: \(\d+\))?$/ }).click()
@@ -448,6 +531,23 @@ test('qualifies queue discovery through normal HTTP while preserving legacy queu
     await page.keyboard.press('Escape')
     await expect(page.getByText('No cases match these filters.')).toBeVisible()
     await captures('queue-empty-dates')
+    await page.getByRole('button', { name: /^Filters(?: \(\d+\))?$/ }).click()
+    const cleared = queueResponse(
+      (query) =>
+        query.order === 'oldest' && !query.opened_from && !query.opened_before,
+    )
+    await page
+      .getByRole('button', { name: 'Clear date ranges', exact: true })
+      .click()
+    expect((await data(await cleared)).counts.all).toBe(55)
+    await expect(
+      page.getByRole('combobox', { name: 'WhatsApp account', exact: true }),
+    ).toHaveValue(account.id)
+    await page.keyboard.press('Escape')
+    await expect(sort).toHaveValue('oldest')
+    await expect(
+      page.getByRole('button', { name: 'Unassigned', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true')
     expect(await data(await api.get('/api/inbox/automation'))).toEqual(
       sendsBefore,
     )

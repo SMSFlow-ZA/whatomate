@@ -28,7 +28,7 @@ vi.mock('vue-router', () => ({
         h('a', slots.default?.()),
   },
 }))
-const envelope = (data: unknown) => ({ data: { data } })
+const envelope = <T>(data: T) => ({ data: { data } })
 const sample = (id = 'case-a', account = 'account-a') => ({
   id,
   account_id: account,

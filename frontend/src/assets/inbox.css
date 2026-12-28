@@ -2075,3 +2075,73 @@
     align-items: end;
   }
 }
+
+/* Queue discovery follows the shared inbox scale and theme surfaces. */
+.inbox-queue-order {
+  align-items: end;
+}
+.inbox-date-guidance {
+  display: flex;
+  align-items: start;
+  gap: 0.625rem;
+}
+.inbox-date-guidance > svg {
+  margin-top: 0.125rem;
+}
+.inbox-responsive-popover:has(.inbox-date-ranges) {
+  width: 26rem;
+}
+.inbox-date-group {
+  min-width: 0;
+  border-top: 1px solid hsl(var(--border));
+  padding-top: 0.75rem;
+}
+.inbox-date-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.inbox-ui .inbox-date-input {
+  min-width: 0;
+  width: 100%;
+}
+.inbox-ui .inbox-date-input[aria-invalid='true'] {
+  border-color: hsl(var(--destructive));
+  background: hsl(var(--destructive) / 0.06);
+}
+.inbox-active-filters {
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.5rem;
+  padding: 0.25rem 0.75rem;
+  background: hsl(var(--muted) / 0.25);
+}
+.inbox-active-filters > summary {
+  list-style: none;
+}
+.inbox-active-filters > summary::-webkit-details-marker {
+  display: none;
+}
+.inbox-active-filters[open] .inbox-filter-chevron {
+  transform: rotate(180deg);
+}
+.inbox-applied-dates {
+  border-top: 1px solid hsl(var(--border));
+  padding-top: 0.75rem;
+}
+.inbox-view-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.5rem;
+}
+.inbox-queue-refresh {
+  margin: 0.5rem 0.75rem;
+  border: 1px solid hsl(var(--primary) / 0.35);
+  border-radius: 0.5rem;
+  padding: 0.875rem;
+  background: hsl(var(--primary) / 0.08);
+}
+@media (max-width: 359px) {
+  .inbox-date-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

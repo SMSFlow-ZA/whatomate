@@ -161,6 +161,34 @@ export function applyInboxDates(
   return result
 }
 
+export type InboxDateError = 'timezone' | 'range' | 'skippedDay' | 'dates'
+export function validateInboxDates(draft: InboxDateDraft): {
+  timezone?: InboxDateError
+  opened?: InboxDateError
+  activity?: InboxDateError
+} {
+  if (!inboxTimezoneValid(draft.timezone)) return { timezone: 'timezone' }
+  const errors: { opened?: InboxDateError; activity?: InboxDateError } = {}
+  for (const group of ['opened', 'activity'] as const) {
+    const from = group === 'opened' ? 'openedFrom' : 'activityFrom'
+    const through = group === 'opened' ? 'openedThrough' : 'activityThrough'
+    try {
+      applyInboxDates(
+        {
+          ...emptyInboxDates(draft.timezone),
+          [from]: draft[from],
+          [through]: draft[through],
+        },
+        {},
+      )
+    } catch (cause) {
+      const code = (cause as Error).message
+      errors[group] = code === 'range' || code === 'skippedDay' ? code : 'dates'
+    }
+  }
+  return errors
+}
+
 // A saved API view may use exact instants. Never silently widen them to days.
 export function inboxDateDraft(value: InboxQueueDiscovery): {
   draft: InboxDateDraft

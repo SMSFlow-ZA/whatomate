@@ -7,18 +7,30 @@ current offset behaviour.
 
 ## Using queues and dates
 
-Use **Sort** below the queue shortcuts to choose priority/waiting, activity,
+Use **Sort by** below the queue shortcuts to choose priority/waiting, activity,
 unanswered work, case age or a response deadline. **About this order** explains
 what participates. The default remains priority followed by longest waiting.
+Sorting changes only the displayed ordering, not case priorities, assignments or
+response targets. Expand the active-filter summary to inspect applied criteria,
+including local date ranges and their timezone. Removing an individual criterion
+or clearing filters preserves the selected queue; clearing filters also preserves
+the selected ordering.
 
 Open **Filters → Date ranges**, choose the timezone, then From and Through dates
 for human-queue entry and/or last conversation activity. **Apply dates** commits
 the draft; Cancel or closing Filters leaves applied dates unchanged. Through
 includes the selected local date, including 23/25-hour daylight-saving days.
 Skipped local dates and reversed ranges reject with an associated explanation.
+Invalid drafts highlight only the affected range and disable Apply dates. Entered
+values and previously applied date criteria remain unchanged until a valid apply.
+Cancel discards date edits only: other filter changes are not undone. Date-only
+clearing and the outer Clear filters action are distinct.
 Clear date ranges preserves sorting; Reset sort and dates restores both defaults.
 
 Saving or updating a personal/team view includes applied sort/date preferences.
+Saved views retain search criteria, not a fixed list of enquiries. Mobile uses the
+shared scrollable sheet; long selected names are also shown in a wrapping readout.
+Edit, remove and team-sharing actions remain capability-controlled.
 Navigation retains them within the viewer/organisation context and selected
 account filter. Switching views copies preferences; editing a draft does not
 change its saved definition. Legacy views use the default sort. Invalid saved
@@ -33,6 +45,11 @@ the conversation thread stays independent. Confirmed queue access loss clears
 displayed case/lookup data. Temporary failures keep a recoverable page. Forward
 paging remains unrestricted; the latest 50 previous-page cursors are retained,
 with an explicit first-page action for earlier navigation.
+While matching work is staged, pagination remains disabled until deliberate
+refresh. A failed refresh retains recoverable rows, reports that the current search
+has not completed and offers Retry. A deliberate refresh clears selections and
+bulk review, including when that request subsequently fails; it never replays a
+bulk action. Confirmed permission loss still clears inaccessible rows.
 
 ## Queue requests
 

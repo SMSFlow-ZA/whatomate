@@ -5,6 +5,7 @@ import {
   inboxDateDraft,
   inboxQueueOrders,
   readInboxDiscovery,
+  validateInboxDates,
 } from './inboxDiscovery'
 
 describe('queue discovery validation', () => {
@@ -54,6 +55,30 @@ describe('queue discovery validation', () => {
 })
 
 describe('local calendar boundaries', () => {
+  it('reports errors only for the affected range without changing the draft', () => {
+    const draft = {
+      ...emptyInboxDates('America/New_York'),
+      openedFrom: '2026-11-03',
+      openedThrough: '2026-11-01',
+      activityFrom: '2026-11-01',
+      activityThrough: '2026-11-01',
+    }
+    const original = { ...draft }
+    expect(validateInboxDates(draft)).toEqual({ opened: 'range' })
+    expect(draft).toEqual(original)
+    expect(
+      validateInboxDates({ ...draft, openedThrough: '2026-11-03' }),
+    ).toEqual({})
+    expect(validateInboxDates({ ...draft, timezone: 'Local' })).toEqual({
+      timezone: 'timezone',
+    })
+    expect(
+      validateInboxDates({
+        ...emptyInboxDates('Pacific/Apia'),
+        activityFrom: '2011-12-30',
+      }),
+    ).toEqual({ activity: 'skippedDay' })
+  })
   it.each([
     ['2026-03-08', 23],
     ['2026-11-01', 25],

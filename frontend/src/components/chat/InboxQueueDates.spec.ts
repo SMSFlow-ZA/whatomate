@@ -95,6 +95,13 @@ it('shows a focusable associated range error and recovers without losing other d
   f.dates()[1].value = '2026-11-02'
   f.dates()[1].dispatchEvent(new Event('input'))
   await nextTick()
+  expect(f.button('inboxDiscovery.applyDates').disabled).toBe(true)
+  expect(f.dates().map((field) => field.getAttribute('aria-invalid'))).toEqual([
+    'true',
+    'true',
+    null,
+    null,
+  ])
   const submit = () =>
     f.root
       .querySelector('form')!
@@ -110,6 +117,8 @@ it('shows a focusable associated range error and recovers without losing other d
   f.dates()[1].value = '2026-11-03'
   f.dates()[1].dispatchEvent(new Event('input'))
   await nextTick()
+  expect(f.root.querySelector('[role=alert]')).toBeNull()
+  expect(f.button('inboxDiscovery.applyDates').disabled).toBe(false)
   submit()
   await nextTick()
   expect(f.root.querySelector('[role=alert]')).toBeNull()

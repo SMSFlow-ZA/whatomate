@@ -3386,7 +3386,8 @@
     "advancedConditions": "Advanced conditions",
     "selectPage": "Select all eligible cases on this page",
     "workflowSummary": "Review conditions and actions",
-    "waitingAge": "Customer waiting · {age}"
+    "waitingAge": "Customer waiting · {age}",
+    "searchAgentsPlaceholder": "Search agents by name"
   },
   "inboxFollowup": {
     "historical": "Viewing historical case {id}",
@@ -4076,7 +4077,7 @@
     "urlHelp": "Enter a full HTTPS link without embedded credentials. The link is stored only; the system does not open it."
   },
   "inboxDiscovery": {
-    "sort": "Sort",
+    "sort": "Sort by",
     "orderDetails": "About this order",
     "dates": "Date ranges",
     "dateHelp": "From and Through include the selected local dates. Activity means customer messages and human replies in this case; notes and delivery receipts do not move it.",
@@ -4122,10 +4123,20 @@
     },
     "error": {
       "timezone": "Choose a valid IANA timezone, such as Africa/Johannesburg.",
-      "range": "Through must be on or after From for each range.",
+      "range": "The Through date must be on or after the From date.",
       "skippedDay": "That calendar date does not exist in the selected timezone. Choose another date.",
       "dates": "Enter valid calendar dates within the supported range. Through must be before 31 December 9999."
-    }
+    },
+    "sortHelp": "Sorting changes the order shown, not case priorities, assignments or response targets.",
+    "inclusiveHelp": "From and Through include the selected local dates.",
+    "activityHelp": "Includes customer messages and human replies. Notes and delivery receipts do not update the activity date.",
+    "cancelHelp": "Cancel discards date edits only. Other filters stay as selected.",
+    "savedCriteriaHelp": "Saved views retain your search criteria, not a fixed list of enquiries.",
+    "viewNamePlaceholder": "For example, Morning follow-ups",
+    "refreshHelp": "Your current page is preserved. Refresh from the first page to see the latest results.",
+    "refreshFailedHelp": "The current search has not completed. Retry to confirm the latest results.",
+    "anyStart": "any start date",
+    "anyEnd": "any end date"
   },
   "inboxPresentation": {
     "safety": "Automation safety controls",

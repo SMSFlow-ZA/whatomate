@@ -16,6 +16,9 @@ import {
   Inbox,
   RotateCw,
   Info,
+  Pencil,
+  Trash2,
+  ChevronDown,
   X,
 } from 'lucide-vue-next'
 import '@/assets/inbox.css'
@@ -23,6 +26,7 @@ import InboxFieldMatchers from './InboxFieldMatchers.vue'
 import InboxConditionBuilder from './InboxConditionBuilder.vue'
 import InboxSLAIndicators from './InboxSLAIndicators.vue'
 import InboxQueueDates from './InboxQueueDates.vue'
+import InboxAppliedDates from './InboxAppliedDates.vue'
 import InboxResponsivePanel from '@/components/shared/InboxResponsivePanel.vue'
 import InboxCaseBadge from './InboxCaseBadge.vue'
 import { reflectCaseUpdate } from '@/lib/inboxPresentation'
@@ -1017,9 +1021,13 @@ async function applyBulk() {
               :disabled="saving"
               @close="filtersOpen = false"
             />
-            <Button variant="outline" size="sm" @click="clearFilters">{{
-              t('inboxUX.resetFilters')
-            }}</Button>
+            <Button
+              variant="outline"
+              size="sm"
+              class="w-full"
+              @click="clearFilters"
+              >{{ t('inboxUX.resetFilters') }}</Button
+            >
           </div>
         </InboxResponsivePanel>
         <InboxResponsivePanel
@@ -1060,22 +1068,41 @@ async function applyBulk() {
                 </option>
               </optgroup>
             </select></label
-          ><Button
-            v-if="currentView?.capabilities?.remove"
-            class="mt-2 text-destructive"
-            variant="ghost"
-            size="sm"
-            @click="removeView"
-            >{{ t('inboxQueue.deleteView') }}</Button
           >
-          <Button
-            v-if="currentView?.capabilities?.edit"
-            variant="outline"
-            size="sm"
-            class="mt-2"
-            @click="editView"
-            >{{ t('common.edit') }}</Button
+          <p
+            v-if="currentView"
+            class="inbox-caption mt-2 break-words"
+            data-saved-view-name
           >
+            {{ currentView.name }}
+          </p>
+          <div
+            v-if="
+              currentView?.capabilities?.edit ||
+              currentView?.capabilities?.remove
+            "
+            class="inbox-view-actions mt-3"
+          >
+            <Button
+              v-if="currentView?.capabilities?.edit"
+              variant="outline"
+              size="sm"
+              @click="editView"
+              ><Pencil class="mr-2 h-4 w-4" aria-hidden="true" />{{
+                t('common.edit')
+              }}</Button
+            >
+            <Button
+              v-if="currentView?.capabilities?.remove"
+              class="text-destructive"
+              variant="outline"
+              size="sm"
+              @click="removeView"
+              ><Trash2 class="mr-2 h-4 w-4" aria-hidden="true" />{{
+                t('inboxQueue.deleteView')
+              }}</Button
+            >
+          </div>
           <h3 class="mt-4 border-t border-border pt-4 font-medium">
             {{
               t(
@@ -1101,9 +1128,18 @@ async function applyBulk() {
             <p class="inbox-caption">
               {{ t('inboxRefinement.savedViewHelp') }}
             </p>
+            <p class="inbox-information inbox-date-guidance">
+              <Info class="h-4 w-4 shrink-0" aria-hidden="true" /><span>{{
+                t('inboxDiscovery.savedCriteriaHelp')
+              }}</span>
+            </p>
             <label class="inbox-label"
               >{{ t('inboxQueue.viewName')
-              }}<input v-model="viewName" maxlength="100" required /></label
+              }}<input
+                v-model="viewName"
+                :placeholder="t('inboxDiscovery.viewNamePlaceholder')"
+                maxlength="100"
+                required /></label
             ><template
               v-if="
                 publishTeams.length &&
@@ -1160,6 +1196,7 @@ async function applyBulk() {
             <Button
               type="submit"
               size="sm"
+              class="w-full"
               :disabled="saving || !viewName.trim()"
               >{{
                 t(editingView ? 'common.save' : 'inboxQueue.saveView')
@@ -1189,7 +1226,7 @@ async function applyBulk() {
       </div>
       <div class="inbox-queue-order">
         <label class="inbox-label min-w-0 flex-1" :for="queueID + '-sort'"
-          ><span class="sr-only">{{ t('inboxDiscovery.sort') }}</span>
+          ><span>{{ t('inboxDiscovery.sort') }}</span>
           <select
             :id="queueID + '-sort'"
             v-model="discovery.order"
@@ -1220,6 +1257,9 @@ async function applyBulk() {
             align="end"
             ><p class="text-sm">
               {{ t('inboxDiscovery.orderHelp.' + discovery.order) }}
+            </p>
+            <p class="inbox-caption mt-2">
+              {{ t('inboxDiscovery.sortHelp') }}
             </p></PopoverContent
           ></Popover
         >
@@ -1244,7 +1284,11 @@ async function applyBulk() {
               { count: filterCount },
               filterCount,
             )
-          }}</span>
+          }}</span
+          ><ChevronDown
+            class="inbox-filter-chevron h-4 w-4 shrink-0"
+            aria-hidden="true"
+          />
         </summary>
         <div class="grid gap-2 pb-2">
           <InboxFilterSummary
@@ -1253,11 +1297,7 @@ async function applyBulk() {
             :teams="teams"
             :users="agents"
           />
-          <p v-if="dateCount" class="inbox-caption">
-            {{
-              t('inboxRefinement.dateSummary', { timezone: discovery.timezone })
-            }}
-          </p>
+          <InboxAppliedDates v-if="dateCount" :discovery="discovery" />
           <div class="flex flex-wrap gap-1.5">
             <Button
               v-for="entry in removableFilters"
@@ -1331,9 +1371,10 @@ async function applyBulk() {
       v-if="pager.changed.value"
       role="status"
       data-queue-refresh-notice
-      class="inbox-queue-refresh border-y border-border p-3"
+      class="inbox-queue-refresh"
     >
-      <p class="text-sm font-medium">
+      <p class="flex items-center gap-2 text-sm font-medium">
+        <RotateCw class="h-4 w-4 shrink-0" aria-hidden="true" />
         {{
           t(
             pager.invalid.value
@@ -1342,16 +1383,17 @@ async function applyBulk() {
           )
         }}
       </p>
+      <p class="inbox-caption mt-2">{{ t('inboxDiscovery.refreshHelp') }}</p>
       <p v-if="selected.length" class="inbox-caption mt-1">
         {{ t('inboxDiscovery.selectionRefresh') }}
       </p>
       <Button
         variant="outline"
         size="sm"
-        class="mt-2"
+        class="mt-3 w-full"
         :disabled="loading"
         @click="refreshFromStart"
-        >{{ t('inboxRefinement.returnsFirstPage') }}</Button
+        >{{ t('inboxDiscovery.refreshStart') }}</Button
       >
       <Button
         v-if="pager.invalid.value"
@@ -1588,12 +1630,20 @@ async function applyBulk() {
         @click="resultsOpen = true"
         >{{ t('inboxRefinement.bulkResults') }}</Button
       >
-      <p v-if="failed" role="alert" class="p-3 text-sm text-destructive">
-        {{ t('inboxQueue.loadError') }}
-        <button type="button" class="underline" @click="refresh">
-          {{ t('inboxQueue.retry') }}
-        </button>
-      </p>
+      <div v-if="failed" role="alert" class="p-3 text-sm">
+        <p class="text-destructive">{{ t('inboxQueue.loadError') }}</p>
+        <p class="inbox-caption mt-2">
+          {{ t('inboxDiscovery.refreshFailedHelp') }}
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          class="mt-2"
+          @click="refresh"
+          >{{ t('inboxQueue.retry') }}</Button
+        >
+      </div>
       <div v-if="loading && !rows.length" role="status" class="p-4">
         <p class="inbox-caption">{{ t('common.loading') }}</p>
         <div

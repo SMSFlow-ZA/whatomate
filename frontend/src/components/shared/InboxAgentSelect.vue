@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { Search } from 'lucide-vue-next'
 const model = defineModel<string | undefined>()
 const props = defineProps<{
   users: { id: string; full_name: string }[]
@@ -24,8 +25,13 @@ const visible = computed(() =>
   <div class="grid min-w-0 gap-2">
     <label class="inbox-label"
       >{{ t('inboxReview.searchAgents')
-      }}<input v-model="search" type="search" :disabled="disabled"
-    /></label>
+      }}<span class="inbox-search-input"
+        ><Search class="h-4 w-4" aria-hidden="true" /><input
+          v-model="search"
+          type="search"
+          :placeholder="t('inboxReview.searchAgentsPlaceholder')"
+          :disabled="disabled" /></span
+    ></label>
     <label class="inbox-label"
       >{{ label
       }}<select v-model="model" :disabled="disabled">
