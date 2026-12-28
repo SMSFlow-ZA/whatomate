@@ -91,6 +91,9 @@ func GetMigrationModels() []MigrationModel {
 		{"InboxIntegration", &models.InboxIntegration{}},
 		{"InboxFieldDefinition", &models.InboxFieldDefinition{}},
 		{"InboxFieldValue", &models.InboxFieldValue{}},
+		{"InboxIntakeBinding", &models.InboxIntakeBinding{}},
+		{"InboxIntakeMapping", &models.InboxIntakeMapping{}},
+		{"InboxFieldStamp", &models.InboxFieldStamp{}},
 		{"Template", &models.Template{}},
 		{"WhatsAppFlow", &models.WhatsAppFlow{}},
 
@@ -149,6 +152,9 @@ func AutoMigrate(db *gorm.DB) error {
 	if err := MigrateInboxWorkflowAuthority(db); err != nil {
 		return err
 	}
+	if err := InstallInboxFieldStamps(db); err != nil {
+		return err
+	}
 	return inboxquality.Backfill(db)
 }
 
@@ -188,6 +194,9 @@ func RunMigrationWithProgress(db *gorm.DB, adminCfg *config.DefaultAdminConfig) 
 	}
 
 	if err := MigrateInboxWorkflowAuthority(silentDB); err != nil {
+		return err
+	}
+	if err := InstallInboxFieldStamps(db); err != nil {
 		return err
 	}
 	if err := inboxquality.Backfill(silentDB); err != nil {

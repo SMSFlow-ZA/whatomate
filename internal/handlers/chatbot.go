@@ -950,6 +950,9 @@ func (a *App) CreateChatbotFlow(r *fastglue.Request) error {
 	// getChatbotFlowsCached selects on is_enabled, so a flow that is even
 	// briefly enabled can start matching trigger keywords on live messages;
 	// createWithFlag keeps a disabled flow disabled from the insert onwards.
+	if err := validateChatIntakeGraph(privateInboxIntegrationDB(a.DB), orgID, userID, "whatsapp", flow.Graph); err != nil {
+		return a.intakeError(r, err)
+	}
 	if err := createWithFlag(a.DB, &flow, "is_enabled", isEnabled); err != nil {
 		a.Log.Error("Failed to create flow", "error", err)
 		return r.SendErrorEnvelope(fasthttp.StatusInternalServerError, "Failed to create flow", nil, "")
@@ -1066,6 +1069,9 @@ func (a *App) UpdateChatbotFlow(r *fastglue.Request) error {
 	}
 	flow.UpdatedByID = &userID
 
+	if err := validateChatIntakeGraph(privateInboxIntegrationDB(a.DB), orgID, userID, "whatsapp", flow.Graph); err != nil {
+		return a.intakeError(r, err)
+	}
 	if err := a.DB.Save(flow).Error; err != nil {
 		a.Log.Error("Failed to update flow", "error", err)
 		return r.SendErrorEnvelope(fasthttp.StatusInternalServerError, "Failed to update flow", nil, "")

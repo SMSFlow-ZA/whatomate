@@ -2632,6 +2632,21 @@
     border-top: 1px solid var(--border);
     padding-top: 0.75rem;
   }
+  .inbox-personalised-dialog > header button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .inbox-personalised-dialog .inbox-personalised-actions button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .inbox-ui .inbox-form-footer button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
   @media (max-width: 40rem) {
     .inbox-page > [data-page-header] {
       padding: 1rem;
@@ -2872,6 +2887,7 @@
       min-height: 44px;
     }
   }
+
   @media (max-width: 40rem) {
     .inbox-ui button {
       min-height: 44px;
@@ -2880,11 +2896,13 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
+
   @media (prefers-reduced-motion: reduce) {
     .inbox-ui .animate-pulse {
       animation: none;
     }
   }
+
   @media (max-width: 639px) {
     .inbox-capacity-table {
       width: 100%;
@@ -3043,11 +3061,13 @@
       min-height: 44px;
     }
   }
+
   @media (min-width: 1024px) {
     .inbox-workflow-facts {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }
+
   @media (max-width: 40rem), (pointer: coarse) {
     .inbox-case-toolbar {
       padding-right: 2.75rem;
@@ -3091,6 +3111,22 @@
       /* Prevent mobile browsers zooming into the search field. */
       /* Prevent mobile browsers zooming into the search field. */
       /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
+      /* Prevent mobile browsers zooming into the search field. */
       font-size: 16px;
     }
     .inbox-queue-alert-link {
@@ -3098,6 +3134,7 @@
       min-width: 44px;
     }
   }
+
   @media (min-width: 768px) {
     .inbox-response-targets .inbox-shift-row {
       display: grid;
@@ -3127,11 +3164,13 @@
       align-self: end;
     }
   }
+
   @media (max-width: 639px) {
     .inbox-ui .inbox-macro-back {
       display: inline-flex;
     }
   }
+
   @media (max-width: 1100px) {
     .inbox-workload .inbox-workload-row {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -3140,65 +3179,26 @@
       grid-column: 1 / -1;
     }
   }
+
   @media (max-width: 359px) {
     .inbox-date-grid {
       grid-template-columns: minmax(0, 1fr);
     }
   }
-}
-/* Touch-sized close action in the explicit send review. */
-.inbox-personalised-dialog > header button {
-  min-width: 44px;
-  min-height: 44px;
-}
 
-.inbox-personalised-dialog .inbox-personalised-actions button {
-  min-height: 44px;
-  min-width: 44px;
-}
-
-.inbox-ui .inbox-form-footer button {
-  min-height: 44px;
-  min-width: 44px;
-}
-
-@media (max-width: 640px), (pointer: coarse) {
-  .inbox-ui button,
-  .inbox-ui select,
-  .inbox-ui input:not([type="checkbox"]):not([type="radio"]) {
-    min-height: 44px;
-  }
-  .inbox-ui button {
-    min-width: 44px;
+  @media (max-width: 40rem), (pointer: coarse) {
+    .inbox-ui button {
+      min-height: 44px;
+      min-width: 44px;
+    }
+    .inbox-ui select {
+      min-height: 44px;
+    }
+    .inbox-ui input:not([type="checkbox"]):not([type="radio"]) {
+      min-height: 44px;
+    }
   }
 }
 
-@media (max-width: 640px), (pointer: coarse) {
-  .inbox-ui button,
-  .inbox-ui select,
-  .inbox-ui input:not([type="checkbox"]):not([type="radio"]) {
-    min-height: 44px;
-  }
-  .inbox-ui button {
-    min-width: 44px;
-  }
-  .inbox-ui a,
-  .inbox-ui summary {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-  }
-}
-.inbox-ui :is(.inbox-notice-entry, .inbox-supervisor-notice-entry) {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0.5rem 0;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.inbox-notices a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-}
+@media(max-width:640px),(pointer:coarse){.inbox-ui button,.inbox-ui select,.inbox-ui input:not([type=checkbox]):not([type=radio]){min-height:44px}.inbox-ui button{min-width:44px}.inbox-ui a,.inbox-ui summary{display:inline-flex;align-items:center;min-height:44px}}
+.inbox-notices a,.inbox-notice-entry,.inbox-supervisor-notice-entry{display:inline-flex;align-items:center;min-height:44px}

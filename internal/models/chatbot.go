@@ -214,6 +214,8 @@ func (ChatbotFlowStep) TableName() string {
 
 // ChatbotSession tracks active conversation sessions
 type ChatbotSession struct {
+	InboxInboundMessageID *uuid.UUID `gorm:"type:uuid" json:"-"`
+	IntakeReplyToWAMID    string     `gorm:"-" json:"-"`
 	BaseModel
 	OrganizationID  uuid.UUID     `gorm:"type:uuid;index;not null" json:"organization_id"`
 	ContactID       uuid.UUID     `gorm:"type:uuid;index;not null" json:"contact_id"`
@@ -296,6 +298,7 @@ type SLATracking struct {
 
 // AgentTransfer tracks when conversations are transferred to human agents
 type AgentTransfer struct {
+	InboxIntakeSessionID *uuid.UUID `gorm:"type:uuid" json:"-"`
 	BaseModel
 	OrganizationID      uuid.UUID      `gorm:"type:uuid;index;not null" json:"organization_id"`
 	ContactID           uuid.UUID      `gorm:"type:uuid;index;not null" json:"contact_id"`

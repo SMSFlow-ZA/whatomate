@@ -13,13 +13,13 @@ import (
 	"gorm.io/gorm"
 )
 
-func intakeCase(t *testing.T, f fieldRequirementFixture, account, contact uuid.UUID) models.InboxCase {
+func intakeCase(t *testing.T, f responsePolicyFixture, account, contact uuid.UUID) models.InboxCase {
 	t.Helper()
 	c := newInboxCase(inboxThread{f.org.ID, account, contact}, time.Now().UTC(), &f.admin.ID, nil)
 	require.NoError(t, f.db.Create(&c).Error)
 	return c
 }
-func intakeField(t *testing.T, f fieldRequirementFixture, key, scope, kind string, rule *models.InboxFieldRequirement) models.InboxFieldDefinition {
+func intakeField(t *testing.T, f responsePolicyFixture, key, scope, kind string, rule *models.InboxFieldRequirement) models.InboxFieldDefinition {
 	t.Helper()
 	d := models.InboxFieldDefinition{OrganizationID: f.org.ID, Key: key, Label: key, Scope: scope, Kind: kind, RequiredWhen: rule}
 	require.NoError(t, d.Validate())
@@ -211,5 +211,12 @@ func TestInboxFieldDefinitionRejectsStaleConditionalEditsWithoutChangingLegacyRe
 	require.Nil(t, fresh.RequiredWhen)
 }
 
-type fieldRequirementFixture struct {a *App;db *gorm.DB;org *models.Organization;admin *models.User;account *models.WhatsAppAccount}
-func newFieldRequirementFixture(t *testing.T)fieldRequirementFixture{t.Helper();db:=testutil.SetupTestDB(t);org:=testutil.CreateTestOrganization(t,db);require.NoError(t,db.Model(org).Update("inbox_workflows_enabled",true).Error);return fieldRequirementFixture{a:&App{DB:db,Log:testutil.NopLogger()},db:db,org:org,admin:testutil.CreateTestUser(t,db,org.ID,testutil.WithSuperAdmin()),account:testutil.CreateTestWhatsAppAccount(t,db,org.ID)}}
+type fieldRequirementFixture = responsePolicyFixture
+
+func newFieldRequirementFixture(t *testing.T) fieldRequirementFixture {
+	t.Helper()
+	db := testutil.SetupTestDB(t)
+	org := testutil.CreateTestOrganization(t, db)
+	require.NoError(t, db.Model(org).Update("inbox_workflows_enabled", true).Error)
+	return fieldRequirementFixture{a: &App{DB: db, Log: testutil.NopLogger()}, db: db, org: org, admin: testutil.CreateTestUser(t, db, org.ID, testutil.WithSuperAdmin()), account: testutil.CreateTestWhatsAppAccount(t, db, org.ID)}
+}
