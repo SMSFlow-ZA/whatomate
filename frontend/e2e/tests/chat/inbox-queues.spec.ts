@@ -44,8 +44,8 @@ test('filters queues, saves a view, and reviews a bulk resolve', async ({
     )
     await page.goto('/chat')
     await page.getByRole('button', { name: 'Queues', exact: true }).click()
-    await page.getByRole('button', { name: 'Unassigned', exact: true }).click()
-    await page.getByRole('button', { name: 'Filters', exact: true }).click()
+    await page.getByRole('button', { name: /^Unassigned/ }).click()
+    await page.getByRole('button', { name: /^Filters/ }).click()
     await page
       .getByRole('combobox', { name: 'WhatsApp account', exact: true })
       .selectOption(account.id)
