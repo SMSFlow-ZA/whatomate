@@ -11,7 +11,7 @@ import InboxTeamCapacity from "@/components/settings/InboxTeamCapacity.vue";
 import InboxSLAIndicators from "./InboxSLAIndicators.vue";
 import InboxSummary from "@/components/shared/InboxSummary.vue";
 import InboxTabs from "@/components/shared/InboxTabs.vue";
-import InboxCapacityOverview from "./InboxCapacityOverview.vue";
+import InboxWorkload from "./InboxWorkload.vue";
 import InboxSLAHistory from "./InboxSLAHistory.vue";
 
 const { t } = useI18n();
@@ -238,7 +238,7 @@ onUnmounted(() => {
       v-if="section === 'history'"
       :account="account"
       :team="team"
-    /><InboxCapacityOverview
+    /><InboxWorkload
       v-else-if="section === 'workload'"
       :account="account"
       :team="team"

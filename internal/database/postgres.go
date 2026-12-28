@@ -76,6 +76,7 @@ func GetMigrationModels() []MigrationModel {
 		{"InboxCaseActivity", &models.InboxCaseActivity{}},
 		{"InboxSavedView", &models.InboxSavedView{}},
 		{"InboxAgentCapacity", &models.InboxAgentCapacity{}},
+		{"InboxCapacityPreset", &models.InboxCapacityPreset{}},
 		{"InboxSLAPolicy", &models.InboxSLAPolicy{}},
 		{"InboxSLAVersion", &models.InboxSLAVersion{}},
 		{"InboxSLAObligation", &models.InboxSLAObligation{}},

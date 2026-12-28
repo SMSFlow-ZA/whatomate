@@ -101,6 +101,7 @@ func runMigrations(db *gorm.DB) error {
 		&models.InboxCaseActivity{},
 		&models.InboxSavedView{},
 		&models.InboxAgentCapacity{},
+		&models.InboxCapacityPreset{},
 		&models.InboxSLAPolicy{},
 		&models.InboxSLAVersion{},
 		&models.InboxSLAObligation{},

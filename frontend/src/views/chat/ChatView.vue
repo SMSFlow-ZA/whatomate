@@ -7,6 +7,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useOrganizationsStore } from '@/stores/organizations'
 import { inboxService, type InboxCase } from '@/services/inbox'
 import InboxMacroPicker from '@/components/chat/InboxMacroPicker.vue'
+import InboxAssignmentDialog from '@/components/chat/InboxAssignmentDialog.vue'
 import InboxCaseActions from '@/components/chat/InboxCaseActions.vue'
 import InboxQueues from '@/components/chat/InboxQueues.vue'
 import { useUsersStore } from '@/stores/users'
@@ -2784,7 +2785,9 @@ async function sendMediaMessage() {
     </Modal>
 
     <!-- Assign Contact Dialog -->
+    <InboxAssignmentDialog v-if="canAssignContacts && !inboxReadOnly && inboxEnabled && inboxAccountId && contactsStore.currentContact" v-model="isAssignDialogOpen" :account="inboxAccountId" :contact="contactsStore.currentContact.id" @assigned="updateInboxSummary($event);refreshInboxSummaries()"/>
     <Modal
+      v-if="!(inboxEnabled && inboxAccountId)"
       v-model:open="isAssignDialogOpen"
       size="small"
       :title="$t('chat.assignContact')"
