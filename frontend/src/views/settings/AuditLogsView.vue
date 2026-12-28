@@ -9,7 +9,7 @@ import {
   watch,
 } from "vue";
 import { PageHeader, DataTable, type Column } from "@/components/shared";
-import { ScrollText, RefreshCw, Download, ChevronDown } from "@/lib/icons";
+import { ScrollText, RefreshCw, Download } from "@/lib/icons";
 import {
   auditLogsService,
   type AuditChoices,
@@ -187,7 +187,7 @@ onUnmounted(() => {
           aria-label="Audit filters"
           @submit.prevent="apply()"
         >
-          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+          <div class="audit-filter-grid">
             <div
               v-for="filter in filterChoices"
               :key="filter.key"
@@ -245,14 +245,10 @@ onUnmounted(() => {
             <summary
               class="min-h-11 cursor-pointer flex items-center gap-2 font-medium text-sm"
             >
-              <ChevronDown
-                aria-hidden="true"
-                class="h-4 w-4 group-open:rotate-180"
-              />
               <span>More filters · event and identifiers</span>
             </summary>
             <div
-              class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 pt-2"
+              class="audit-filter-grid pt-2"
             >
               <label class="space-y-1.5 text-sm font-medium"
                 >Category
@@ -499,22 +495,9 @@ onUnmounted(() => {
           </p>
           <div class="flex items-end gap-3 flex-wrap">
             <label class="space-y-1.5 text-sm font-medium"
-              >Rows per CSV part<Select
-                v-model="exportSize"
-                :disabled="exporting || !!exportCursor"
-                ><SelectTrigger
-                  class="w-36 min-h-11"
-                  aria-label="Rows per CSV part"
-                  ><SelectValue /></SelectTrigger
-                ><SelectContent
-                  ><SelectItem
-                    v-for="size in ['100', '250', '1000']"
-                    :key="size"
-                    :value="size"
-                    >{{ size }}</SelectItem
-                  ></SelectContent
-                ></Select
-              ></label
+              >Rows per CSV part<select v-model="exportSize" :disabled="exporting" aria-label="Rows per CSV part">
+<option v-for="size in ['100','250','1000']" :key="size" :value="size">{{size}}</option>
+</select></label
             ><button
               :disabled="exporting || busy || dirty"
               class="min-h-11"
