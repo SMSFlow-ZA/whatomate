@@ -18,8 +18,12 @@ import (
 
 type inboxQueueRow struct {
 	models.InboxCase
-	AccountName string `json:"account_name"`
-	ContactName string `json:"contact_name"`
+	AssigneeName   string            `json:"assignee_name"`
+	TeamName       string            `json:"team_name"`
+	MessagePreview string            `json:"message_preview"`
+	AccountName    string            `json:"account_name"`
+	SLA            *inboxSLASnapshot `gorm:"-" json:"sla,omitempty"`
+	ContactName    string            `json:"contact_name"`
 }
 
 func validateInboxFilter(f models.InboxQueueFilter) bool {
@@ -128,10 +132,18 @@ func (a *App) ListInboxQueue(r *fastglue.Request) error {
 	if err != nil {
 		return a.inboxError(r, err)
 	}
+	rows, hasMore, err := a.prepareInboxRows(org, rows)
+	if err != nil {
+		return a.inboxError(r, err)
+	}
+	return r.SendEnvelope(map[string]any{"cases": rows, "has_more": hasMore})
+}
+
+func (a *App) prepareInboxRows(org uuid.UUID, rows []inboxQueueRow) ([]inboxQueueRow, bool, error) {
 	// Match the contact service's phone masking rules for numeric profile names.
 	mask, err := inboxMessageMasking(a.DB, org)
 	if err != nil {
-		return a.inboxError(r, err)
+		return nil, false, err
 	}
 	if mask {
 		for i := range rows {
@@ -142,7 +154,18 @@ func (a *App) ListInboxQueue(r *fastglue.Request) error {
 	if hasMore {
 		rows = rows[:50]
 	}
-	return r.SendEnvelope(map[string]any{"cases": rows, "has_more": hasMore})
+	base := make([]models.InboxCase, len(rows))
+	for i := range rows {
+		base[i] = rows[i].InboxCase
+	}
+	snapshots, err := a.inboxSLASnapshots(org, base, time.Now().UTC())
+	if err != nil {
+		return nil, false, err
+	}
+	for i := range rows {
+		rows[i].SLA = snapshots[rows[i].ID]
+	}
+	return rows, hasMore, nil
 }
 
 func parseInboxQueuePage(args *fasthttp.Args) int {
@@ -408,3 +431,9 @@ func tagInboxCase(tx *gorm.DB, c *models.InboxCase, contact *models.Contact, use
 	}
 	return appendInboxActivity(tx, *c, models.InboxCaseActivity{ActorID: &user, Kind: "tagged"})
 }
+
+const inboxQueueOwnerJoin = "LEFT JOIN users inbox_owner ON inbox_owner.id = inbox_cases.assignee_id AND inbox_owner.deleted_at IS NULL AND EXISTS (SELECT 1 FROM user_organizations uo WHERE uo.deleted_at IS NULL AND uo.user_id = inbox_owner.id AND uo.organization_id = inbox_cases.organization_id)"
+
+const inboxQueueTeamJoin = "LEFT JOIN teams inbox_team ON inbox_team.id = inbox_cases.team_id AND inbox_team.organization_id = inbox_cases.organization_id AND inbox_team.deleted_at IS NULL"
+
+const inboxQueueColumns = "inbox_cases.*, wa.name AS account_name, c.profile_name AS contact_name, COALESCE(inbox_owner.full_name,'') AS assignee_name, COALESCE(inbox_team.name,'') AS team_name, COALESCE((SELECT left(m.content,160) FROM messages m WHERE m.organization_id = inbox_cases.organization_id AND m.contact_id = inbox_cases.contact_id AND m.whats_app_account = wa.name AND m.direction = 'incoming' AND m.deleted_at IS NULL ORDER BY m.created_at DESC,m.id DESC LIMIT 1),'') AS message_preview"
