@@ -293,7 +293,9 @@ test('reviews recorded integration truth and cursor history without dispatching'
           name: 'Recovery decisions',
           exact: true,
         })
-        await decisionButton.click()
+        await expect(decisionButton).toHaveCount(3)
+        // Each operation links to this workflow's shared recovery history.
+        await decisionButton.first().click()
         const records = operations.locator('.integration-records')
         await expect(
           records.getByText('Synthetic operator record 052', { exact: true }),

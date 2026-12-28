@@ -30,7 +30,7 @@ import (
 type App struct {
 	// Nil uses the hardened HTTP client. Tests may inject a fake provider.
 	InboxIntegrationExecutor inboxintegration.Executor
-	AIConnections *aiconnections.Service
+	AIConnections            *aiconnections.Service
 	ManagedWhatsAppSchema    bool
 	BuildSourceURL           string
 	Config                   *config.Config
