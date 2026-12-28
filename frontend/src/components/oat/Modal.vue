@@ -8,6 +8,7 @@ const props = defineProps<{
   title?: string
   description?: string
   alert?: boolean
+  preventClose?: boolean
   size?: 'small' | 'large'
 }>()
 
@@ -35,9 +36,14 @@ function onNativeClose() {
   if (props.open) emit('update:open', false)
 }
 
+function onCancel(event: Event) {
+  if (props.preventClose) event.preventDefault()
+  else onNativeClose()
+}
+
 // The dialog has no padding, so a click whose target is the dialog itself hit the backdrop.
 function onClick(e: MouseEvent) {
-  if (props.alert || e.target !== dialog.value) return
+  if (props.preventClose || props.alert || e.target !== dialog.value) return
   emit('update:open', false)
 }
 </script>
@@ -48,7 +54,7 @@ function onClick(e: MouseEvent) {
     :role="alert ? 'alertdialog' : undefined"
     :aria-label="title"
     :style="size ? { width: widths[size] } : undefined"
-    @cancel="onNativeClose"
+    @cancel="onCancel"
     @close="onNativeClose"
     @click="onClick"
   >
@@ -61,6 +67,7 @@ function onClick(e: MouseEvent) {
           type="button"
           class="ghost small icon"
           :aria-label="t('common.close')"
+          :disabled="preventClose"
           @click="emit('update:open', false)"
         >
           <X :size="16" />

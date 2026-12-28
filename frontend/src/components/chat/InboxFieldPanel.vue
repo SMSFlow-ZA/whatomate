@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch, onMounted, onUnmounted } from 'vue'
+import { isInboxAccessFailure } from '@/lib/inboxAccess'
 import { useI18n } from 'vue-i18n'
 import { toast } from '@/lib/toast'
 import {
@@ -8,6 +9,8 @@ import {
   type FieldDefinition,
 } from '@/services/inbox'
 import InboxFieldInput from './InboxFieldInput.vue'
+import { useInboxDraftGuard } from '@/composables/useInboxDraftGuard'
+import UnsavedChangesDialog from '@/components/shared/UnsavedChangesDialog.vue'
 
 const props = defineProps<{
   contact: string
@@ -23,6 +26,14 @@ const subjectId = ref('')
 const busy = ref('')
 const ready = ref(false)
 const failed = ref(false)
+const errors = ref<Record<string, string>>({})
+const dirty = computed(() =>
+  Object.keys(values.value).some(
+    (id) => (values.value[id] ?? null) !== (stored.value[id] ?? null),
+  ),
+)
+const { discardOpen, confirmDiscard, cancelDiscard, requestDiscard } =
+  useInboxDraftGuard(() => dirty.value)
 let request = 0
 const visible = computed(() =>
   definitions.value.filter(
@@ -32,9 +43,10 @@ const visible = computed(() =>
   ),
 )
 
-async function load() {
+async function load(background = false) {
   const sequence = ++request
-  ready.value = false
+  const authored = JSON.stringify(values.value)
+  if (!background) ready.value = false
   failed.value = false
   const { account, contact } = props
   if (account && !props.caseId) return
@@ -46,13 +58,20 @@ async function load() {
       return
     const [rules, reply] = await Promise.all([
       inboxService.fieldDefinitions(account ? 'case' : 'contact'),
-      inboxService.fieldValues(contact, account),
+      inboxService.fieldValues(
+        contact,
+        account,
+        account ? props.caseId : undefined,
+      ),
     ])
+    if (sequence !== request) return
     if (
-      sequence !== request ||
-      (account && props.caseId !== reply.data.data.subject_id)
+      background &&
+      (dirty.value || busy.value || authored !== JSON.stringify(values.value))
     )
-      return
+      return false
+    if (account && props.caseId !== reply.data.data.subject_id)
+      throw new Error('Case context changed')
     definitions.value = rules.data.data.definitions
     subjectId.value = reply.data.data.subject_id
     stored.value = Object.fromEntries(
@@ -60,18 +79,29 @@ async function load() {
     )
     values.value = { ...stored.value }
     ready.value = true
-  } catch {
-    if (sequence === request) failed.value = true
+  } catch (error) {
+    if (sequence === request) {
+      if (isInboxAccessFailure(error)) clearPrivateFields()
+      else failed.value = true
+    }
+    return false
   }
 }
-watch(() => [props.contact, props.account, props.caseId], load, {
-  immediate: true,
-})
+watch(
+  () => [props.contact, props.account, props.caseId],
+  () => load(),
+  {
+    immediate: true,
+  },
+)
 function update(id: string, value: FieldValue) {
   values.value[id] = value
+  delete errors.value[id]
 }
 async function save(d: FieldDefinition) {
   const sequence = request
+  const focused = document.activeElement
+  let saved = false
   const value = values.value[d.id] ?? null
   busy.value = d.id
   try {
@@ -84,52 +114,182 @@ async function save(d: FieldDefinition) {
     )
     if (sequence === request) {
       stored.value[d.id] = value
+      saved = true
       toast.success(t('settings.saved'))
     }
-  } catch {
-    if (sequence === request) toast.error(t('inboxFields.saveError'))
+  } catch (error) {
+    if (sequence === request) {
+      if (isInboxAccessFailure(error)) {
+        clearPrivateFields()
+        return
+      }
+      errors.value[d.id] = t('inboxFields.saveError')
+      toast.error(errors.value[d.id])
+    }
   } finally {
     busy.value = ''
   }
+  if (saved && sequence === request) {
+    await nextTick()
+    if (
+      document.activeElement === document.body ||
+      document.activeElement === focused
+    )
+      document.getElementById('field-input-' + d.id)?.focus()
+  }
 }
+async function cancelField(id: string) {
+  const sequence = request
+  values.value[id] = stored.value[id] ?? null
+  delete errors.value[id]
+  await nextTick()
+  if (sequence === request)
+    document.getElementById('field-input-' + id)?.focus()
+}
+function clearPrivateFields() {
+  request++
+  definitions.value = []
+  values.value = {}
+  stored.value = {}
+  subjectId.value = ''
+  ready.value = false
+  failed.value = true
+  busy.value = ''
+  cancelDiscard()
+}
+
+function retryLoad() {
+  void load()
+}
+let livePoll: ReturnType<typeof setInterval> | undefined
+function pollVisible() {
+  if (
+    document.visibilityState === 'visible' &&
+    !busy.value &&
+    !dirty.value &&
+    !discardOpen.value
+  )
+    void load()
+}
+onMounted(() => {
+  livePoll = setInterval(pollVisible, 30000)
+  document.addEventListener('visibilitychange', pollVisible)
+})
+onUnmounted(() => {
+  request++
+  clearInterval(livePoll)
+  document.removeEventListener('visibilitychange', pollVisible)
+})
+defineExpose({ requestLeave: requestDiscard, hasDraft: () => dirty.value })
 </script>
 <template>
+  <UnsavedChangesDialog
+    :open="discardOpen"
+    @leave="confirmDiscard"
+    @stay="cancelDiscard"
+  />
   <section
     v-if="failed || (ready && visible.length)"
     class="inbox-ui inbox-fields-panel"
   >
-    <h3 class="mb-2 font-medium">
-      {{ t(account ? 'inboxUX.caseFieldTitle' : 'inboxUX.contactFieldTitle') }}
-    </h3>
-    <p v-if="failed" role="alert">{{ t('inboxFields.loadError') }}</p>
-    <ul v-else class="grid gap-2">
+    <div class="inbox-field-heading">
+      <h3 class="inbox-section-heading">
+        {{
+          t(account ? 'inboxUX.caseFieldTitle' : 'inboxUX.contactFieldTitle')
+        }}
+      </h3>
+      
+    </div>
+    <div v-if="failed" role="alert">
+      {{ t(ready ? 'inboxLive.fieldRefreshError' : 'inboxFields.loadError') }}
+      <p v-if="ready && dirty" class="inbox-caption">
+        {{ t('inboxLive.finishFieldEdit') }}
+      </p>
+      <button @click="retryLoad" type="button" class="outline small">{{
+        t('common.retry')
+      }}</button>
+    </div>
+    <ul v-if="ready" class="grid gap-2">
       <li v-for="d in visible" :key="d.id" class="grid gap-1">
-        <label
+        <label class="inbox-field-label" :for="'field-input-' + d.id"
           >{{ d.label }}
+          <small v-if="!canWrite && !d.archived_at">
+            · {{ t('inboxReview.readOnly') }}</small
+          >
           <small v-if="d.required_on_resolve && !d.archived_at">
             · {{ t('inboxFields.required') }}</small
           ><small v-if="d.archived_at">
             · {{ t('inboxFields.archived') }}</small
           ></label
         >
-        <form class="flex items-center gap-2" @submit.prevent="save(d)">
+        <p
+          :id="'field-help-' + d.id"
+          class="inbox-caption"
+          :class="{
+            'sr-only':
+              !d.description && !(d.conditional_required && !d.archived_at),
+          }"
+        >
+          {{ d.description }}
+          <span v-if="d.conditional_required && !d.archived_at">{{
+            t('inboxIntake.conditional')
+          }}</span>
+          <span
+            v-if="d.required_on_resolve && !d.archived_at"
+            class="sr-only"
+            >{{ t('inboxFields.required') }}</span
+          >
+          <span v-if="d.archived_at" class="sr-only">{{
+            t('inboxFields.archived')
+          }}</span>
+        </p>
+        <form class="inbox-field-editor" @submit.prevent="save(d)">
           <InboxFieldInput
+            :id="'field-input-' + d.id"
             :definition="d"
+            :aria-describedby="
+              'field-help-' +
+              d.id +
+              (errors[d.id] ? ' field-error-' + d.id : '')
+            "
+            :aria-invalid="!!errors[d.id]"
             :model-value="values[d.id] ?? null"
             :disabled="!!d.archived_at || !canWrite || !!busy"
             @update:model-value="(value) => update(d.id, value)"
           />
-          <button
-            v-if="canWrite && !d.archived_at"
-            type="submit"
-            :disabled="
-              !!busy || (stored[d.id] ?? null) === (values[d.id] ?? null)
+          <div
+            v-if="
+              canWrite &&
+              !d.archived_at &&
+              (stored[d.id] ?? null) !== (values[d.id] ?? null)
             "
-            class="outline small"
+            class="inbox-field-actions"
           >
-            {{ t('common.save') }}
-          </button>
+            <button
+             
+             
+              type="submit"
+              :disabled="
+                !!busy || (stored[d.id] ?? null) === (values[d.id] ?? null)
+              "
+               class="outline small">{{ t('common.save') }}</button>
+            <button
+              type="button"
+             
+             
+              :disabled="!!busy"
+              @click="cancelField(d.id)"
+               class="ghost small">{{ t('common.cancel') }}</button>
+          </div>
         </form>
+        <p
+          v-if="errors[d.id]"
+          :id="'field-error-' + d.id"
+          role="alert"
+          class="text-sm text-destructive"
+        >
+          {{ errors[d.id] }}
+        </p>
       </li>
     </ul>
   </section>

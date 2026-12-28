@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { nextTick } from 'vue'
+import InboxResolutionDialog from './InboxResolutionDialog.vue'
 import InboxFieldPanel from "./InboxFieldPanel.vue"
 import InboxSLAIndicators from './InboxSLAIndicators.vue'
 import { Check, Flag, Clock, History, RotateCcw } from '@/lib/icons'
@@ -14,6 +16,8 @@ import {
   type InboxCase,
 } from '@/services/inbox'
 
+const resolutionOpen = ref(false)
+const resolutionAction = ref<HTMLButtonElement>()
 const props = defineProps<{
   accountId: string
   contactId: string
@@ -134,7 +138,7 @@ async function update(input: {
       await load()
     } else if (isHttpError(error) && error.response?.status === 422) {
       toast.error(t('inboxFields.missing'))
-      emit('needs-fields')
+      resolutionOpen.value = true
     } else {
       toast.error(t('inboxWorkflow.updateError'))
     }
@@ -143,6 +147,13 @@ async function update(input: {
   }
 }
 
+async function completeResolution(value: InboxCase) {
+ current.value = value
+  emit('changed', value)
+  await load()
+  await nextTick()
+  resolutionAction.value?.focus()
+}
 function selectStatus(event: Event) {
   const control = event.target as HTMLSelectElement
   const status = control.value as CaseStatus
@@ -172,6 +183,7 @@ function saveSnooze() {
 </script>
 
 <template>
+  <InboxResolutionDialog v-if="canWrite" v-model="resolutionOpen" :account="accountId" :contact="contactId" @resolved="completeResolution" />
   <section
     class="inbox-ui"
     :class="history ? 'inbox-case-details' : 'inbox-case-toolbar'"
@@ -268,6 +280,7 @@ function saveSnooze() {
         }}</span>
         <button
           v-if="canWrite"
+          ref="resolutionAction"
           type="button"
           class="small ml-auto"
           :class="{ outline: isResolved }"

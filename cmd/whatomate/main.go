@@ -669,6 +669,8 @@ func setupRoutes(g *fastglue.Fastglue, app *handlers.App, lo logf.Logger, basePa
 	g.DELETE("/api/inbox/views/{id}", app.DeleteInboxSavedView)
 	g.POST("/api/inbox/cases/bulk", app.BulkUpdateInboxCases)
 	g.GET("/api/inbox/accounts/{account_id}/contacts/{id}", app.GetInboxConversation)
+	g.GET("/api/inbox/accounts/{account_id}/contacts/{id}/resolution", app.InboxResolutionRequirements)
+	g.POST("/api/inbox/accounts/{account_id}/contacts/{id}/resolve", app.CompleteAndResolveInboxCase)
 	g.PUT("/api/inbox/accounts/{account_id}/contacts/{id}", app.UpdateInboxConversation)
 
 	// Tags
