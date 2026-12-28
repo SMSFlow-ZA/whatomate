@@ -646,7 +646,7 @@
   flex-wrap: wrap;
   gap: 0.25rem;
 }
-.inbox-queue-shortcuts button { border:1px solid transparent; }
+.inbox-queue-shortcuts button { background:transparent; color:var(--foreground); border:1px solid transparent; padding:.375rem .5rem; min-height:2rem; font-size:.8125rem; }
 .inbox-queue-shortcuts button:hover {
   background: var(--muted);
 }
@@ -676,7 +676,10 @@
   margin-top: 0.25rem;
   accent-color: var(--primary);
 }
-.inbox-queue-open { padding:0; }
+.inbox-queue-open { display:block; flex:1; min-width:0; padding:0; text-align:left; white-space:normal; border:0; color:var(--foreground); }
+.inbox-queue-open > strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.inbox-queue-open > span { display:block; }
+.inbox-queue-open > span:last-of-type { display:flex; gap:.375rem; flex-wrap:wrap; }
 .inbox-queue-bulk {
   padding: 0.75rem;
   border-bottom: 1px solid var(--border);
