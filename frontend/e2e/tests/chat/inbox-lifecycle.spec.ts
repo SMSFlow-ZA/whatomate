@@ -34,15 +34,23 @@ test('starts, snoozes and resolves a case inside the chat thread', async ({ page
     const tomorrow = new Date(Date.now() + 48 * 60 * 60 * 1000)
     const localDate = new Date(tomorrow.getTime() - tomorrow.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
     await page.getByLabel('Snooze until').fill(localDate)
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await page.getByRole('dialog', { name: 'Snooze case', exact: true }).getByRole('button', { name: 'Snooze case', exact: true }).click()
     await expect(status).toHaveValue('snoozed')
-    await expect(page.getByRole('link', { name: /E2E Demo customer/ })).toContainText('Snoozed')
+    const thread = '/api/inbox/accounts/' + account.id + '/contacts/' + contact.id
+    const original = (await (await api.get(thread)).json()).data.case
+    expect(original.status).toBe('snoozed')
     if (process.env.INBOX_CAPTURE) await page.screenshot({ path: testInfo.outputPath('inbox-case-desktop.png') })
+    await page.getByRole('button', { name: 'Resolve', exact: true }).click()
+    await page.getByRole('dialog', { name: 'Resolve this case?', exact: true }).getByRole('button', { name: 'Resolve case', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Start new case', exact: true })).toBeVisible()
+    expect((await (await api.get(thread)).json()).data.case.status).toBe('resolved')
     await page.setViewportSize({ width: 390, height: 844 })
-    await status.selectOption('resolved')
-    await expect(status).toHaveValue('resolved')
     if (process.env.INBOX_CAPTURE) await page.screenshot({ path: testInfo.outputPath('inbox-case-mobile.png') })
-    await status.selectOption('open')
+    await page.getByRole('button', { name: 'Start new case', exact: true }).click()
+    const next = (await (await api.get(thread)).json()).data.case
+    expect(next.id).not.toBe(original.id)
+    expect(next.status).toBe('open')
+    await page.setViewportSize({ width: 1280, height: 720 })
     await expect(status).toHaveValue('open')
   } finally {
     await api.put('/api/inbox/workflows', { enabled: wasEnabled })
