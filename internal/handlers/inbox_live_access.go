@@ -3,7 +3,7 @@ package handlers
 import (
 	"context"
 	"errors"
-"time"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/shridarpatil/whatomate/internal/inboxlive"
@@ -14,11 +14,21 @@ import (
 
 // Socket identity supplies org/user/claims; the watch cannot supply authority.
 // Redis is used only to check a bound session, never as the role authority.
-func(a *App)inboxLiveViewer(ctx context.Context,org,user uuid.UUID,claims *middleware.JWTClaims)(inboxCurrentViewer,error){
- if claims!=nil&&(claims.UserID!=user||claims.OrganizationID!=org||claims.ExpiresAt!=nil&&!time.Now().Before(claims.ExpiresAt.Time)){return inboxCurrentViewer{},errInboxViewerUnauthenticated}
- db:=a.DB.WithContext(ctx);viewer,err:=loadInboxCurrentViewer(db,org,user,nil);if err!=nil{return viewer,err}
- var organization models.Organization;if err:=db.Select("id,settings").First(&organization,"id=?",org).Error;err!=nil{return viewer,err};viewer.MaskPhones,_=organization.Settings["mask_phone_numbers"].(bool)
- return a.inboxLiveEnabledViewer(db,viewer)
+func (a *App) inboxLiveViewer(ctx context.Context, org, user uuid.UUID, claims *middleware.JWTClaims) (inboxCurrentViewer, error) {
+	if claims != nil && (claims.UserID != user || claims.OrganizationID != org || claims.ExpiresAt != nil && !time.Now().Before(claims.ExpiresAt.Time)) {
+		return inboxCurrentViewer{}, errInboxViewerUnauthenticated
+	}
+	db := a.DB.WithContext(ctx)
+	viewer, err := loadInboxCurrentViewer(db, org, user, nil)
+	if err != nil {
+		return viewer, err
+	}
+	var organization models.Organization
+	if err := db.Select("id,settings").First(&organization, "id=?", org).Error; err != nil {
+		return viewer, err
+	}
+	viewer.MaskPhones, _ = organization.Settings["mask_phone_numbers"].(bool)
+	return a.inboxLiveEnabledViewer(db, viewer)
 }
 
 func (a *App) inboxLiveEnabledViewer(db *gorm.DB, viewer inboxCurrentViewer) (inboxCurrentViewer, error) {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {useInboxLive} from '@/composables/useInboxLive'
+import { useInboxLive } from "@/composables/useInboxLive";
 import InboxRefreshStatus from "@/components/shared/InboxRefreshStatus.vue";
 import InboxAvailabilityBadge from "@/components/shared/InboxAvailabilityBadge.vue";
 import { isInboxAccessFailure } from "@/lib/inboxAccess";
@@ -223,7 +223,7 @@ function clearPrivateCapacity() {
 const live = useInboxLive(
   () =>
     account.value && props.team
-      ? { kind: 'capacity', account_id: account.value, team_id: props.team }
+      ? { kind: "capacity", account_id: account.value, team_id: props.team }
       : null,
   {
     active: () => enabled.value,
@@ -232,17 +232,17 @@ const live = useInboxLive(
       loading.value || !!busy.value || unsavedLimits.value || discardOpen.value,
     refresh: load,
     clear: () => {
-      sequence++
-      rows.value = []
-      originalLimits.clear()
-      lastUpdated.value = ''
-      loading.value = false
-      busy.value = ''
-      cancelDiscard()
+      sequence++;
+      rows.value = [];
+      originalLimits.clear();
+      lastUpdated.value = "";
+      loading.value = false;
+      busy.value = "";
+      cancelDiscard();
     },
     denied: clearPrivateCapacity,
   },
-)
+);
 </script>
 <template>
   <UnsavedChangesDialog
@@ -274,7 +274,9 @@ const live = useInboxLive(
     <div class="inbox-subsection">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h3 class="inbox-section-heading">{{ t("inboxCapacity.title") }}</h3>
-        <InboxRefreshStatus :state="live.state.value" :pending="live.pending.value"
+        <InboxRefreshStatus
+          :state="live.state.value"
+          :pending="live.pending.value"
           :updated="lastUpdated"
           :failed="loadFailed"
           :busy="loading || !!busy"

@@ -1,8 +1,8 @@
 package handlers
 
 import (
-"github.com/golang-jwt/jwt/v5"
 	"context"
+	"github.com/golang-jwt/jwt/v5"
 	"testing"
 	"time"
 
@@ -22,7 +22,7 @@ func TestInboxLiveSessionStorageOutageDoesNotClaimRevocation(t *testing.T) {
 	t.Cleanup(func() { _ = f.a.Redis.Close() })
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	claims := &middleware.JWTClaims{UserID: f.agent.ID, OrganizationID: f.org.ID, }
+	claims := &middleware.JWTClaims{UserID: f.agent.ID, OrganizationID: f.org.ID}
 	decision, err := f.a.inboxLiveAuthorizer(f.org.ID, f.agent.ID, claims)(ctx, inboxlive.WatchScope{Kind: "queue"}, nil)
 	require.ErrorIs(t, err, errInboxViewerStorage)
 	require.False(t, decision.Allowed)
@@ -101,7 +101,7 @@ func TestInboxLiveWatchAuthorityChecksViewerClaimsFeatureAndScopeOwnership(t *te
 	require.False(t, allowed)
 	_, err = f.a.inboxLiveViewer(context.Background(), f.org.ID, f.agent.ID, &middleware.JWTClaims{UserID: f.admin.ID, OrganizationID: f.org.ID})
 	require.ErrorIs(t, err, errInboxViewerUnauthenticated)
-	_, err = f.a.inboxLiveViewer(context.Background(), f.org.ID, f.agent.ID, &middleware.JWTClaims{UserID: f.agent.ID, OrganizationID: f.org.ID, RegisteredClaims:jwt.RegisteredClaims{ExpiresAt:jwt.NewNumericDate(time.Now().Add(-time.Minute))}})
+	_, err = f.a.inboxLiveViewer(context.Background(), f.org.ID, f.agent.ID, &middleware.JWTClaims{UserID: f.agent.ID, OrganizationID: f.org.ID, RegisteredClaims: jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(-time.Minute))}})
 	require.ErrorIs(t, err, errInboxViewerUnauthenticated, "expired authentication cannot grant live access")
 	require.NoError(t, f.db.Model(f.org).Update("inbox_workflows_enabled", false).Error)
 	_, err = f.a.inboxLiveViewer(context.Background(), f.org.ID, f.admin.ID, nil)

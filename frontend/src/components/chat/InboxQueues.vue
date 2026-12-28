@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import {useInboxLive} from '@/composables/useInboxLive'
-import InboxLiveStatus from '@/components/shared/InboxLiveStatus.vue'
-import Modal from '@/components/oat/Modal.vue'
-import { useId as useInboxPopoverId } from 'vue'
-import InboxAgentSelect from '@/components/shared/InboxAgentSelect.vue'
-import InboxFilterSummary from './InboxFilterSummary.vue'
+import { useInboxLive } from "@/composables/useInboxLive";
+import InboxLiveStatus from "@/components/shared/InboxLiveStatus.vue";
+import Modal from "@/components/oat/Modal.vue";
+import { useId as useInboxPopoverId } from "vue";
+import InboxAgentSelect from "@/components/shared/InboxAgentSelect.vue";
+import InboxFilterSummary from "./InboxFilterSummary.vue";
 import {
   Bell,
   Filter,
@@ -806,15 +806,15 @@ async function applyBulk() {
     if (request === mutationGeneration) saving.value = false;
   }
 }
-const inboxPopover1=useInboxPopoverId()
+const inboxPopover1 = useInboxPopoverId();
 const live = useInboxLive(
   () => ({
-    kind: 'queue',
+    kind: "queue",
     account_id: filters.value.account_id || undefined,
     team_id: filters.value.team_id || undefined,
   }),
   {
-    context: () => props.contextKey ?? '',
+    context: () => props.contextKey ?? "",
     active: () => props.active,
     blocked: () =>
       loading.value ||
@@ -822,26 +822,26 @@ const live = useInboxLive(
       saving.value ||
       selected.value.length > 0,
     refresh: async (hint) => {
-      await poll()
-      if (hint.reset) await refreshViews()
+      await poll();
+      if (hint.reset) await refreshViews();
     },
     denied: () => {
-      pager.reset()
-      pager.denied.value = true
+      pager.reset();
+      pager.denied.value = true;
     },
     clear: () => {
-      pager.reset()
-      caseUpdates.value = {}
-      resultsOpen.value = false
-      bulkMenuOpen.value = false
-      selected.value = []
-      results.value = {}
-      resultContacts.value = {}
-      resultRows.value = {}
-      reviewing.value = false
+      pager.reset();
+      caseUpdates.value = {};
+      resultsOpen.value = false;
+      bulkMenuOpen.value = false;
+      selected.value = [];
+      results.value = {};
+      resultContacts.value = {};
+      resultRows.value = {};
+      reviewing.value = false;
     },
   },
-)
+);
 </script>
 
 <template>
@@ -851,7 +851,11 @@ const live = useInboxLive(
     class="inbox-ui inbox-queue"
     :aria-label="t('inboxQueue.title')"
   >
-    <div class="inbox-queue-tools"><InboxLiveStatus :state="live.state.value" :pending="live.pending.value" />
+    <div class="inbox-queue-tools">
+      <InboxLiveStatus
+        :state="live.state.value"
+        :pending="live.pending.value"
+      />
       <RouterLink class="inbox-notice-entry" to="/inbox/notices">{{
         t("inboxNotice.title")
       }}</RouterLink>

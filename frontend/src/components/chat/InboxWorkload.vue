@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {useInboxLive} from '@/composables/useInboxLive'
+import { useInboxLive } from "@/composables/useInboxLive";
 import InboxAssignmentRate from "./InboxAssignmentRate.vue";
 import InboxRefreshStatus from "@/components/shared/InboxRefreshStatus.vue";
 import InboxAvailabilityBadge from "@/components/shared/InboxAvailabilityBadge.vue";
@@ -79,7 +79,7 @@ onUnmounted(() => {
 });
 const live = useInboxLive(
   () => ({
-    kind: 'workload',
+    kind: "workload",
     team_id: props.team || undefined,
     account_id: props.account || undefined,
   }),
@@ -87,23 +87,23 @@ const live = useInboxLive(
     blocked: () => loading.value,
     refresh: load,
     clear: () => {
-      generation++
-      rows.value = []
-      offset.value = 0
-      uniqueAgents.value = 0
-      updated.value = ''
-      loading.value = false
+      generation++;
+      rows.value = [];
+      offset.value = 0;
+      uniqueAgents.value = 0;
+      updated.value = "";
+      loading.value = false;
     },
     denied: () => {
-      generation++
-      rows.value = []
-      uniqueAgents.value = 0
-      updated.value = ''
-      loading.value = false
-      failed.value = true
+      generation++;
+      rows.value = [];
+      uniqueAgents.value = 0;
+      updated.value = "";
+      loading.value = false;
+      failed.value = true;
     },
   },
-)
+);
 </script>
 <template>
   <section class="inbox-panel inbox-workload my-5" :aria-busy="loading">
@@ -124,7 +124,9 @@ const live = useInboxLive(
           }}
         </p>
       </div>
-      <InboxRefreshStatus :state="live.state.value" :pending="live.pending.value"
+      <InboxRefreshStatus
+        :state="live.state.value"
+        :pending="live.pending.value"
         :updated="updated"
         :failed="failed"
         :busy="loading"

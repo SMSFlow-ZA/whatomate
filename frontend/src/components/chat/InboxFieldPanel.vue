@@ -1,92 +1,92 @@
 <script setup lang="ts">
-import {useInboxLive} from '@/composables/useInboxLive'
-import InboxLiveStatus from '@/components/shared/InboxLiveStatus.vue'
-import { computed, nextTick, ref, watch, onMounted, onUnmounted } from 'vue'
-import { isInboxAccessFailure } from '@/lib/inboxAccess'
-import { useI18n } from 'vue-i18n'
-import { toast } from '@/lib/toast'
+import { useInboxLive } from "@/composables/useInboxLive";
+import InboxLiveStatus from "@/components/shared/InboxLiveStatus.vue";
+import { computed, nextTick, ref, watch, onMounted, onUnmounted } from "vue";
+import { isInboxAccessFailure } from "@/lib/inboxAccess";
+import { useI18n } from "vue-i18n";
+import { toast } from "@/lib/toast";
 import {
   inboxService,
   type FieldValue,
   type FieldDefinition,
-} from '@/services/inbox'
-import InboxFieldInput from './InboxFieldInput.vue'
-import { useInboxDraftGuard } from '@/composables/useInboxDraftGuard'
-import UnsavedChangesDialog from '@/components/shared/UnsavedChangesDialog.vue'
+} from "@/services/inbox";
+import InboxFieldInput from "./InboxFieldInput.vue";
+import { useInboxDraftGuard } from "@/composables/useInboxDraftGuard";
+import UnsavedChangesDialog from "@/components/shared/UnsavedChangesDialog.vue";
 
 const props = defineProps<{
-  contact: string
-  account?: string
-  caseId?: string
-  canWrite?: boolean
-}>()
-const { t } = useI18n()
-const definitions = ref<FieldDefinition[]>([])
-const values = ref<Record<string, FieldValue>>({})
-const stored = ref<Record<string, FieldValue>>({})
-const subjectId = ref('')
-const busy = ref('')
-const ready = ref(false)
-const failed = ref(false)
-const errors = ref<Record<string, string>>({})
+  contact: string;
+  account?: string;
+  caseId?: string;
+  canWrite?: boolean;
+}>();
+const { t } = useI18n();
+const definitions = ref<FieldDefinition[]>([]);
+const values = ref<Record<string, FieldValue>>({});
+const stored = ref<Record<string, FieldValue>>({});
+const subjectId = ref("");
+const busy = ref("");
+const ready = ref(false);
+const failed = ref(false);
+const errors = ref<Record<string, string>>({});
 const dirty = computed(() =>
   Object.keys(values.value).some(
     (id) => (values.value[id] ?? null) !== (stored.value[id] ?? null),
   ),
-)
+);
 const { discardOpen, confirmDiscard, cancelDiscard, requestDiscard } =
-  useInboxDraftGuard(() => dirty.value)
-let request = 0
+  useInboxDraftGuard(() => dirty.value);
+let request = 0;
 const visible = computed(() =>
   definitions.value.filter(
     (d) =>
       !d.archived_at ||
       Object.prototype.hasOwnProperty.call(stored.value, d.id),
   ),
-)
+);
 
 async function load(background = false) {
-  const sequence = ++request
-  const authored = JSON.stringify(values.value)
-  if (!background) ready.value = false
-  failed.value = false
-  const { account, contact } = props
-  if (account && !props.caseId) return
+  const sequence = ++request;
+  const authored = JSON.stringify(values.value);
+  if (!background) ready.value = false;
+  failed.value = false;
+  const { account, contact } = props;
+  if (account && !props.caseId) return;
   try {
     if (
       !(await inboxService.settings()).data.data.enabled ||
       sequence !== request
     )
-      return
+      return;
     const [rules, reply] = await Promise.all([
-      inboxService.fieldDefinitions(account ? 'case' : 'contact'),
+      inboxService.fieldDefinitions(account ? "case" : "contact"),
       inboxService.fieldValues(
         contact,
         account,
         account ? props.caseId : undefined,
       ),
-    ])
-    if (sequence !== request) return
+    ]);
+    if (sequence !== request) return;
     if (
       background &&
       (dirty.value || busy.value || authored !== JSON.stringify(values.value))
     )
-      return false
+      return false;
     if (account && props.caseId !== reply.data.data.subject_id)
-      throw new Error('Case context changed')
-    definitions.value = rules.data.data.definitions
-    subjectId.value = reply.data.data.subject_id
+      throw new Error("Case context changed");
+    definitions.value = rules.data.data.definitions;
+    subjectId.value = reply.data.data.subject_id;
     stored.value = Object.fromEntries(
       reply.data.data.values.map((entry) => [entry.definition_id, entry.value]),
-    )
-    values.value = { ...stored.value }
-    ready.value = true
+    );
+    values.value = { ...stored.value };
+    ready.value = true;
   } catch (error) {
     if (sequence === request) {
-      if (isInboxAccessFailure(error)) clearPrivateFields()
-      else failed.value = true
+      if (isInboxAccessFailure(error)) clearPrivateFields();
+      else failed.value = true;
     }
-    return false
+    return false;
   }
 }
 watch(
@@ -95,17 +95,17 @@ watch(
   {
     immediate: true,
   },
-)
+);
 function update(id: string, value: FieldValue) {
-  values.value[id] = value
-  delete errors.value[id]
+  values.value[id] = value;
+  delete errors.value[id];
 }
 async function save(d: FieldDefinition) {
-  const sequence = request
-  const focused = document.activeElement
-  let saved = false
-  const value = values.value[d.id] ?? null
-  busy.value = d.id
+  const sequence = request;
+  const focused = document.activeElement;
+  let saved = false;
+  const value = values.value[d.id] ?? null;
+  busy.value = d.id;
   try {
     await inboxService.setFieldValue(
       props.contact,
@@ -113,83 +113,83 @@ async function save(d: FieldDefinition) {
       d.id,
       subjectId.value,
       value,
-    )
+    );
     if (sequence === request) {
-      stored.value[d.id] = value
-      saved = true
-      toast.success(t('settings.saved'))
+      stored.value[d.id] = value;
+      saved = true;
+      toast.success(t("settings.saved"));
     }
   } catch (error) {
     if (sequence === request) {
       if (isInboxAccessFailure(error)) {
-        clearPrivateFields()
-        return
+        clearPrivateFields();
+        return;
       }
-      errors.value[d.id] = t('inboxFields.saveError')
-      toast.error(errors.value[d.id])
+      errors.value[d.id] = t("inboxFields.saveError");
+      toast.error(errors.value[d.id]);
     }
   } finally {
-    busy.value = ''
+    busy.value = "";
   }
   if (saved && sequence === request) {
-    await nextTick()
+    await nextTick();
     if (
       document.activeElement === document.body ||
       document.activeElement === focused
     )
-      document.getElementById('field-input-' + d.id)?.focus()
+      document.getElementById("field-input-" + d.id)?.focus();
   }
 }
 async function cancelField(id: string) {
-  const sequence = request
-  values.value[id] = stored.value[id] ?? null
-  delete errors.value[id]
-  await nextTick()
+  const sequence = request;
+  values.value[id] = stored.value[id] ?? null;
+  delete errors.value[id];
+  await nextTick();
   if (sequence === request)
-    document.getElementById('field-input-' + id)?.focus()
+    document.getElementById("field-input-" + id)?.focus();
 }
 function clearPrivateFields() {
-  request++
-  definitions.value = []
-  values.value = {}
-  stored.value = {}
-  subjectId.value = ''
-  ready.value = false
-  failed.value = true
-  busy.value = ''
-  cancelDiscard()
+  request++;
+  definitions.value = [];
+  values.value = {};
+  stored.value = {};
+  subjectId.value = "";
+  ready.value = false;
+  failed.value = true;
+  busy.value = "";
+  cancelDiscard();
 }
 
 function retryLoad() {
-  live.requestRefresh()
+  live.requestRefresh();
 }
-let livePoll: ReturnType<typeof setInterval> | undefined
+let livePoll: ReturnType<typeof setInterval> | undefined;
 function pollVisible() {
   if (
-    document.visibilityState === 'visible' &&
+    document.visibilityState === "visible" &&
     !busy.value &&
     !dirty.value &&
     !discardOpen.value
   )
-    live.requestRefresh()
+    live.requestRefresh();
 }
 onMounted(() => {
-  livePoll = setInterval(pollVisible, 30000)
-  document.addEventListener('visibilitychange', pollVisible)
-})
+  livePoll = setInterval(pollVisible, 30000);
+  document.addEventListener("visibilitychange", pollVisible);
+});
 onUnmounted(() => {
-  request++
-  clearInterval(livePoll)
-  document.removeEventListener('visibilitychange', pollVisible)
-})
-defineExpose({ requestLeave: requestDiscard, hasDraft: () => dirty.value })
+  request++;
+  clearInterval(livePoll);
+  document.removeEventListener("visibilitychange", pollVisible);
+});
+defineExpose({ requestLeave: requestDiscard, hasDraft: () => dirty.value });
 const live = useInboxLive(
   () =>
     props.account
       ? props.caseId
-        ? { kind: 'case', case_id: props.caseId }
+        ? { kind: "case", case_id: props.caseId }
         : null
-      : { kind: 'contact', contact_id: props.contact },
+      : { kind: "contact", contact_id: props.contact },
   {
     context: () => JSON.stringify([props.contact, props.account, props.caseId]),
     blocked: () => !!busy.value || dirty.value || discardOpen.value,
@@ -197,10 +197,15 @@ const live = useInboxLive(
     denied: clearPrivateFields,
     clear: clearPrivateFields,
   },
-)
+);
 </script>
 <template>
-<InboxLiveStatus v-if="ready" :state="live.state.value" :pending="live.pending.value" compact />
+  <InboxLiveStatus
+    v-if="ready"
+    :state="live.state.value"
+    :pending="live.pending.value"
+    compact
+  />
   <UnsavedChangesDialog
     :open="discardOpen"
     @leave="confirmDiscard"
@@ -213,31 +218,30 @@ const live = useInboxLive(
     <div class="inbox-field-heading">
       <h3 class="inbox-section-heading">
         {{
-          t(account ? 'inboxUX.caseFieldTitle' : 'inboxUX.contactFieldTitle')
+          t(account ? "inboxUX.caseFieldTitle" : "inboxUX.contactFieldTitle")
         }}
       </h3>
-      
     </div>
     <div v-if="failed" role="alert">
-      {{ t(ready ? 'inboxLive.fieldRefreshError' : 'inboxFields.loadError') }}
+      {{ t(ready ? "inboxLive.fieldRefreshError" : "inboxFields.loadError") }}
       <p v-if="ready && dirty" class="inbox-caption">
-        {{ t('inboxLive.finishFieldEdit') }}
+        {{ t("inboxLive.finishFieldEdit") }}
       </p>
-      <button @click="retryLoad" type="button" class="outline small">{{
-        t('common.retry')
-      }}</button>
+      <button @click="retryLoad" type="button" class="outline small">
+        {{ t("common.retry") }}
+      </button>
     </div>
     <ul v-if="ready" class="grid gap-2">
       <li v-for="d in visible" :key="d.id" class="grid gap-1">
         <label class="inbox-field-label" :for="'field-input-' + d.id"
           >{{ d.label }}
           <small v-if="!canWrite && !d.archived_at">
-            · {{ t('inboxReview.readOnly') }}</small
+            · {{ t("inboxReview.readOnly") }}</small
           >
           <small v-if="d.required_on_resolve && !d.archived_at">
-            · {{ t('inboxFields.required') }}</small
+            · {{ t("inboxFields.required") }}</small
           ><small v-if="d.archived_at">
-            · {{ t('inboxFields.archived') }}</small
+            · {{ t("inboxFields.archived") }}</small
           ></label
         >
         <p
@@ -250,15 +254,15 @@ const live = useInboxLive(
         >
           {{ d.description }}
           <span v-if="d.conditional_required && !d.archived_at">{{
-            t('inboxIntake.conditional')
+            t("inboxIntake.conditional")
           }}</span>
           <span
             v-if="d.required_on_resolve && !d.archived_at"
             class="sr-only"
-            >{{ t('inboxFields.required') }}</span
+            >{{ t("inboxFields.required") }}</span
           >
           <span v-if="d.archived_at" class="sr-only">{{
-            t('inboxFields.archived')
+            t("inboxFields.archived")
           }}</span>
         </p>
         <form class="inbox-field-editor" @submit.prevent="save(d)">
@@ -284,20 +288,22 @@ const live = useInboxLive(
             class="inbox-field-actions"
           >
             <button
-             
-             
               type="submit"
               :disabled="
                 !!busy || (stored[d.id] ?? null) === (values[d.id] ?? null)
               "
-               class="outline small">{{ t('common.save') }}</button>
+              class="outline small"
+            >
+              {{ t("common.save") }}
+            </button>
             <button
               type="button"
-             
-             
               :disabled="!!busy"
               @click="cancelField(d.id)"
-               class="ghost small">{{ t('common.cancel') }}</button>
+              class="ghost small"
+            >
+              {{ t("common.cancel") }}
+            </button>
           </div>
         </form>
         <p

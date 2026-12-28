@@ -1,17 +1,17 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-import InboxLiveStatus from './InboxLiveStatus.vue'
-import type { InboxLiveState } from '@/services/inboxLive'
+import { useI18n } from "vue-i18n";
+import InboxLiveStatus from "./InboxLiveStatus.vue";
+import type { InboxLiveState } from "@/services/inboxLive";
 defineProps<{
-  state: InboxLiveState
-  pending?: boolean
-  updated?: string
-  failed?: boolean
-  busy?: boolean
-  disabled?: boolean
-}>()
-defineEmits<{ refresh: [] }>()
-const { t } = useI18n()
+  state: InboxLiveState;
+  pending?: boolean;
+  updated?: string;
+  failed?: boolean;
+  busy?: boolean;
+  disabled?: boolean;
+}>();
+defineEmits<{ refresh: [] }>();
+const { t } = useI18n();
 </script>
 <template>
   <div class="inbox-refresh-status">
@@ -20,7 +20,7 @@ const { t } = useI18n()
       <p v-if="updated" class="inbox-caption" role="status">
         {{
           t(
-            failed ? 'inboxReview.lastAvailableAt' : 'inboxQuality.lastUpdated',
+            failed ? "inboxReview.lastAvailableAt" : "inboxQuality.lastUpdated",
             { time: updated },
           )
         }}
@@ -28,12 +28,11 @@ const { t } = useI18n()
     </div>
     <button
       type="button"
-     
-     
       :disabled="busy || disabled"
       @click="$emit('refresh')"
-     class="outline small">
-      {{ t('inboxQuality.refresh') }}
+      class="outline small"
+    >
+      {{ t("inboxQuality.refresh") }}
     </button>
   </div>
 </template>
