@@ -1,21 +1,13 @@
-import { test, expect, type Locator } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import { Client } from 'pg'
 import { randomUUID } from 'node:crypto'
 import { createInboxTestContext } from '../../helpers/inbox'
 import { createTestScope } from '../../framework'
+import { settleInboxAnimations } from '../../helpers/inbox-animations'
 import { inboxContrast } from '../../helpers/inbox-contrast'
 
-async function settledDialog(dialog: Locator) {
-  await dialog.evaluate(async (element) => {
-    const finite = element
-      .getAnimations({ subtree: true })
-      .filter((animation) =>
-        Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)),
-      )
-    await Promise.all(
-      finite.map((animation) => animation.finished.catch(() => undefined)),
-    )
-  })
+async function settledDialog(dialog: Locator, page: Page) {
+  await settleInboxAnimations(page)
   await expect(dialog).toHaveCSS('opacity', '1')
 }
 
@@ -260,7 +252,7 @@ test('reviews recorded integration truth and cursor history without dispatching'
         await expect(retryDialog).toContainText(
           'This workflow no longer permits the original retry',
         )
-        await settledDialog(retryDialog)
+        await settledDialog(retryDialog, page)
         await expect(
           retryDialog.getByRole('button', {
             name: 'Authorise original-operation retry',
@@ -456,7 +448,7 @@ test('reviews recorded integration truth and cursor history without dispatching'
         await expect(review).toContainText(
           'An earlier provider outcome is unresolved',
         )
-        await settledDialog(review)
+        await settledDialog(review, page)
         await expect(
           review.getByRole('button', {
             name: 'Stop remaining actions',
