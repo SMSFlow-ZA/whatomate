@@ -17,7 +17,7 @@ test("reviews a named routing policy before applying its copied limits", async (
   const automatic = (await (await api.get("/api/inbox/automation")).json())
     .data;
   const account = await api.createWhatsAppAccount({
-    name: "Example support inbox",
+    name: scope.name("support inbox"),
     phone_id: scope.phone().replace(/\D/g, ""),
     business_id: "100000000071",
     access_token: "synthetic-no-send",
@@ -29,7 +29,7 @@ test("reviews a named routing policy before applying its copied limits", async (
     role_id: roles.find((role) => role.name === "agent")!.id,
   });
   const teamResponse = await api.post("/api/teams", {
-    name: "Example support team",
+    name: scope.name("support team"),
     assignment_strategy: "manual",
     is_active: true,
   });
