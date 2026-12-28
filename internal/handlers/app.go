@@ -26,6 +26,9 @@ import (
 
 // App holds all dependencies for handlers
 type App struct {
+inboxLiveMu sync.Mutex
+inboxLiveCancel context.CancelFunc
+inboxLiveDone chan struct{}
 InboxIntegrationExecutor inboxintegration.Executor
 	Config            *config.Config
 	DB                *gorm.DB
@@ -52,6 +55,7 @@ InboxIntegrationExecutor inboxintegration.Executor
 // WaitForBackgroundTasks blocks until all background goroutines complete.
 // Call this during graceful shutdown to ensure all async work finishes.
 func (a *App) WaitForBackgroundTasks() {
+a.StopInboxLiveSubscriber()
 	a.wg.Wait()
 }
 

@@ -1,3 +1,4 @@
+import {inboxLive} from './inboxLive'
 import {inboxNoticesChanged} from './inboxNotices'
 import { useContactsStore } from '@/stores/contacts'
 import { useTransfersStore } from '@/stores/transfers'
@@ -118,6 +119,7 @@ class WebSocketService {
       return
     }
     this.isConnecting = true
+inboxLive.disconnected()
 
     this.intentionalClose = false
     this.installLifecycleListeners()
@@ -153,8 +155,10 @@ class WebSocketService {
 
     try {
       this.ws = new WebSocket(url)
+const socket=this.ws
 
       this.ws.onopen = () => {
+if(this.ws!==socket)return
         this.isConnecting = false
         // Send auth message as the first message (token not in URL for security)
         this.send({ type: WS_TYPE_AUTH, payload: { token } })
@@ -162,6 +166,7 @@ class WebSocketService {
         const isReconnection = this.hasConnectedBefore
         this.isConnected = true
         this.hasConnectedBefore = true
+inboxLive.connected(payload=>this.send({type:'inbox_watch',payload}))
         this.reconnectAttempts = 0
         this.startPing()
 
@@ -172,12 +177,15 @@ class WebSocketService {
       }
 
       this.ws.onmessage = (event) => {
+if(this.ws!==socket)return
         this.handleMessage(event.data)
       }
 
       this.ws.onclose = () => {
+if(this.ws!==socket)return
         this.isConnecting = false
         this.isConnected = false
+inboxLive.disconnected()
         this.stopPing()
         this.handleReconnect()
       }
@@ -192,6 +200,7 @@ class WebSocketService {
   }
 
   disconnect() {
+inboxLive.disconnected()
     this.stopPing()
     this.removeLifecycleListeners() // Drop wake listeners; connect() reinstalls on next login.
     this.intentionalClose = true // Prevent reconnect (deliberate close, e.g. logout)
@@ -215,6 +224,7 @@ class WebSocketService {
       const store = useContactsStore()
 
       switch (message.type) {
+case 'inbox_state':inboxLive.receive(message.payload);break;
 case 'inbox_notice_available': window.dispatchEvent(new Event(inboxNoticesChanged));break;
         case WS_TYPE_NEW_MESSAGE:
           this.handleNewMessage(store, message.payload)

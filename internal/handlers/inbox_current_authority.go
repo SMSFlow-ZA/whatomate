@@ -20,6 +20,7 @@ type inboxCurrentViewer struct {
 	Org, User        uuid.UUID
 	Role, Membership *uuid.UUID
 	Super            bool
+MaskPhones bool
 	Permissions      map[string]bool
 }
 
@@ -143,7 +144,7 @@ func (v inboxCurrentViewer) fingerprint() string {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
-	b, _ := json.Marshal([]any{v.Org, v.User, v.Role, v.Membership, v.Super, keys})
+	b, _ := json.Marshal([]any{v.Org, v.User, v.Role, v.Membership, v.Super, v.MaskPhones, keys})
 	h := sha256.Sum256(b)
 	return hex.EncodeToString(h[:])
 }

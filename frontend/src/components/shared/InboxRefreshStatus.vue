@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import InboxLiveStatus from './InboxLiveStatus.vue'
+import type { InboxLiveState } from '@/services/inboxLive'
 defineProps<{
+  state: InboxLiveState
   pending?: boolean
   updated?: string
   failed?: boolean
@@ -13,7 +16,7 @@ const { t } = useI18n()
 <template>
   <div class="inbox-refresh-status">
     <div class="inbox-refresh-status-copy">
-      
+      <InboxLiveStatus :state="state" :pending="pending" />
       <p v-if="updated" class="inbox-caption" role="status">
         {{
           t(

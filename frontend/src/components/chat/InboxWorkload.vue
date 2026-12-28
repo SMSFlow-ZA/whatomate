@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {useInboxLive} from '@/composables/useInboxLive'
 import InboxAssignmentRate from "./InboxAssignmentRate.vue";
 import InboxRefreshStatus from "@/components/shared/InboxRefreshStatus.vue";
 import InboxAvailabilityBadge from "@/components/shared/InboxAvailabilityBadge.vue";
@@ -76,6 +77,33 @@ onUnmounted(() => {
   clearInterval(timer);
   document.removeEventListener("visibilitychange", load);
 });
+const live = useInboxLive(
+  () => ({
+    kind: 'workload',
+    team_id: props.team || undefined,
+    account_id: props.account || undefined,
+  }),
+  {
+    blocked: () => loading.value,
+    refresh: load,
+    clear: () => {
+      generation++
+      rows.value = []
+      offset.value = 0
+      uniqueAgents.value = 0
+      updated.value = ''
+      loading.value = false
+    },
+    denied: () => {
+      generation++
+      rows.value = []
+      uniqueAgents.value = 0
+      updated.value = ''
+      loading.value = false
+      failed.value = true
+    },
+  },
+)
 </script>
 <template>
   <section class="inbox-panel inbox-workload my-5" :aria-busy="loading">
@@ -96,7 +124,7 @@ onUnmounted(() => {
           }}
         </p>
       </div>
-      <InboxRefreshStatus
+      <InboxRefreshStatus :state="live.state.value" :pending="live.pending.value"
         :updated="updated"
         :failed="failed"
         :busy="loading"

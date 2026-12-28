@@ -120,6 +120,8 @@ func runMigrations(db *gorm.DB) error {
 		&models.InboxIntakeBinding{},
 		&models.InboxIntakeMapping{},
 		&models.InboxFieldStamp{},
+&models.InboxLiveChange{},
+&models.InboxLiveResource{},
 		&models.InboxAssignmentReceipt{},
 		&models.InboxAgentAssignmentRate{},
 		&models.InboxRoutingConfiguration{},
@@ -161,7 +163,8 @@ func runMigrations(db *gorm.DB) error {
 	if err := database.InstallInboxAssignmentReceipts(db); err != nil {
 		return err
 	}
-	return database.InstallInboxFieldStamps(db)
+	if err:=database.InstallInboxLiveRevisions(db);err!=nil{return err}
+return database.InstallInboxFieldStamps(db)
 }
 
 // cleanupTables removes all data from tables (for PostgreSQL cleanup).

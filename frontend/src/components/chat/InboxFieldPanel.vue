@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import {useInboxLive} from '@/composables/useInboxLive'
+import InboxLiveStatus from '@/components/shared/InboxLiveStatus.vue'
 import { computed, nextTick, ref, watch, onMounted, onUnmounted } from 'vue'
 import { isInboxAccessFailure } from '@/lib/inboxAccess'
 import { useI18n } from 'vue-i18n'
@@ -159,7 +161,7 @@ function clearPrivateFields() {
 }
 
 function retryLoad() {
-  void load()
+  live.requestRefresh()
 }
 let livePoll: ReturnType<typeof setInterval> | undefined
 function pollVisible() {
@@ -169,7 +171,7 @@ function pollVisible() {
     !dirty.value &&
     !discardOpen.value
   )
-    void load()
+    live.requestRefresh()
 }
 onMounted(() => {
   livePoll = setInterval(pollVisible, 30000)
@@ -181,8 +183,24 @@ onUnmounted(() => {
   document.removeEventListener('visibilitychange', pollVisible)
 })
 defineExpose({ requestLeave: requestDiscard, hasDraft: () => dirty.value })
+const live = useInboxLive(
+  () =>
+    props.account
+      ? props.caseId
+        ? { kind: 'case', case_id: props.caseId }
+        : null
+      : { kind: 'contact', contact_id: props.contact },
+  {
+    context: () => JSON.stringify([props.contact, props.account, props.caseId]),
+    blocked: () => !!busy.value || dirty.value || discardOpen.value,
+    refresh: () => load(true),
+    denied: clearPrivateFields,
+    clear: clearPrivateFields,
+  },
+)
 </script>
 <template>
+<InboxLiveStatus v-if="ready" :state="live.state.value" :pending="live.pending.value" compact />
   <UnsavedChangesDialog
     :open="discardOpen"
     @leave="confirmDiscard"

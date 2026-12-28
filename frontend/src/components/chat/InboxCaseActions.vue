@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import {useInboxLive} from '@/composables/useInboxLive'
+import InboxLiveStatus from '@/components/shared/InboxLiveStatus.vue'
 import { useId as useInboxPopoverId } from "vue";
 import Modal from "@/components/oat/Modal.vue";
 import { nextTick } from "vue";
@@ -435,6 +437,36 @@ function clearPrivateCase() {
 }
 
 const inboxPopover1 = useInboxPopoverId();
+const live = useInboxLive(
+  () =>
+    typeof route.query.case_id === 'string'
+      ? { kind: 'case', case_id: route.query.case_id }
+      : {
+          kind: 'conversation',
+          account_id: props.accountId,
+          contact_id: props.contactId,
+        },
+  {
+    context: () =>
+      JSON.stringify([props.accountId, props.contactId, route.query.case_id]),
+    blocked: () =>
+      loading.value ||
+      busy.value ||
+      snoozing.value ||
+      resolving.value ||
+      olderBusy.value ||
+      !!fieldPanel.value?.hasDraft?.(),
+    refresh: () => load(false, true),
+    denied: () => {
+      clearPrivateCase()
+      emit('access-lost', {
+        accountId: props.accountId,
+        contactId: props.contactId,
+      })
+    },
+    clear: clearPrivateCase,
+  },
+)
 </script>
 
 <template>
@@ -483,7 +515,8 @@ const inboxPopover1 = useInboxPopoverId();
         >
       </div>
     </div>
-    <template v-if="history">
+    <InboxLiveStatus :state="live.state.value" :pending="live.pending.value" compact />
+<template v-if="history">
       <details class="inbox-history">
         <summary>
           <History class="h-4 w-4" aria-hidden="true" />{{
