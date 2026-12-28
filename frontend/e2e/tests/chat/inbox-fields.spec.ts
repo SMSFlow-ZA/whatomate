@@ -89,9 +89,10 @@ test('assigned agents can complete required case fields without rule administrat
       await page.setViewportSize({ width: 1280, height: 720 })
     }
     await page.getByRole('button', { name: 'Resolve', exact: true }).click()
-    await expect(
-      page.getByRole('combobox', { name: 'Case status', exact: true }),
-    ).toHaveValue('resolved')
+    const resolution = page.getByRole('dialog', { name: 'Resolve this case?', exact: true })
+    await resolution.getByRole('button', { name: 'Resolve case', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Start new case', exact: true })).toBeVisible()
+    expect((await (await api.get(thread)).json()).data.case.status).toBe('resolved')
     expect(
       (await (await api.get('/api/inbox/automation')).json()).data.enabled,
     ).toBe(false)
