@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InboxFieldMatchers from "@/components/chat/InboxFieldMatchers.vue"
 import {
   Filter,
   Save as Bookmark,
@@ -395,6 +396,7 @@ async function applyBulk() {
                   >
                 </div>
               </fieldset>
+              <InboxFieldMatchers :model-value="filters.fields ?? []" @update:model-value="filters.fields = $event" />
               <button
                 @click="filters = { tags: [], queue: filters.queue }"
                 class="outline small"
