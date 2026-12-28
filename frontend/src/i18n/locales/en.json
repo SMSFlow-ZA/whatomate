@@ -34,6 +34,7 @@
       "snooze_elapsed": "Snooze ended",
       "human_reply": "Agent replied",
       "assigned": "Case assigned",
+      "capacity_override": "Capacity override",
       "tagged": "Tag added"
     },
     "loadError": "Case details could not be refreshed. Try again before making changes.",
@@ -2854,7 +2855,17 @@
     "searchMacros": "Search macros",
     "searchWorkflows": "Search workflows",
     "templateHelp": "Only eligible, approved utility templates can be sent. Content, consent and the selected inbox are checked again before dispatch.",
-    "workflowsDescription": "Create reusable actions and route enquiries with clear, reviewable rules."
+    "workflowsDescription": "Create reusable actions and route enquiries with clear, reviewable rules.",
+    "capacityActive": "Open and pending",
+    "capacityAgent": "Agent",
+    "capacityDescription": "Balance active work across the team, for each WhatsApp inbox.",
+    "capacityEmpty": "No agents in this team",
+    "capacityEmptyHelp": "Add team members before setting workload limits.",
+    "capacityInboxHelp": "Choose an inbox to see availability, active cases and each agent’s limit.",
+    "capacityLimit": "Case limit",
+    "capacityLimitHelp": "Zero means unlimited. Limits apply to the agent and inbox across teams.",
+    "workloadTab": "Workload",
+    "chooseTeam": "Choose a team to review its workload."
   },
   "inboxQueue": {
     "contacts": "Contacts",
@@ -2894,6 +2905,7 @@
     "bulkSummary": "Updated {updated} of {total} cases",
     "bulkError": "Could not apply the changes.",
     "loadViewsError": "Could not load saved views.",
+    "loadFiltersError": "Some filter options could not be loaded. Retry to restore them.",
     "saveError": "Could not update this saved view.",
     "loadError": "Could not load the queue.",
     "retry": "Retry",
@@ -2907,9 +2919,9 @@
       "unavailable": "Unavailable",
       "stale": "Changed since selection",
       "invalid": "Invalid action",
-      "failed": "Failed"
-    },
-    "loadFiltersError": "Some filter options could not be loaded. Retry to restore them."
+      "failed": "Failed",
+      "capacity": "Agent is at capacity"
+    }
   },
   "inboxRules": {
     "any": "Any",
@@ -2995,5 +3007,54 @@
       "needs_reconciliation": "Check the message status before taking further action",
       "reconciled": "Confirmed from the delivery record"
     }
+  },
+  "inboxCapacity": {
+    "title": "Inbox workload",
+    "help": "Set a limit per agent and WhatsApp account across teams. A limit of 0 allows unlimited Open and Pending cases.",
+    "saveError": "Could not save the agent’s case limit.",
+    "loadError": "Could not load inbox workload.",
+    "available": "Available",
+    "unavailable": "Unavailable",
+    "unlimited": "Unlimited",
+    "workload": "{count} active",
+    "limit": "Case limit for {name}",
+    "override": "Capacity override reason (optional)",
+    "reason": {
+      "capacity": "Waiting for agent capacity",
+      "unavailable": "Waiting for an available agent",
+      "available_search": "Waiting for assignment"
+    }
+  },
+  "inboxFields": {
+    "title": "Custom fields",
+    "add": "Add a custom field",
+    "label": "Field label",
+    "key": "Field key",
+    "appliesTo": "Applies to",
+    "type": "Field type",
+    "choices": "Choices, one per line",
+    "required": "Required to resolve",
+    "archived": "Archived",
+    "archive": "Archive field",
+    "archiveConfirm": "Archive this field and keep its recorded values?",
+    "enableFirst": "Enable inbox workflows in General settings to manage custom fields.",
+    "loadError": "Could not load custom fields.",
+    "saveError": "Could not save this custom field.",
+    "scope": {
+      "case": "Case",
+      "contact": "Contact"
+    },
+    "kind": {
+      "text": "Text",
+      "number": "Number",
+      "date": "Date",
+      "boolean": "Yes or no",
+      "select": "Single select"
+    },
+    "matches": "Custom field matches",
+    "unavailable": "Unavailable field",
+    "choose": "Choose a custom field",
+    "addMatch": "Add match",
+    "missing": "Complete the required custom fields before resolving this case."
   }
 }

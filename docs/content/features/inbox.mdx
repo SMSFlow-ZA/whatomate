@@ -264,3 +264,9 @@ Service text requires an active WhatsApp reply window. Outside that window, conf
 ![Synthetic macro review on desktop](/whatomate/images/inbox-macro-review-desktop.png)
 
 ![Synthetic macro review on mobile](/whatomate/images/inbox-macro-review-mobile.png)
+
+## Agent workload
+
+Open **Settings → Teams**, choose a team and use **Inbox workload** to set each agent's Open and Pending limit for a WhatsApp account. Cases that cannot be assigned remain visible in **Unassigned**, with a routing reason. Once capacity is available, the highest-priority case that has waited longest is tried first. Existing assignments remain intact when a limit is introduced. Zero means unlimited.
+
+Supervisors with the relevant team permissions can inspect **Agent Analytics → Workload** and record a reason when overriding a limit. Assignment, active-status changes, configured limits and overflow all use the same account-scoped atomic reservation.
