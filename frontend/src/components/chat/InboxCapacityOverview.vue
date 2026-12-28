@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useTeamsStore } from '@/stores/teams'
@@ -55,8 +56,9 @@ onMounted(load)
       :key="selected"
       :team="selected"
       embedded
-      :can-write="auth.hasPermission('teams', 'write')"
+      :can-write="false"
     />
     <p v-else class="inbox-caption">{{ t('inboxUX.chooseTeam') }}</p>
+    <RouterLink v-if="selected && auth.hasPermission('teams', 'read')" :to="'/settings/teams/' + selected">{{ t('inboxCapacity.teamSettings') }}</RouterLink>
   </section>
 </template>

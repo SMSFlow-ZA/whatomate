@@ -3023,7 +3023,9 @@
       "capacity": "Waiting for agent capacity",
       "unavailable": "Waiting for an available agent",
       "available_search": "Waiting for assignment"
-    }
+    },
+    "teamSettings": "Team settings",
+    "updated": "Updated {time}"
   },
   "inboxFields": {
     "title": "Custom fields",
