@@ -78,7 +78,7 @@ test('filters queues, saves a view, and reviews a bulk resolve', async ({
       await expect(page.locator('[data-sidebar-layout]')).not.toHaveAttribute('data-sidebar-open')
       await page.screenshot({ path: testInfo.outputPath('inbox-queues-mobile.png'), animations: 'disabled' })
       await page.getByRole('button', { name: /^Filters/ }).click()
-      await expect.poll(async () => { const box=await page.locator('[popover]:popover-open').boundingBox();return !!box && box.y>=0 && box.x>=0 && box.x+box.width<=390 && box.y+box.height<=844 }).toBeTruthy()
+      await expect.poll(async () => { const box=await page.getByRole('dialog', { name: 'Filter cases', exact: true }).boundingBox();return !!box && box.y>=0 && box.x>=0 && box.x+box.width<=390 && box.y+box.height<=844 }).toBeTruthy()
       await page.screenshot({ path: testInfo.outputPath('inbox-queues-filters-mobile.png'), animations: 'disabled' })
       await page.keyboard.press('Escape')
       await page.emulateMedia({ colorScheme: 'dark' })
@@ -92,26 +92,25 @@ test('filters queues, saves a view, and reviews a bulk resolve', async ({
       await page
         .getByRole('checkbox', { name: 'Select case for ' + name })
         .check()
-    await page
-      .getByRole('button', { name: 'Review changes', exact: true })
-      .click()
-    await expect(
-      page.getByText('Apply this change to 2 selected cases?'),
-    ).toBeVisible()
-    if (process.env.INBOX_CAPTURE)
-      await page.screenshot({
-        path: testInfo.outputPath('inbox-queue-review.png'),
-      })
-    await page
-      .getByRole('button', { name: 'Apply changes', exact: true })
-      .click()
-    await expect(page.getByText('Updated 2 of 2 cases')).toBeVisible()
+    await page.getByRole('button', { name: 'Bulk actions', exact: true }).click()
+    await page.getByRole('dialog', { name: 'Bulk actions', exact: true }).getByRole('button', { name: 'Resolve', exact: true }).click()
+    const review = page.getByRole('dialog', { name: 'Review changes to 2 cases', exact: true })
+    await expect(review).toBeVisible()
+    for (const name of names) await expect(review.getByText(name, { exact: true })).toBeVisible()
+    await expect(review.getByText(account.name, { exact: true })).toHaveCount(2)
+    if (process.env.INBOX_CAPTURE) await page.screenshot({ path: testInfo.outputPath('inbox-queue-review.png'), animations: 'disabled' })
+    await review.getByRole('button', { name: 'Resolve 2 cases', exact: true }).click()
+    const results = page.getByRole('dialog', { name: 'Bulk action results', exact: true })
+    await expect(results.getByText('Selected: 2. Updated: 2. Need attention: 0.', { exact: true })).toBeVisible()
+    for (const name of names) await expect(results.getByText(name, { exact: true })).toBeVisible()
+    await results.getByRole('button', { name: 'Close', exact: true }).last().click()
+    await expect(results).not.toBeVisible()
     await expect(page.getByText('No cases match these filters.')).toBeVisible()
   } finally {
     const views = await api.get('/api/inbox/views')
     if (views.ok()) {
       const saved = (await views.json()).data.views.find(
-        (item: { name: string }) => item.name === viewName,
+        (item: { name: string }) => item.name === viewName || item.name === viewName + '-renamed',
       )
       if (saved) await api.del('/api/inbox/views/' + saved.id)
     }
