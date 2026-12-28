@@ -107,8 +107,12 @@ func (a *App) GetInboxSLAHistory(r *fastglue.Request) error {
 	if err := query.Scan(&rows).Error; err != nil {
 		return a.inboxError(r, err)
 	}
-	for i := range rows {
-		if a.ShouldMaskPhoneNumbers(org) {
+	mask, err := inboxMessageMasking(a.DB, org)
+	if err != nil {
+		return a.inboxError(r, err)
+	}
+	if mask {
+		for i := range rows {
 			rows[i].ContactName = utils.MaskIfPhoneNumber(rows[i].ContactName)
 		}
 	}

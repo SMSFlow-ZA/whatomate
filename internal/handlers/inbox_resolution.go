@@ -78,7 +78,11 @@ func (a *App) InboxResolutionRequirements(r *fastglue.Request) error {
 		return a.inboxError(r, err)
 	}
 	name := contact.ProfileName
-	if a.ShouldMaskPhoneNumbers(t.org) {
+	mask, err := inboxMessageMasking(a.DB, t.org)
+	if err != nil {
+		return a.inboxError(r, err)
+	}
+	if mask {
 		name = utils.MaskIfPhoneNumber(name)
 	}
 	return r.SendEnvelope(map[string]any{"case_id": c.ID, "version": c.Version, "status": c.Status, "missing_fields": missing, "contact_name": name, "account_name": account.Name})

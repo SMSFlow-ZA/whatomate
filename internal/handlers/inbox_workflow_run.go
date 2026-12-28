@@ -463,7 +463,11 @@ func (a *App) ListInboxWorkflowRuns(r *fastglue.Request) error {
 	if more {
 		runs = runs[:50]
 	}
-	if a.ShouldMaskPhoneNumbers(org) {
+	mask, err := inboxMessageMasking(a.DB, org)
+	if err != nil {
+		return a.inboxError(r, err)
+	}
+	if mask {
 		for i := range runs {
 			runs[i].ContactName = utils.MaskIfPhoneNumber(runs[i].ContactName)
 		}

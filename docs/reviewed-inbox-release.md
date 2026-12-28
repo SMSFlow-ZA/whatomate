@@ -36,6 +36,9 @@ case policy snapshots are preserved; no background task enables automation.
   ordinary account edits. Manual operations cannot replace a managed binding.
 - Failed queue refreshes retain the previous enquiries, prevent unconfirmed
   paging and offer a single explicit Retry. Successful retry restores focus.
+- Inbox phone masking is read once for a report or bulk request. If the privacy
+  setting cannot be read, the request returns an error before exposing recipient
+  names or applying bulk changes; it never assumes masking is disabled.
 
 ## Upgrade and recovery
 

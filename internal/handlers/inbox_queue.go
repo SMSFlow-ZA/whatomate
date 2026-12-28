@@ -212,7 +212,11 @@ func (a *App) ListInboxQueue(r *fastglue.Request) error {
 
 func (a *App) prepareInboxRows(org uuid.UUID, rows []inboxQueueRow) ([]inboxQueueRow, bool, error) {
 	// Match the contact service's phone masking rules for numeric profile names.
-	if a.ShouldMaskPhoneNumbers(org) {
+	mask, err := inboxMessageMasking(a.DB, org)
+	if err != nil {
+		return nil, false, err
+	}
+	if mask {
 		for i := range rows {
 			rows[i].ContactName = utils.MaskIfPhoneNumber(rows[i].ContactName)
 		}
@@ -491,6 +495,10 @@ func (a *App) BulkUpdateInboxCases(r *fastglue.Request) error {
 	default:
 		return r.SendErrorEnvelope(fasthttp.StatusBadRequest, "Invalid bulk action", nil, "")
 	}
+	mask, err := inboxMessageMasking(a.DB, org)
+	if err != nil {
+		return a.inboxError(r, err)
+	}
 	results := make([]map[string]any, 0, len(input.Items))
 	for _, item := range input.Items {
 		result := map[string]any{"id": item.ID}
@@ -501,7 +509,7 @@ func (a *App) BulkUpdateInboxCases(r *fastglue.Request) error {
 		}
 		if identity.ID != uuid.Nil {
 			name := identity.ContactName
-			if a.ShouldMaskPhoneNumbers(org) {
+			if mask {
 				name = utils.MaskIfPhoneNumber(name)
 			}
 			result["contact_id"], result["account_id"], result["account_name"], result["contact_name"] = identity.ContactID, identity.AccountID, identity.AccountName, name
@@ -651,7 +659,11 @@ func (a *App) inboxQueueQuery(org, user uuid.UUID, f models.InboxQueueFilter) (*
 		// Match only names the viewer may see. Numeric profile names are masked
 		// by the contact service and must not become a search/count oracle.
 		name := "c.profile_name"
-		if a.ShouldMaskPhoneNumbers(org) {
+		mask, err := inboxMessageMasking(a.DB, org)
+		if err != nil {
+			return nil, err
+		}
+		if mask {
 			name = "CASE WHEN length(regexp_replace(COALESCE(c.profile_name,''),'[^0-9]','','g')) >= 7 AND length(regexp_replace(COALESCE(c.profile_name,''),'[^0-9]','','g'))::numeric / NULLIF(octet_length(c.profile_name),0) > 0.7 THEN '' ELSE c.profile_name END"
 		}
 		q = q.Where("(position(lower(?) in lower(COALESCE("+name+",'')))>0 OR position(lower(?) in inbox_cases.id::text)>0)", search, search)
