@@ -198,7 +198,7 @@ onUnmounted(() => {
 });
 </script>
 <template>
-  <div class="inbox-ui h-full overflow-y-auto">
+  <div class="inbox-ui inbox-notices h-full overflow-y-auto">
     <header class="border-b px-4 py-5 md:px-6">
       <div class="mx-auto max-w-4xl">
         <RouterLink
