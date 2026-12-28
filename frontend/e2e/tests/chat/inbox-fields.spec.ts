@@ -96,3 +96,49 @@ test('assigned agents can complete required case fields without rule administrat
     await api.put('/api/inbox/workflows', { enabled: before })
   }
 })
+
+test('authors and archives a typed field through the native settings interface', async ({ page, request }, testInfo) => {
+  const scope = createTestScope('inbox-field-editor')
+  const { api } = await createInboxTestContext(request, scope)
+  const before = (await (await api.get('/api/inbox/workflows')).json()).data.enabled
+  let identity = ''
+  const label = 'E2E Ticket reference'
+  async function capture(name: string) {
+    if (!process.env.INBOX_CAPTURE) return
+    await expect(page.getByText('Settings saved', { exact: true })).toBeHidden()
+    await page.screenshot({ path: testInfo.outputPath(name + '-desktop.png'), animations: 'disabled' })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.screenshot({ path: testInfo.outputPath(name + '-mobile.png'), animations: 'disabled' })
+    await page.setViewportSize({ width: 1280, height: 720 })
+  }
+  try {
+    expect((await api.put('/api/inbox/workflows', { enabled: true })).ok()).toBeTruthy()
+    const profile = (await (await api.get('/api/me')).json()).data
+    await page.context().addCookies((await request.storageState()).cookies)
+    await page.addInitScript(user => localStorage.setItem('user', JSON.stringify(user)), profile)
+    await page.goto('/settings/custom-fields')
+    await page.getByRole('button', { name: 'New field', exact: true }).first().click()
+    const form = page.locator('#inbox-field-editor')
+    await form.getByRole('textbox', { name: 'Field label', exact: true }).fill(label)
+    await form.getByRole('textbox', { name: 'Field key', exact: true }).fill('ticket_reference')
+    await form.getByRole('combobox', { name: 'Applies to', exact: true }).selectOption('case')
+    await form.getByRole('combobox', { name: 'Field type', exact: true }).selectOption('text')
+    await form.getByRole('checkbox', { name: 'Required to resolve', exact: true }).check()
+    await capture('inbox-field-editor')
+    const saved = page.waitForResponse(r => new URL(r.url()).pathname === '/api/inbox/fields' && r.request().method() === 'POST')
+    await form.getByRole('button', { name: 'Save', exact: true }).click()
+    const response = await saved
+    expect(response.ok()).toBeTruthy()
+    identity = (await response.json()).data.definition.id
+    await expect(page.getByText(label, { exact: true })).toBeVisible()
+    await capture('inbox-fields')
+    await page.getByRole('button', { name: 'Archive field ' + label, exact: true }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Archive field', exact: true }).click()
+    await page.getByRole('tab', { name: 'Archived', exact: true }).click()
+    await expect(page.getByText(label, { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Archive field ' + label, exact: true })).toHaveCount(0)
+  } finally {
+    if (identity) await api.put('/api/inbox/fields/' + identity, { archive: true })
+    await api.put('/api/inbox/workflows', { enabled: before })
+  }
+})
