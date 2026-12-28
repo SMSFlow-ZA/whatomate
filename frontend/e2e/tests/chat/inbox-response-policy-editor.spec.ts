@@ -2,6 +2,7 @@ import { createInboxTestContext } from "../../helpers/inbox";
 import { expect, test, type APIResponse } from "@playwright/test";
 import { ApiHelper } from "../../helpers/api";
 import { createTestScope } from "../../framework";
+import { settleInboxAnimations } from "../../helpers/inbox-animations";
 import { inboxContrast } from "../../helpers/inbox-contrast";
 
 test("edits prospective response policies and date exceptions without changing a sample or enabling sends", async ({
@@ -90,16 +91,9 @@ document.documentElement.style.colorScheme=theme;
       await new Promise<void>((done) =>
         requestAnimationFrame(() => requestAnimationFrame(() => done())),
       );
-      await Promise.all(
-        document
-          .getAnimations()
-          .filter(
-            (animation) =>
-              animation.effect?.getComputedTiming().iterations !== Infinity,
-          )
-          .map((animation) => animation.finished.catch(() => {})),
-      );
+      
     }, theme);
+        await settleInboxAnimations(page);
   }
   try {
     await data(await api.put("/api/inbox/sla/policies/" + account.id, targets));
