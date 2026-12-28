@@ -273,7 +273,11 @@ func applyInboxTransition(tx *gorm.DB, c *models.InboxCase, input inboxCaseUpdat
 	event := models.InboxCaseActivity{ActorID: actor, OccurredAt: &now, Kind: kind, FromStatus: c.Status, FromPriority: c.Priority}
 	if input.Status != "" {
 		if input.Status == models.InboxCaseResolved && c.Status != models.InboxCaseResolved {
-			if err := checkInboxRequiredFields(tx, *c); err != nil {
+			proposed := *c
+			if input.Priority != "" {
+				proposed.Priority = input.Priority
+			}
+			if err := checkInboxRequiredFields(tx, proposed); err != nil {
 				return err
 			}
 		}
@@ -382,6 +386,8 @@ func (a *App) UpdateInboxConversation(r *fastglue.Request) error {
 
 func (a *App) inboxError(r *fastglue.Request, err error) error {
 	switch {
+	case errors.Is(err, errInboxFieldRevision):
+		return r.SendErrorEnvelope(fasthttp.StatusConflict, errInboxFieldRevision.Error(), nil, "field_revision_conflict")
 	case errors.Is(err, gorm.ErrRecordNotFound):
 		return r.SendErrorEnvelope(fasthttp.StatusNotFound, "Conversation not found", nil, "")
 	case errors.Is(err, errInboxDisabled):

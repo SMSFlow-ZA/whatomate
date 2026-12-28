@@ -1,5 +1,14 @@
 package handlers
-import("testing";"time";"github.com/google/uuid";"github.com/shridarpatil/whatomate/internal/models";"github.com/shridarpatil/whatomate/test/testutil";"github.com/stretchr/testify/require")
+
+import (
+	"github.com/google/uuid"
+	"github.com/shridarpatil/whatomate/internal/models"
+	"github.com/shridarpatil/whatomate/test/testutil"
+	"github.com/stretchr/testify/require"
+	"testing"
+	"time"
+)
+
 func TestInboxQualityAtomicResolutionRejectsPartialAndStaleValues(t *testing.T) {
 	db := testutil.SetupTestDB(t)
 	org := testutil.CreateTestOrganization(t, db)

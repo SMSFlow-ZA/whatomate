@@ -169,6 +169,8 @@ func TestInboxMacroConfirmationIsConsumedAcrossDifferentRunIdentifiers(t *testin
 	require.NoError(t, err)
 	w := models.InboxWorkflow{OrganizationID: org.ID, CreatedByID: user.ID, Name: "Reviewed note", Kind: "macro", Visibility: "organization", Actions: []models.InboxAction{{Type: "note", Value: "One reviewed note"}}}
 	require.NoError(t, db.Create(&w).Error)
+	// Read the persisted timestamp exactly as the preview endpoint does.
+	require.NoError(t, db.First(&w, "id=?", w.ID).Error)
 	preview, err := a.evaluateInboxWorkflow(db, w, c, *account, *contact, user.ID, time.Now())
 	require.NoError(t, err)
 	first := uuid.New()
