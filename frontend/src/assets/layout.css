@@ -2209,3 +2209,9 @@
   .inbox-workload-row > .inbox-list-copy {
     grid-column: 1 / -1;
   } } }
+/* Touch-sized close action in the explicit send review. */
+.inbox-personalised-dialog > header button { min-width:44px; min-height:44px; }
+
+.inbox-personalised-dialog .inbox-personalised-actions button { min-height:44px; min-width:44px; }
+
+.inbox-ui .inbox-form-footer button { min-height:44px; min-width:44px; }
