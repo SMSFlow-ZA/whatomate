@@ -1644,7 +1644,7 @@ async function applyBulk() {
           variant="outline"
           size="sm"
           class="mt-2"
-          @click="refresh"
+          @click="refreshFromStart"
           >{{ t('inboxQueue.retry') }}</Button
         >
       </div>

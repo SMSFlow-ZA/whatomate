@@ -365,6 +365,39 @@ it('holds background movement while selecting and offers explicit first-page ref
     f.root.querySelector('[data-queue-refresh]'),
   )
 })
+it('retains recoverable rows and restores queue focus after Retry succeeds', async () => {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+  discoveryDefaults()
+  const row = {
+    id: 'retained',
+    contact_id: 'contact-a',
+    contact_name: 'Retained enquiry',
+    account_id: 'account-a',
+    account_name: 'Synthetic inbox A',
+    status: 'open',
+    priority: 'normal',
+    version: 1,
+  }
+  const page = { data: { data: { cases: [row], has_more: false } } }
+  mocks.queue
+    .mockResolvedValueOnce(page)
+    .mockRejectedValueOnce({ response: { status: 503 } })
+    .mockResolvedValue(page)
+  const f = await discoveryHarness()
+  await f.state.refresh()
+  await settleDiscovery()
+  expect(f.state.rows[0]?.id).toBe('retained')
+  const retry = f.root.querySelector<HTMLButtonElement>(
+    '.inbox-queue-load-error button',
+  )!
+  expect(retry).not.toBeNull()
+  retry.click()
+  await settleDiscovery()
+  expect(f.root.querySelector('.inbox-queue-load-error')).toBeNull()
+  expect(document.activeElement).toBe(
+    f.root.querySelector('[data-queue-refresh]'),
+  )
+})
 it('discards old lookup and saved-view responses after a context switch', async () => {
   discoveryDefaults()
   let oldViews!: (value: unknown) => void,

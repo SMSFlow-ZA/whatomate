@@ -4,6 +4,8 @@ import { ApiHelper } from '../../helpers/api'
 import { createTestScope } from '../../framework'
 import { inboxContrast } from '../../helpers/inbox-contrast'
 
+test.use({ actionTimeout: 10000 })
+
 test('qualifies queue discovery through normal HTTP while preserving legacy queues', async ({
   page,
   request,
@@ -57,14 +59,17 @@ test('qualifies queue discovery through normal HTTP while preserving legacy queu
         name: panel === 'filters' ? 'Date ranges' : 'Saved views',
         exact: true,
       })
-      if (!(await target.isVisible()))
-        await page
-          .getByRole('button', {
-            name:
-              panel === 'filters' ? /^Filters(?: \(\d+\))?$/ : 'Saved views',
-            exact: panel !== 'filters',
-          })
-          .click()
+      const trigger = page.getByRole('button', {
+        name: panel === 'filters' ? /^Filters(?: \(\d+\))?$/ : 'Saved views',
+        exact: panel !== 'filters',
+        // An open modal correctly hides its background trigger. Inspect its
+        // state without attempting to interact with the inert background.
+        includeHidden: true,
+      })
+      if ((await trigger.getAttribute('aria-expanded')) !== 'true')
+        await trigger.click()
+      await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+      await expect(target).toBeVisible()
       if (name === 'queue-date-error') {
         await page
           .getByRole('combobox', { name: 'Date timezone', exact: true })
@@ -93,27 +98,35 @@ test('qualifies queue discovery through normal HTTP while preserving legacy queu
           await new Promise<void>((done) =>
             requestAnimationFrame(() => requestAnimationFrame(() => done())),
           )
-          await Promise.all(
-            document
-              .getAnimations()
-              .filter(
-                (a) => a.effect?.getComputedTiming().iterations !== Infinity,
-              )
-              .map((a) => a.finished.catch(() => {})),
-          )
+          for (const animation of document.getAnimations()) {
+            if (
+              Number.isFinite(animation.effect?.getComputedTiming().endTime)
+            ) {
+              try {
+                animation.finish()
+              } catch {
+                /* Non-finishable browser effects remain unchanged. */
+              }
+            }
+          }
         }, theme)
         await ensurePanel()
         // Opening a responsive panel creates its own finite animation. Measure
         // the settled controls, not an in-flight transparent overlay.
         await page.evaluate(async () => {
-          await Promise.all(
-            document
-              .getAnimations()
-              .filter(
-                (animation) =>
-                  animation.effect?.getComputedTiming().iterations !== Infinity,
-              )
-              .map((animation) => animation.finished.catch(() => {})),
+          for (const animation of document.getAnimations()) {
+            if (
+              Number.isFinite(animation.effect?.getComputedTiming().endTime)
+            ) {
+              try {
+                animation.finish()
+              } catch {
+                /* Non-finishable browser effects remain unchanged. */
+              }
+            }
+          }
+          await new Promise<void>((done) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => done())),
           )
         })
         if (panel)
