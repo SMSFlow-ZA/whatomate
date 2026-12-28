@@ -84,7 +84,7 @@ test("keeps assigned policy versions and reviews live, historical and calendar t
     });
   expect(
     (
-      await api.put(casePath, { status: "resolved", version: current.version })
+      await api.put(casePath, { status: "resolved", case_id: current.id, version: current.version })
     ).ok(),
   ).toBeTruthy();
   await page.getByRole("tab", { name: /Completed response targets/i }).click();
