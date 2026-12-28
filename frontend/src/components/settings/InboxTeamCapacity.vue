@@ -313,6 +313,7 @@ function clearPrivateCapacity() {
                 }}</span>
               </p>
               <InboxAvailabilityBadge :available="row.available" />
+              <InboxAssignmentRate :row="row" />
             </td>
             <td class="inbox-capacity-active">
               <span class="inbox-mobile-label inbox-caption">{{
@@ -416,4 +417,14 @@ function clearPrivateCapacity() {
       @applied="presetApplied()"
     />
   </section>
+  <InboxRoutingPolicies
+    v-if="enabled && account"
+    ref="routingEditor"
+    :team="team"
+    :account="account"
+    :agents="rows"
+    :can-write="canWrite"
+    :blocked="unsavedLimits"
+    @applied="presetApplied()"
+  />
 </template>
