@@ -5,7 +5,8 @@ import { useInboxDialogFocus } from '@/composables/useInboxDialogFocus'
 import { computed, ref, watch, onMounted, nextTick, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from '@/lib/toast'
-import { Zap, Search } from '@/lib/icons'
+import { RouterLink } from 'vue-router'
+import { Zap, Search, ChevronRight, ArrowLeft } from '@/lib/icons'
 import {
   inboxService,
   type InboxWorkflow,
@@ -98,8 +99,16 @@ async function prepare() {
   }
 }
 function selectMacro(id: string) {
+  if (busy.value) return
   selected.value = id
   void prepare()
+}
+async function backToMacros() {
+  if (busy.value || applying.value) return
+  selected.value = ''
+  preview.value = null
+  await nextTick()
+  searchInput.value?.focus()
 }
 async function apply() {
   if (!preview.value) return
@@ -163,14 +172,14 @@ const restoreDialogFocus = useInboxDialogFocus(open)
     type="button"
    
    
-    class="ghost small mb-2 gap-1.5"
+    class="ghost small gap-1.5"
     aria-keyshortcuts="Control+Alt+M"
     @click="show"
     ><Zap class="h-4 w-4" aria-hidden="true" />{{
       t('inboxRules.macros')
     }}</button>
   <Modal @close="restoreDialogFocus" :open="open" @update:open="changeOpen"
-     :title="(t('inboxRules.macros'))" :description="(t('inboxRules.macroHelp'))" class="inbox-ui" size="large">
+     :title="(t('inboxRules.macros'))" :description="(t('inboxPresentation.macroSelectionHelp'))" class="inbox-ui" size="large">
       <p v-if="error" role="alert" class="inbox-notice text-destructive">
         {{ error }}
         <button @click="show" type="button" class="outline small">{{
@@ -183,7 +192,7 @@ const restoreDialogFocus = useInboxDialogFocus(open)
       <p v-else-if="!caseId" class="inbox-notice">
         {{ t('inboxQuality.macroCaseRequired') }}
       </p>
-      <div v-else class="inbox-macro-layout">
+      <div v-else class="inbox-macro-layout" :data-review="!!selected">
         <div class="inbox-macro-list">
           <label class="inbox-search mb-3"
             ><Search class="h-4 w-4 shrink-0" aria-hidden="true" /><input
@@ -200,12 +209,18 @@ const restoreDialogFocus = useInboxDialogFocus(open)
             <li v-for="w in filtered" :key="w.id">
               <button
                 type="button"
-                class="inbox-macro-option ghost"
+                class="ghost inbox-macro-option"
                 :aria-pressed="selected === w.id"
                 :aria-label="w.name"
-                :disabled="busy"
+                :aria-disabled="busy"
+                :aria-busy="busy && selected === w.id"
+                :class="{ 'cursor-wait': busy }"
                 @click="selectMacro(w.id)"
               >
+                <ChevronRight
+                  class="float-right ml-2 h-4 w-4"
+                  aria-hidden="true"
+                />
                 <span class="font-medium">{{ w.name }}</span
                 ><span class="inbox-caption mt-1 block">{{
                   w.actions
@@ -218,9 +233,26 @@ const restoreDialogFocus = useInboxDialogFocus(open)
           <p v-else class="inbox-caption p-3">{{ t('inboxUX.noMatches') }}</p>
         </div>
         <div class="inbox-macro-review">
+          <button
+            v-if="selected && !applying"
+            type="button"
+           
+            class="ghost mb-3 sm:hidden"
+            :disabled="busy"
+            @click="backToMacros"
+            ><ArrowLeft class="mr-2 h-4 w-4" aria-hidden="true" />{{
+              t('inboxPresentation.backToMacros')
+            }}</button>
           <h3 v-if="selectedDefinition" class="mb-3 font-semibold">
             {{ selectedDefinition.name }}
           </h3>
+          <p class="sr-only" role="status" aria-live="polite">
+            {{
+              preview
+                ? t('inboxFollowup.previewReady')
+                : error || (busy ? t('common.loading') : '')
+            }}
+          </p>
           <p v-if="!preview" class="inbox-caption">
             {{ t(busy ? 'common.loading' : 'inboxUX.chooseMacroHelp') }}
           </p>
@@ -228,6 +260,7 @@ const restoreDialogFocus = useInboxDialogFocus(open)
             v-else
             :preview="preview"
             :users="props.users"
+            :sending-held="!dispatch"
           />
           <p v-if="preview?.reply && !dispatch" class="inbox-notice mt-3">
             {{ t('inboxRules.dispatchHeld') }}
@@ -249,5 +282,7 @@ const restoreDialogFocus = useInboxDialogFocus(open)
             }}</button>
         </div>
       </div>
+      <RouterLink v-if="caseId && !applying" class="button ghost small" :to="{path:'/settings/inbox-workflows',query:{tab:'history',case_id:caseId}}" @click="changeOpen(false)">{{t('inboxRecovery.caseHistoryTitle')}}</RouterLink>
+
     </Modal>
 </template>

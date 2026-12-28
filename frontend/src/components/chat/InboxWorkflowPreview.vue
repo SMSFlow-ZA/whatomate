@@ -114,11 +114,28 @@ function actionValue(action: InboxAction, index: number) {
       }}
     </p>
     <div class="border-t border-border pt-4 text-sm">
-      <p class="inbox-caption">{{ t('inboxRules.recipient') }}</p>
-      <p class="mt-1 font-medium">{{ preview.recipient.name }}</p>
-      <p class="inbox-caption">
-        {{ preview.recipient.phone }} / {{ preview.account }}
-      </p>
+      <dl class="inbox-reply-recipient">
+        <div>
+          <dt>
+            {{
+              t(
+                preview.reply
+                  ? 'inboxRules.recipient'
+                  : 'inboxPresentation.selectedCase',
+              )
+            }}
+          </dt>
+          <dd class="font-medium">{{ preview.recipient.name }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('inboxPersonalisation.phone') }}</dt>
+          <dd>{{ preview.recipient.phone }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('inboxPersonalisation.account') }}</dt>
+          <dd>{{ preview.account }}</dd>
+        </div>
+      </dl>
       <p v-if="preview.reply?.template_key" class="inbox-caption mt-2">
         {{ preview.reply.template || preview.reply.template_key }} ({{
           preview.reply.language

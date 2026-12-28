@@ -47,6 +47,9 @@ import InboxWorkflowPreviewPanel from '@/components/chat/InboxWorkflowPreview.vu
 
 const { t } = useI18n()
 const route = useRoute()
+const historyCase = computed(() => typeof route.query.case_id === 'string' ? route.query.case_id : undefined)
+watch(historyCase, () => { historyOffset.value = 0; void load() })
+
 const auth = useAuthStore()
 const showTargets = ref(false)
 const targetEditor = ref<InstanceType<typeof InboxSLASettings>>()
@@ -156,7 +159,7 @@ async function load() {
     if (enabled.value) {
       const [w, r, state] = await Promise.all([
         inboxService.workflowDefinitions(requestedMode),
-        inboxService.workflowRuns(undefined, historyOffset.value),
+        inboxService.workflowRuns(historyCase.value, historyOffset.value),
         inboxService.automationState(),
       ])
       if (request !== loadSequence || requestedMode !== mode.value) return
@@ -380,7 +383,8 @@ function loadLookups() {
     })
 }
 onMounted(async () => {
-  if (route.query.tab === 'sla' && auth.hasPermission('accounts', 'write'))
+  if (route.query.tab === 'history') showHistory.value = true
+  if (route.query.tab === 'sla' && auth.hasPermission('settings.general', 'read'))
     showTargets.value = true
   await load()
   if (!enabled.value) return
@@ -469,7 +473,7 @@ function pageHistory(delta: number) {
                 { value: 'rule', label: t('inboxRules.rules') },
                 { value: 'macro', label: t('inboxRules.macros') },
                 { value: 'history', label: t('inboxUX.historyTab') },
-                ...(auth.hasPermission('accounts', 'write')
+                ...(auth.hasPermission('settings.general', 'read')
                   ? [{ value: 'sla', label: t('inboxUX.responseTargets') }]
                   : []),
               ]"
