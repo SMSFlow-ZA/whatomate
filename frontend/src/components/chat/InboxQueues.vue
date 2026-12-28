@@ -1630,7 +1630,11 @@ async function applyBulk() {
         @click="resultsOpen = true"
         >{{ t('inboxRefinement.bulkResults') }}</Button
       >
-      <div v-if="failed" role="alert" class="p-3 text-sm">
+      <div
+        v-if="failed"
+        role="alert"
+        class="inbox-queue-load-error p-3 text-sm"
+      >
         <p class="text-destructive">{{ t('inboxQueue.loadError') }}</p>
         <p class="inbox-caption mt-2">
           {{ t('inboxDiscovery.refreshFailedHelp') }}

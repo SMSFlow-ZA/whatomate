@@ -116,6 +116,14 @@ test('qualifies queue discovery through normal HTTP while preserving legacy queu
               .map((animation) => animation.finished.catch(() => {})),
           )
         })
+        if (panel)
+          await page
+            .locator('.inbox-responsive-body,.inbox-responsive-popover')
+            .evaluateAll((elements) =>
+              elements.forEach((element) => {
+                element.scrollTop = 0
+              }),
+            )
         if (heading) {
           await page
             .getByRole('heading', { name: heading, exact: true })

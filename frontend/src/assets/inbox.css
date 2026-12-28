@@ -2106,18 +2106,22 @@
   width: 100%;
 }
 .inbox-ui .inbox-date-input[aria-invalid='true'] {
-  border-color: var(--inbox-date-error);
+  border-color: var(--inbox-error-ink);
   background: hsl(var(--destructive) / 0.06);
 }
-.inbox-date-ranges {
-  --inbox-date-error: color-mix(
+.inbox-date-ranges,
+.inbox-view-actions,
+.inbox-queue-load-error {
+  --inbox-error-ink: color-mix(
     in srgb,
     hsl(var(--destructive)) 75%,
     hsl(var(--foreground))
   );
 }
-.inbox-date-ranges .text-destructive {
-  color: var(--inbox-date-error);
+.inbox-date-ranges .text-destructive,
+.inbox-view-actions .text-destructive,
+.inbox-queue-load-error .text-destructive {
+  color: var(--inbox-error-ink);
 }
 .inbox-active-filters {
   border: 1px solid hsl(var(--border));
