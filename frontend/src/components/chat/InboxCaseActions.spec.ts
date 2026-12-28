@@ -6,6 +6,7 @@ import type { InboxCase } from '@/services/inbox'
 
 const service = vi.hoisted(() => ({ conversation: vi.fn(), update: vi.fn() }))
 vi.mock('@/services/inbox', () => ({ inboxService: service }))
+vi.mock('vue-router',()=>({useRoute:()=>({query:{}}),useRouter:()=>({replace:vi.fn()})}))
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({ t: (key: string) => key, locale: { value: 'en' } }),
 }))
@@ -70,7 +71,7 @@ describe('case controls preserve the current conversation', () => {
     mount()
     await settle()
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(
-      'inboxWorkflow.loadError',
+      'inboxRefinement.caseLoadTitle',
     )
     container.querySelector<HTMLButtonElement>('[role="alert"] button')!.click()
     await settle()
@@ -101,9 +102,9 @@ describe('case controls preserve the current conversation', () => {
     service.update.mockReturnValueOnce(mutation.promise)
     mount()
     await settle()
-    Array.from(container.querySelectorAll('button'))
-      .find((button) => button.textContent?.includes('inboxQueue.resolve'))!
-      .click()
+    const priority=container.querySelector<HTMLSelectElement>('select[aria-label="inboxWorkflow.casePriority"]')!
+    priority.value='high'
+    priority.dispatchEvent(new Event('change'))
     context.contactId = 'b'
     await settle()
     mutation.resolve(envelope(caseFor('a', 'resolved')))

@@ -115,6 +115,12 @@ const firstUnreadId = ref<string | null>(null)
 const isAtBottom = ref(true)
 const SCROLL_BOTTOM_THRESHOLD = 80
 const isInfoPanelOpen = ref(false)
+const inboxReadOnly=ref(false)
+const inboxCaseState=ref<'ready'|'loading'|'failed'|'historical'>('ready')
+const caseDetails=ref<InstanceType<typeof InboxCaseActions>>()
+function closeInfoPanel(){if(caseDetails.value)caseDetails.value.requestLeave(()=>{isInfoPanelOpen.value=false});else isInfoPanelOpen.value=false}
+function receiveInboxContext(value:{readOnly:boolean;state?:'ready'|'loading'|'failed'|'historical'}){inboxReadOnly.value=value.readOnly;inboxCaseState.value=value.state ?? (value.readOnly?'historical':'ready')}
+
 const isNotesPanelOpen = ref(false)
 const contactSessionData = ref<any>(null)
 
@@ -128,6 +134,9 @@ const isBusinessCallingEnabled = computed(() =>
 
 const organizationsStore = useOrganizationsStore()
 const inboxEnabled = ref(false)
+watch(inboxEnabled,enabled=>{inboxReadOnly.value=enabled;inboxCaseState.value=enabled?'loading':'ready'})
+watch(()=>[route.query.case_id,route.params.contactId,route.query.inbox_account_id],()=>{inboxReadOnly.value=inboxEnabled.value;inboxCaseState.value=inboxEnabled.value?'loading':'ready';isAssignDialogOpen.value=false;templateDialogOpen.value=false})
+
 const showInboxQueues = ref(true)
 const queueAccountId = computed(() => typeof route.query.inbox_account_id === 'string' ? route.query.inbox_account_id : undefined)
 const queueAccount = computed(() => typeof route.query.inbox_account === 'string' ? route.query.inbox_account : undefined)
@@ -420,6 +429,7 @@ function clearTagFilter() {
 }
 
 async function executeCustomAction(action: CustomAction) {
+  if(inboxReadOnly.value)return
   if (!contactsStore.currentContact || executingActionId.value) return
 
   executingActionId.value = action.id
@@ -772,6 +782,7 @@ async function switchAccount(accountName: string) {
 }
 
 async function sendMessage() {
+  if(inboxReadOnly.value)return
   if (!messageInput.value.trim() || !contactsStore.currentContact) return
 
   isSending.value = true
@@ -798,6 +809,7 @@ async function sendMessage() {
 const retryingMessageId = ref<string | null>(null)
 
 async function retryMessage(message: Message) {
+  if(inboxReadOnly.value)return
   if (!contactsStore.currentContact || retryingMessageId.value) return
 
   retryingMessageId.value = message.id
@@ -961,6 +973,7 @@ function handleCannedSelect(response: CannedResponse) {
 }
 
 async function sendCannedResponse() {
+  if(inboxReadOnly.value)return
   if (!contactsStore.currentContact || !selectedCannedResponse.value) return
 
   const missing = cannedParamNames.value.some(n => !cannedParamValues.value[n]?.trim())
@@ -1154,6 +1167,7 @@ function handleTemplateWithParams(template: any, paramNames: string[]) {
 }
 
 async function sendTemplateMessage() {
+  if(inboxReadOnly.value)return
   if (!contactsStore.currentContact || !selectedTemplate.value) return
 
   // Validate header param (separate ref so it can hold its own value even
@@ -1229,6 +1243,7 @@ async function sendTemplateMessage() {
 const quickReactionEmojis = ['👍', '❤️', '😂', '😮', '😢', '🙏']
 
 async function sendReaction(messageId: string, emoji: string) {
+  if(inboxReadOnly.value)return
   if (!contactsStore.currentContact) return
 
   try {
@@ -1267,6 +1282,7 @@ watch(messageInput, (val) => {
 })
 
 async function assignContactToUser(userId: string | null) {
+  if(inboxReadOnly.value)return
   if (!contactsStore.currentContact) return
 
   try {
@@ -1286,6 +1302,7 @@ async function assignContactToUser(userId: string | null) {
 }
 
 async function transferToAgent() {
+  if(inboxReadOnly.value)return
   if (!contactsStore.currentContact) return
 
   isTransferring.value = true
@@ -1309,6 +1326,7 @@ async function transferToAgent() {
 }
 
 async function resumeChatbot() {
+  if(inboxReadOnly.value)return
   if (!activeTransferId.value) return
 
   const currentContactId = contactsStore.currentContact?.id
@@ -1713,6 +1731,7 @@ function getMediaType(mimeType: string): string {
 }
 
 async function sendMediaMessage() {
+  if(inboxReadOnly.value)return
   if (!selectedFile.value || !contactsStore.currentContact) return
 
   isUploadingMedia.value = true
@@ -1979,14 +1998,14 @@ async function sendMediaMessage() {
           </div>
           <div class="hstack gap-1 justify-end">
             <CallButton
-              v-if="contactsStore.currentContact?.phone_number && selectedAccount && isBusinessCallingEnabled"
+              v-if="!inboxReadOnly && contactsStore.currentContact?.phone_number && selectedAccount && isBusinessCallingEnabled"
               :contact-id="contactsStore.currentContact.id"
               :contact-phone="contactsStore.currentContact.phone_number"
               :contact-name="contactsStore.currentContact.name || contactsStore.currentContact.phone_number"
               :whatsapp-account="selectedAccount"
             />
             <button
-              v-if="canAssignContacts"
+              v-if="canAssignContacts && !inboxReadOnly"
               type="button"
               class="ghost small icon"
               :title="$t('chat.assignToAgent')"
@@ -2067,7 +2086,7 @@ async function sendMediaMessage() {
                 <div role="presentation" class="p-4"><small class="text-light">{{ $t('chat.contactOptions') }}</small></div>
                 <hr />
                 <button
-                  v-if="canAssignContacts"
+                  v-if="canAssignContacts && !inboxReadOnly"
                   type="button"
                   role="menuitem"
                   class="ghost"
@@ -2125,6 +2144,8 @@ async function sendMediaMessage() {
           :can-write="authStore.hasPermission('chat', 'write')"
           @changed="updateInboxSummary"
           @needs-fields="isInfoPanelOpen = true"
+          @details="isInfoPanelOpen=true"
+          @context="receiveInboxContext"
         />
 
         <!-- Account Tabs (shown when the org has several WhatsApp accounts) -->
@@ -2489,7 +2510,7 @@ async function sendMediaMessage() {
                       <Reply :size="14" />
                     </button>
                     <button
-                      v-if="message.direction === 'outgoing' && message.status === 'failed' && message.message_type !== 'template'"
+                      v-if="!inboxReadOnly && message.direction === 'outgoing' && message.status === 'failed' && message.message_type !== 'template'"
                       type="button"
                       class="ghost small icon"
                       data-variant="danger"
@@ -2511,7 +2532,8 @@ async function sendMediaMessage() {
         </div>
 
         <!-- Composer -->
-        <footer class="vstack gap-2 shrink-0">
+        <p v-if="inboxReadOnly" class="inbox-ui inbox-notice m-3" role="status">{{$t(inboxCaseState==='failed'?'inboxRefinement.messagingUnavailable':inboxCaseState==='loading'?'inboxRefinement.messagingLoading':'inboxFollowup.historyReadOnly')}}</p>
+        <footer v-else class="vstack gap-2 shrink-0">
           <!-- Service window expired banner -->
           <div v-if="isServiceWindowExpired" role="alert" data-variant="danger" class="items-center">
             <Clock class="shrink-0" />
@@ -2624,7 +2646,7 @@ async function sendMediaMessage() {
 
     <!-- Notes Side Panel -->
     <ConversationNotes
-      v-if="contactsStore.currentContact && isNotesPanelOpen"
+      v-if="contactsStore.currentContact && isNotesPanelOpen && !inboxReadOnly"
       :contact-id="contactsStore.currentContact.id"
       @close="isNotesPanelOpen = false"
     />
@@ -2635,7 +2657,7 @@ async function sendMediaMessage() {
       :contact="contactsStore.currentContact"
       :session-data="contactSessionData"
       :narrow="isNarrow"
-      @close="isInfoPanelOpen = false"
+      @close="closeInfoPanel"
       @tags-updated="(tags) => contactsStore.updateContactTags(contactsStore.currentContact!.id, tags)"
     >
       <template #case-history>
@@ -2646,6 +2668,7 @@ async function sendMediaMessage() {
           :contact-id="contactsStore.currentContact.id"
           :summary="inboxSummaries[inboxCaseKey(contactsStore.currentContact.id, inboxAccountId)]"
           :can-write="authStore.hasPermission('chat', 'write')"
+          ref="caseDetails"
           history
         />
       </template>
