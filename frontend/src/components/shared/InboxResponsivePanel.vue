@@ -24,4 +24,5 @@ function toggle(event:Event){onPopoverToggle(event);const shown=(event as Toggle
 <style scoped>
 /* Layout utilities must not override the browser's closed-popover state. */
 .inbox-responsive-popover:not(:popover-open) { display: none !important; }
+dialog.inbox-variable-picker[open] { max-height: calc(var(--inbox-sheet-height, 100dvh) - 2rem); overflow-y: auto; }
 </style>
