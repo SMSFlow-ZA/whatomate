@@ -730,9 +730,6 @@
   background: color-mix(in srgb, var(--muted) 50%, transparent);
   flex-wrap: wrap;
 }
-
-
-.inbox-filter-popover { width: min(22rem,100vw - 2rem); max-height:75dvh; overflow:auto; padding:1rem; }
 .inbox-ui .underline { text-decoration:underline; }
 .inbox-ui .h-16 { height:4rem; }
 .inbox-ui .rounded { border-radius:.25rem; }
@@ -1779,6 +1776,189 @@
 .inbox-alert-times dd {
   overflow-wrap: anywhere;
 }
+.inbox-queue-search {
+  margin-bottom: 0.625rem;
+}
+.inbox-queue-search > input {
+  min-height: 2.5rem;
+}
+.inbox-queue-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.625rem;
+}
+.inbox-queue-alert-link {
+  min-height: 2rem;
+  min-width: 2rem;
+  font-size: 0.875rem;
+}
+.inbox-queue-order {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+  align-items: end;
+}
+.inbox-queue-order select {
+  min-height: 2rem;
+  padding-block: 0.25rem;
+}
+.inbox-queue-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.5rem;
+}
+.inbox-queue-meta .inbox-check {
+  align-items: center;
+  font-size: 0.875rem;
+  color: var(--inbox-muted);
+}
+.inbox-queue-meta .inbox-check input {
+  margin-top: 0;
+}
+.inbox-queue-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+  margin-left: 0.25rem;
+  padding-inline: 0.25rem;
+  border-radius: 0.25rem;
+  background: var(--muted);
+  font-size: 0.75rem;
+}
+.inbox-queue-name {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.inbox-date-actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--popover);
+  padding-block: 0.75rem;
+}
+.inbox-active-filters {
+  margin-top: 0.375rem;
+  font-size: 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.25rem 0.75rem;
+  background: color-mix(in srgb, var(--muted) 25%, transparent);
+}
+.inbox-active-filters > summary {
+  font-weight: 500;
+  list-style: none;
+}
+.inbox-active-view {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 100%;
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+  color: var(--inbox-muted);
+  min-height: 2.25rem;
+  text-align: start;
+}
+.inbox-bulk-identities {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.inbox-bulk-identities > li {
+  padding: 0.875rem 0;
+}
+.inbox-bulk-identities > li + li {
+  border-top: 1px solid var(--border);
+}
+.inbox-queue-refresh {
+  background: color-mix(in srgb, var(--primary) 4%, transparent);
+  margin: 0.5rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent);
+  border-radius: 0.5rem;
+  padding: 0.875rem;
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+.inbox-queue-shortcuts button[aria-pressed='true'] .inbox-queue-count {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--primary) 16%, transparent);
+}
+.inbox-date-guidance {
+  display: flex;
+  align-items: start;
+  gap: 0.625rem;
+}
+.inbox-date-guidance > svg {
+  margin-top: 0.125rem;
+}
+.inbox-responsive-popover:has(.inbox-date-ranges) {
+  width: 26rem;
+}
+.inbox-date-group {
+  min-width: 0;
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
+}
+.inbox-date-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.inbox-ui .inbox-date-input {
+  min-width: 0;
+  width: 100%;
+}
+.inbox-ui .inbox-date-input[aria-invalid='true'] {
+  border-color: var(--inbox-error-ink);
+  background: color-mix(in srgb, var(--danger) 6%, transparent);
+}
+.inbox-date-ranges {
+  --inbox-error-ink: color-mix(
+    in srgb,
+    var(--danger) 75%,
+    var(--foreground)
+  );
+}
+.inbox-view-actions {
+  --inbox-error-ink: color-mix(
+    in srgb,
+    var(--danger) 75%,
+    var(--foreground)
+  );
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.5rem;
+}
+.inbox-queue-load-error {
+  --inbox-error-ink: color-mix(
+    in srgb,
+    var(--danger) 75%,
+    var(--foreground)
+  );
+}
+.inbox-date-ranges .text-destructive {
+  color: var(--inbox-error-ink);
+}
+.inbox-view-actions .text-destructive {
+  color: var(--inbox-error-ink);
+}
+.inbox-queue-load-error .text-destructive {
+  color: var(--inbox-error-ink);
+}
+.inbox-active-filters > summary::-webkit-details-marker {
+  display: none;
+}
+.inbox-active-filters[open] .inbox-filter-chevron {
+  transform: rotate(180deg);
+}
+.inbox-applied-dates {
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
+}
 @media (max-width: 40rem) {
   .inbox-page > [data-page-header] {
     padding: 1rem;
@@ -2183,7 +2363,19 @@
     /* Prevent mobile browsers zooming into the search field. */
     /* Prevent mobile browsers zooming into the search field. */
     /* Prevent mobile browsers zooming into the search field. */
+    /* Prevent mobile browsers zooming into the search field. */
+    /* Prevent mobile browsers zooming into the search field. */
+    /* Prevent mobile browsers zooming into the search field. */
+    /* Prevent mobile browsers zooming into the search field. */
+    /* Prevent mobile browsers zooming into the search field. */
+    /* Prevent mobile browsers zooming into the search field. */
+    /* Prevent mobile browsers zooming into the search field. */
+    /* Prevent mobile browsers zooming into the search field. */
     font-size: 16px;
+  }
+  .inbox-queue-alert-link {
+    min-height: 44px;
+    min-width: 44px;
   } }
 @media (min-width: 768px) {
   .inbox-response-targets .inbox-shift-row {
@@ -2200,6 +2392,18 @@
   .inbox-observation-counts {
     border-left: 1px solid var(--border);
     padding-left: 1rem;
+  }
+  .inbox-conditions-inline .inbox-condition-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+    align-items: end;
+  }
+  .inbox-conditions-inline .inbox-condition-row > p {
+    grid-column: 1 / -1;
+  }
+  .inbox-conditions-inline .inbox-condition-row > button {
+    grid-column: 4;
+    grid-row: 1;
+    align-self: end;
   } }
 @media (max-width:639px) {.inbox-ui .inbox-macro-back {display:inline-flex} }
 @media (max-width: 1100px) {
@@ -2208,4 +2412,8 @@
   }
   .inbox-workload-row > .inbox-list-copy {
     grid-column: 1 / -1;
+  } }
+@media (max-width: 359px) {
+  .inbox-date-grid {
+    grid-template-columns: minmax(0, 1fr);
   } } }
