@@ -9,6 +9,7 @@ import {
   type FieldValue,
 } from '@/services/inbox'
 
+const props = defineProps<{ predicateCount?: number }>()
 const matches = defineModel<FieldMatch[]>({ required: true })
 const { t } = useI18n()
 const definitions = ref<FieldDefinition[]>([])
@@ -32,7 +33,8 @@ function add() {
     !chosen.value ||
     value.value === null ||
     value.value === '' ||
-    matches.value.length >= 8
+    matches.value.length >= 8 ||
+    matches.value.length + (props.predicateCount ?? 0) >= 20
   )
     return
   matches.value = [
@@ -55,6 +57,13 @@ function add() {
     v-if="definitions.length || matches.length"
     class="grid min-w-0 gap-3"
   >
+    <p class="inbox-caption" role="status">
+      {{
+        t('inboxReview.conditionBudget', {
+          remaining: Math.max(0, 20 - matches.length - (predicateCount ?? 0)),
+        })
+      }}
+    </p>
     <legend class="mb-2 text-xs font-medium">
       {{ t('inboxFields.matches') }}
     </legend>
@@ -75,16 +84,15 @@ function add() {
         }}</span
       >
       <button
+       
         type="button"
+       
         @click="
           matches = matches.filter(
             (m) => m.definition_id !== match.definition_id,
           )
         "
-        class="ghost small"
-      >
-        {{ t('common.remove') }}
-      </button>
+         class="ghost small">{{ t('common.remove') }}</button>
     </div>
     <select
       v-model="chosen"
@@ -107,13 +115,17 @@ function add() {
     >
       <InboxFieldInput v-model="value" :definition="d" />
       <button
+       
         type="button"
-        :disabled="value === null || value === '' || matches.length >= 8"
+       
+        :disabled="
+          value === null ||
+          value === '' ||
+          matches.length >= 8 ||
+          matches.length + (predicateCount ?? 0) >= 20
+        "
         @click="add"
-        class="outline small"
-      >
-        {{ t('inboxFields.addMatch') }}
-      </button>
+         class="outline small">{{ t('inboxFields.addMatch') }}</button>
     </template>
   </fieldset>
 </template>
