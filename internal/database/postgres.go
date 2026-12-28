@@ -79,18 +79,21 @@ func GetMigrationModels() []MigrationModel {
 		{"InboxCapacityPreset", &models.InboxCapacityPreset{}},
 		{"InboxSLAPolicy", &models.InboxSLAPolicy{}},
 		{"InboxSLAVersion", &models.InboxSLAVersion{}},
-{"InboxSLANotice", &models.InboxSLANotice{}},
-{"InboxSLAEscalationEvent", &models.InboxSLAEscalationEvent{}},
-{"InboxSLAEscalationSettings", &models.InboxSLAEscalationSettings{}},
-{"InboxResponsePolicy", &models.InboxResponsePolicy{}},
+		{"InboxSLANotice", &models.InboxSLANotice{}},
+		{"InboxSLAEscalationEvent", &models.InboxSLAEscalationEvent{}},
+		{"InboxSLAEscalationSettings", &models.InboxSLAEscalationSettings{}},
+		{"InboxResponsePolicy", &models.InboxResponsePolicy{}},
 		{"InboxSLAObligation", &models.InboxSLAObligation{}},
 		{"InboxWorkflow", &models.InboxWorkflow{}},
 		{"InboxWorkflowRun", &models.InboxWorkflowRun{}},
-{"InboxIntegrationRecovery", &models.InboxIntegrationRecovery{}},
-{"InboxIntegrationExecution", &models.InboxIntegrationExecution{}},
-{"InboxIntegration", &models.InboxIntegration{}},
+		{"InboxIntegrationRecovery", &models.InboxIntegrationRecovery{}},
+		{"InboxIntegrationExecution", &models.InboxIntegrationExecution{}},
+		{"InboxIntegration", &models.InboxIntegration{}},
 		{"InboxFieldDefinition", &models.InboxFieldDefinition{}},
 		{"InboxFieldValue", &models.InboxFieldValue{}},
+		{"InboxIntakeBinding", &models.InboxIntakeBinding{}},
+		{"InboxIntakeMapping", &models.InboxIntakeMapping{}},
+		{"InboxFieldStamp", &models.InboxFieldStamp{}},
 		{"Template", &models.Template{}},
 		{"WhatsAppFlow", &models.WhatsAppFlow{}},
 
@@ -149,6 +152,9 @@ func AutoMigrate(db *gorm.DB) error {
 	if err := MigrateInboxWorkflowAuthority(db); err != nil {
 		return err
 	}
+	if err := InstallInboxFieldStamps(db); err != nil {
+		return err
+	}
 	return inboxquality.Backfill(db)
 }
 
@@ -188,6 +194,9 @@ func RunMigrationWithProgress(db *gorm.DB, adminCfg *config.DefaultAdminConfig) 
 	}
 
 	if err := MigrateInboxWorkflowAuthority(silentDB); err != nil {
+		return err
+	}
+	if err := InstallInboxFieldStamps(db); err != nil {
 		return err
 	}
 	if err := inboxquality.Backfill(silentDB); err != nil {
@@ -321,7 +330,7 @@ func getIndexes() []string {
 		`CREATE INDEX IF NOT EXISTS idx_ivr_flows_org_active ON ivr_flows(organization_id, whatsapp_account, is_active)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_ivr_flows_org_call_start ON ivr_flows(organization_id, whatsapp_account) WHERE is_call_start = true AND is_active = true AND deleted_at IS NULL`,
 	}, inboxWorkflowIndexSQL...)
-return append(indexes,inboxDiscoveryIndexSQL...)
+	return append(indexes, inboxDiscoveryIndexSQL...)
 }
 
 // CreateIndexes creates additional indexes not handled by GORM tags

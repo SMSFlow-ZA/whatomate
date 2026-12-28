@@ -60,6 +60,7 @@ func appendInboxActivity(tx *gorm.DB, c models.InboxCase, event models.InboxCase
 	event.OrganizationID = c.OrganizationID
 	event.AccountID = c.AccountID
 	event.CaseID = c.ID
+	event.CaseVersion = c.Version
 	switch {
 	case event.Kind == "opened" && event.EventKey == nil, event.Kind == "reopened":
 		event.WorkflowTrigger = "case_opened"
@@ -465,6 +466,7 @@ func (a *App) recordInboxEntry(account *models.WhatsAppAccount, contact *models.
 		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 			return err
 		}
+		beforeIntake := c
 		kind := "incoming_message"
 		from := c.Status
 		if c.ID == uuid.Nil || c.Status == models.InboxCaseResolved {
@@ -512,6 +514,11 @@ func (a *App) recordInboxEntry(account *models.WhatsAppAccount, contact *models.
 				return err
 			}
 		}
+		if transfer != nil && transfer.Source == models.TransferSourceFlow && transfer.InboxIntakeSessionID != nil && strings.HasPrefix(eventKey, "handoff:") {
+			if err := a.applyStagedInboxIntake(tx, c, beforeIntake, *transfer.InboxIntakeSessionID, entered); err != nil {
+				return err
+			}
+		}
 		return appendInboxActivity(tx, c, models.InboxCaseActivity{EventKey: &eventKey, OccurredAt: &received, Kind: kind, FromStatus: from, ToStatus: c.Status})
 	})
 	if err != nil {
@@ -540,6 +547,9 @@ func (a *App) RunInboxSnoozes(ctx context.Context, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for {
+		if err := expireInboxIntake(privateInboxIntegrationDB(a.DB.WithContext(ctx)), time.Now().UTC()); err != nil && ctx.Err() == nil {
+			a.Log.Error("Inbox intake cleanup failed", "category", intakeStorageCode(err))
+		}
 		if err := a.reopenDueInboxCases(ctx, time.Now().UTC()); err != nil && ctx.Err() == nil {
 			a.Log.Error("Inbox snooze processing failed", "error", err)
 		}

@@ -6,6 +6,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/shridarpatil/whatomate/internal/database"
 	"github.com/shridarpatil/whatomate/internal/models"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -78,7 +79,7 @@ func SetupTestDBWithCleanup(t *testing.T, cleanup bool) *gorm.DB {
 
 // runMigrations runs all model migrations.
 func runMigrations(db *gorm.DB) error {
-	return db.AutoMigrate(
+	if err := db.AutoMigrate(
 		// Core models
 		&models.Organization{},
 		&models.Permission{},
@@ -104,18 +105,21 @@ func runMigrations(db *gorm.DB) error {
 		&models.InboxCapacityPreset{},
 		&models.InboxSLAPolicy{},
 		&models.InboxSLAVersion{},
-&models.InboxSLANotice{},
-&models.InboxSLAEscalationEvent{},
-&models.InboxSLAEscalationSettings{},
-&models.InboxResponsePolicy{},
+		&models.InboxSLANotice{},
+		&models.InboxSLAEscalationEvent{},
+		&models.InboxSLAEscalationSettings{},
+		&models.InboxResponsePolicy{},
 		&models.InboxSLAObligation{},
 		&models.InboxWorkflow{},
 		&models.InboxWorkflowRun{},
-&models.InboxIntegrationRecovery{},
-&models.InboxIntegrationExecution{},
-&models.InboxIntegration{},
+		&models.InboxIntegrationRecovery{},
+		&models.InboxIntegrationExecution{},
+		&models.InboxIntegration{},
 		&models.InboxFieldDefinition{},
 		&models.InboxFieldValue{},
+		&models.InboxIntakeBinding{},
+		&models.InboxIntakeMapping{},
+		&models.InboxFieldStamp{},
 		&models.Template{},
 		&models.WhatsAppFlow{},
 		// Chatbot models
@@ -147,7 +151,10 @@ func runMigrations(db *gorm.DB) error {
 		&models.CallPermission{},
 		// Audit
 		&models.AuditLog{},
-	)
+	); err != nil {
+		return err
+	}
+	return database.InstallInboxFieldStamps(db)
 }
 
 // cleanupTables removes all data from tables (for PostgreSQL cleanup).

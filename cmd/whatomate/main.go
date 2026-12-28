@@ -275,8 +275,8 @@ func runServer(args []string) {
 	slaProcessor := handlers.NewSLAProcessor(app, time.Minute)
 	slaCtx, slaCancel := context.WithCancel(context.Background())
 	go slaProcessor.Start(slaCtx)
-	go app.RunInboxEscalations(slaCtx,30*time.Second)
- go app.RunInboxSnoozes(slaCtx, time.Minute)
+	go app.RunInboxEscalations(slaCtx, 30*time.Second)
+	go app.RunInboxSnoozes(slaCtx, time.Minute)
 	go app.RunInboxOverflow(slaCtx, 15*time.Second)
 	go app.RunInboxWorkflows(slaCtx, 3*time.Second)
 	lo.Info("SLA processor started")
@@ -638,6 +638,10 @@ func setupRoutes(g *fastglue.Fastglue, app *handlers.App, lo logf.Logger, basePa
 
 	// Inbox workflows
 	g.GET("/api/inbox/workflows", app.GetInboxWorkflowSettings)
+	g.GET("/api/inbox/intake-mappings", app.ListInboxIntakeMappings)
+	g.POST("/api/inbox/intake-mappings", app.CreateInboxIntakeMapping)
+	g.PUT("/api/inbox/intake-mappings/{mapping_id}", app.UpdateInboxIntakeMapping)
+	g.POST("/api/inbox/intake-mappings/{mapping_id}/disable", app.DisableInboxIntakeMapping)
 	g.GET("/api/inbox/sla/escalations/{account_id}", app.GetInboxEscalationSettings)
 	g.PUT("/api/inbox/sla/escalations/{account_id}", app.SetInboxEscalationSettings)
 	g.GET("/api/inbox/sla/escalations/{account_id}/recipients", app.ListInboxEscalationRecipients)
