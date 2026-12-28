@@ -50,6 +50,7 @@ test('filters queues, saves a view, and reviews a bulk resolve', async ({
       .getByRole('combobox', { name: 'WhatsApp account', exact: true })
       .selectOption(account.id)
     if (process.env.INBOX_CAPTURE) await page.screenshot({ path: testInfo.outputPath('inbox-queues-filters-desktop.png'), animations: 'disabled' })
+    await expect.poll(async () => { const box=await page.locator('[popover]:popover-open').boundingBox();return !!box && box.y>=0 && box.x>=0 && box.y+box.height<=720 }).toBeTruthy()
     await page.keyboard.press('Escape')
     await page.getByRole('button', { name: 'Saved views', exact: true }).click()
     await page.getByRole('textbox', { name: 'View name' }).fill(viewName)
@@ -76,6 +77,14 @@ test('filters queues, saves a view, and reviews a bulk resolve', async ({
       await expect(page.getByRole('checkbox', { name: 'Select case for ' + names[0] })).toBeVisible()
       await expect(page.locator('[data-sidebar-layout]')).not.toHaveAttribute('data-sidebar-open')
       await page.screenshot({ path: testInfo.outputPath('inbox-queues-mobile.png'), animations: 'disabled' })
+      await page.getByRole('button', { name: /^Filters/ }).click()
+      await expect.poll(async () => { const box=await page.locator('[popover]:popover-open').boundingBox();return !!box && box.y>=0 && box.x>=0 && box.x+box.width<=390 && box.y+box.height<=844 }).toBeTruthy()
+      await page.screenshot({ path: testInfo.outputPath('inbox-queues-filters-mobile.png'), animations: 'disabled' })
+      await page.keyboard.press('Escape')
+      await page.emulateMedia({ colorScheme: 'dark' })
+      await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark')
+      await page.screenshot({ path: testInfo.outputPath('inbox-queues-mobile-dark.png'), animations: 'disabled' })
+      await page.emulateMedia({ colorScheme: 'light' })
       if (viewport) await page.setViewportSize(viewport)
     }
 

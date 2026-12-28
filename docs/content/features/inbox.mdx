@@ -53,7 +53,7 @@ A conversation's unread count is the number of incoming messages whose status is
 
 ## The 24-hour service window
 
-WhatsApp enforces a **24-hour customer service window**. It opens each time the customer sends you a message and lasts 24 hours from that last inbound message. Whatomate tracks this per contact as `service_window_open` (true when the last inbound message was less than 24 hours ago).
+WhatsApp enforces a **24-hour customer service window**. It opens each time the customer sends you a message and lasts 24 hours from that last inbound message. Whatomate checks this for the selected WhatsApp account and contact as `service_window_open` (true when the last inbound message was less than 24 hours ago).
 
 What the window controls:
 
@@ -248,6 +248,24 @@ Rules run with the last editor's current permissions. After upgrading an earlier
 - [Roles & Permissions](/whatomate/features/roles-permissions) — the `chat`, `chat.assign`, `contacts`, and `tags` permissions
 - [Contacts API](/whatomate/api-reference/contacts) — contact, assignment, tags, and notes endpoints
 - [Messages API](/whatomate/api-reference/messages) — send text, media, templates, and reactions
+
+### Queue navigation, saved views and reviewed actions
+
+With inbox workflows enabled, Chat opens in **Queues → Mine**. **Contacts** remains available beside Queues. The selected queue, account filters and saved view are retained for the signed-in user and organization; the last conversation is restored only after its account and current access are checked.
+
+Queue counts use the same mandatory access and filter boundaries as their rows. Rows include the latest customer text, waiting age, owner/team, priority and relevant response deadline. Existing phone masking and message-read permissions still apply.
+
+Use **Filters → Advanced conditions** for up to 20 flat, typed conditions with **all** or **any** matching. Number/date comparisons, text equality/contains and empty/not-empty checks are validated on the server. Legacy field equality remains supported. Mandatory organization, account and shared-team restrictions always apply outside the condition group.
+
+Save personal views or publish a view to a permitted team. Views are grouped by visibility; editing, renaming, sharing and removal controls reflect current capabilities. A team manager may update their team's shared criteria but cannot move another owner's view into a different visibility scope.
+
+Bulk actions show the selected contacts, accounts and cases before execution. Each case returns its own result and an actionable link. Stale, unavailable, required-field and capacity outcomes do not broaden the caller's access. A failed privacy-policy lookup stops the operation before any mutation.
+
+![Scoped queue filters](/whatomate/images/inbox-queues-filters-desktop.png)
+
+![Mobile queue filters](/whatomate/images/inbox-queues-filters-mobile.png)
+
+![Mobile queue in the dark theme](/whatomate/images/inbox-queues-mobile-dark.png)
 
 ## Response targets and business calendars
 
