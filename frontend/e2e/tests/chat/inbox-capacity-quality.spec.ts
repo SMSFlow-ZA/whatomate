@@ -52,6 +52,8 @@ test('reviews limits and read-only workload, rejecting an over-capacity assignme
     await presets.getByRole('button',{name:'Preview and apply',exact:true}).click()
     const review=page.getByRole('dialog',{name:'Preview and apply',exact:true})
     await expect(review.getByText('2 → 4',{exact:true})).toBeVisible()
+    await expect(review.getByText('E2E Support team',{exact:true})).toBeVisible()
+    await expect(page.getByText('Settings saved',{exact:true})).toBeHidden()
     expect((await(await api.get(limit)).json()).data.agents[0].max_active).toBe(2)
     if(process.env.INBOX_CAPTURE){await page.setViewportSize({width:1680,height:945});await page.screenshot({path:testInfo.outputPath('inbox-capacity-preset-review-desktop.png'),animations:'disabled'});await page.setViewportSize({width:390,height:844});await page.screenshot({path:testInfo.outputPath('inbox-capacity-preset-review-mobile.png'),animations:'disabled'});await page.setViewportSize({width:1280,height:720})}
     await review.getByRole('button',{name:'Apply changes',exact:true}).click()
