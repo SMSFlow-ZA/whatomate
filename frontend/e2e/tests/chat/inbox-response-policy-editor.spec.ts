@@ -28,7 +28,8 @@ test('edits prospective response policies and date exceptions without changing a
     return (await response.json()).data
   }
   const scope=createTestScope('response-editor')
- const {api}=await createInboxTestContext(request,scope)
+ const {api,admin}=await createInboxTestContext(request,scope)
+  await api.login(admin.email,admin.password)
   const enabled = (await data(await api.get('/api/inbox/workflows'))).enabled
   await data(await api.put('/api/inbox/workflows', { enabled: true }))
   const automation = await data(await api.get('/api/inbox/automation'))
@@ -539,7 +540,8 @@ test('edits prospective response policies and date exceptions without changing a
       automation,
     )
   } finally {
-      for (let i = 0; i < 4; i++) {
+    await api.login(admin.email,admin.password)
+    for (let i = 0; i < 4; i++) {
       const response = await api.get(base)
       if (!response.ok()) break
       const rows = (await response.json()).data.policies
