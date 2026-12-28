@@ -49,7 +49,7 @@ func TestInboxReleaseHistoryReadsPrivacyOnceForPageAndExport(t *testing.T) {
 		body := string(testutil.GetResponseBody(r))
 		require.NotContains(t, body, phone)
 		require.Contains(t, body, utils.MaskIfPhoneNumber(phone))
-		require.EqualValues(t, 2, lookups.Load(), "one authority read and one masking read, independent of returned cycle count")
+		require.EqualValues(t, 3, lookups.Load(), "one authority, one feature-state and one masking read, independent of returned cycle count")
 	}
 }
 

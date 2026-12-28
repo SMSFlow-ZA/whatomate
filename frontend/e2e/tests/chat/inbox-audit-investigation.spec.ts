@@ -139,16 +139,21 @@ test('investigates scoped audit history, exports safe CSV and recovers errors on
                 requestAnimationFrame(() => resolve()),
               ),
             )
-            await Promise.all(
-              document
-                .getAnimations()
-                .filter((animation) =>
-                  Number.isFinite(
-                    Number(animation.effect?.getComputedTiming().endTime),
-                  ),
+            // A loading transition can be replaced while the request is held.
+            // Settle finite animations instead of awaiting an abandoned promise.
+            for (const animation of document.getAnimations()) {
+              if (
+                Number.isFinite(
+                  Number(animation.effect?.getComputedTiming().endTime),
                 )
-                .map((animation) => animation.finished.catch(() => undefined)),
-            )
+              ) {
+                try {
+                  animation.finish()
+                } catch {
+                  /* Non-document timelines are captured by Playwright. */
+                }
+              }
+            }
             document.querySelector('.inbox-page-scroll')?.scrollTo(0, 0)
           })
           if (results)
