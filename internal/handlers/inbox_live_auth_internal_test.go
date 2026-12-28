@@ -1,6 +1,7 @@
 package handlers
 import (
  "testing"
+"github.com/shridarpatil/whatomate/internal/config"
  "time"
  "github.com/golang-jwt/jwt/v5"
  "github.com/google/uuid"
@@ -9,7 +10,7 @@ import (
  "github.com/stretchr/testify/require"
 )
 func TestInboxLiveRenewalRequiresFreshNativeTicketAndSameIdentity(t *testing.T){
- f:=newRoutingPolicyFixture(t);f.a.Config.JWT.Secret=testutil.TestJWTSecret
+ f:=newRoutingPolicyFixture(t);f.a.Config=&config.Config{};f.a.Config.JWT.Secret=testutil.TestJWTSecret
  authenticate,current:=f.a.inboxSocketAuthenticator()
  sign:=func(user,org uuid.UUID,subject string,expiry time.Time)string{encoded,err:=jwt.NewWithClaims(jwt.SigningMethodHS256,&middleware.JWTClaims{UserID:user,OrganizationID:org,RegisteredClaims:jwt.RegisteredClaims{Subject:subject,ExpiresAt:jwt.NewNumericDate(expiry)}}).SignedString([]byte(testutil.TestJWTSecret));require.NoError(t,err);return encoded}
  first:=sign(f.agent.ID,f.org.ID,"ws",time.Now().Add(10*time.Second));_,_,err:=authenticate(first);require.NoError(t,err);before:=current()
