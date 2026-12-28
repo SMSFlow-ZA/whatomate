@@ -192,6 +192,7 @@ export interface InboxSLAHistoryRow {
 }
 
 export interface InboxCase {
+  resolved_at?: string
   next_reply_from?: string
   first_human_reply_at?: string
   last_inbound_at?: string
@@ -210,15 +211,19 @@ export interface InboxCase {
 }
 
 export interface CaseActivity {
-  detail?: string;
-  id: string;
-  case_id: string;
-  kind: string;
-  created_at: string;
-  from_status?: CaseStatus;
-  to_status?: CaseStatus;
-  from_priority?: CasePriority;
-  to_priority?: CasePriority;
+  detail?: string
+  actor_name?: string
+  actor_id?: string
+  assignee_name?: string
+  team_name?: string
+  id: string
+  case_id: string
+  kind: string
+  created_at: string
+  from_status?: CaseStatus
+  to_status?: CaseStatus
+  from_priority?: CasePriority
+  to_priority?: CasePriority
 }
 
 interface CaseUpdate {
@@ -476,10 +481,24 @@ export const inboxService = {
     api.get<Envelope<{ cases: InboxCase[] }>>("/inbox/cases", {
       params: { contacts: contacts.join(",") },
     }),
-  conversation: (accountId: string, contactId: string) =>
-    api.get<Envelope<{ case: InboxCase | null; activity: CaseActivity[] }>>(
-      conversationPath(accountId, contactId),
-    ),
+  conversation: (
+    accountId: string,
+    contactId: string,
+    case_id?: string,
+    activity_before?: string,
+  ) =>
+    api.get<
+      Envelope<{
+        case: InboxCase | null
+        activity: CaseActivity[]
+        current_case_id?: string
+        read_only?: boolean
+        activity_has_more?: boolean
+        activity_next_cursor?: string
+      }>
+    >(conversationPath(accountId, contactId), {
+      params: { case_id, activity_before },
+    }),
   update: (accountId: string, contactId: string, input: CaseUpdate) =>
     api.put<Envelope<{ case: InboxCase }>>(
       conversationPath(accountId, contactId),

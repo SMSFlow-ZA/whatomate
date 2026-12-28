@@ -209,7 +209,7 @@ An administrator can enable conversation workflow in **Settings → General**. N
 
 Use **Open** for active work, **Pending** for an internal wait and **Waiting for customer** when you are expecting a reply. Set a priority when the team needs to see how soon to act. A customer reply reopens a waiting case.
 
-To return to a case at a specific time, select **Snoozed** and enter a date and time. The case returns to **Open** when the deadline is reached or the customer replies. Select **Resolve** in the conversation header when the work is finished. Use **Reopen** to resume a resolved case. A later reply routed to the human inbox starts another case in the same thread.
+To return to a case at a specific time, select **Snoozed** and enter a date and time. The case returns to **Open** when the deadline is reached or the customer replies. Select **Resolve** in the conversation header when the work is finished. Use **Start new case** to begin the next case without rewriting a completed one. A later reply routed to the human inbox starts another case in the same thread.
 
 Open the contact details panel and expand **Case activity** to see recent status, priority and follow-up changes. If you switch WhatsApp numbers within a contact, the controls show the case for the selected number.
 
@@ -391,3 +391,34 @@ receive a safe error category rather than raw persistence errors.
 
 ![Field editor](/whatomate/images/inbox-field-editor-desktop.png)
 ![Mobile required details](/whatomate/images/inbox-fields-resolution-mobile.png)
+
+
+## Case controls and activity history
+
+Status and priority stay in the conversation header. Open is ready for an agent;
+Pending keeps work active; Waiting for customer pauses only the resolution clock;
+Snoozed returns at the chosen time while response targets follow the assigned
+policy. Status help explains the queue/clock effect. Snooze suggestions use the
+assigned calendar, but saving always needs an explicit selection.
+
+On small screens, **Case controls** opens a focused native dialog so the thread
+keeps its space. Response targets have a touch/keyboard disclosure with due date,
+time and timezone. **Case details** opens activity grouped by case, with actor,
+previous/new values and assignment destination. Case links stay stable, and older
+activity loads with a bounded timestamp/identifier cursor. The contact's complete
+message thread remains available across cases.
+
+Resolving checks required details; **Start new case** creates the next case rather
+than rewriting a completed one. A historical case is visibly read-only. Return
+to the current case before messaging, assigning, calling or editing case fields.
+Loading and failed lookups also hold messaging controls until the selected case
+is verified. Errors offer Retry, and a denied read clears private case details.
+Unsaved case-field edits are protected when closing the details panel.
+
+Outside a text editor or open dialog, Control+Alt+P sets Pending,
+Control+Alt+W waits for the customer, Control+Alt+S opens Snooze,
+Control+Alt+O opens the case, and Control+Alt+Enter resolves/starts a new case.
+Reply macros retain their separate confirmation requirement.
+
+![Grouped activity](/whatomate/images/inbox-lifecycle-activity-desktop.png)
+![Mobile controls](/whatomate/images/inbox-lifecycle-controls-mobile.png)
