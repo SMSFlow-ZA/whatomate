@@ -276,8 +276,10 @@ func runServer(args []string) {
 	slaCtx, slaCancel := context.WithCancel(context.Background())
 	go slaProcessor.Start(slaCtx)
 	go app.RunInboxEscalations(slaCtx, 30*time.Second)
-	if err:=app.StartInboxLiveSubscriber();err!=nil{app.Log.Warn("Inbox live unavailable; polling remains active")}
-go app.RunInboxSnoozes(slaCtx, time.Minute)
+	if err := app.StartInboxLiveSubscriber(); err != nil {
+		app.Log.Warn("Inbox live unavailable; polling remains active")
+	}
+	go app.RunInboxSnoozes(slaCtx, time.Minute)
 	go app.RunInboxOverflow(slaCtx, 15*time.Second)
 	go app.RunInboxWorkflows(slaCtx, 3*time.Second)
 	lo.Info("SLA processor started")
@@ -837,6 +839,8 @@ func setupRoutes(g *fastglue.Fastglue, app *handlers.App, lo logf.Logger, basePa
 
 	// Audit Logs
 	g.GET("/api/audit-logs", app.ListAuditLogs)
+	g.GET("/api/audit-logs/filters", app.ListAuditLogFilters)
+	g.POST("/api/audit-logs/export", app.ExportAuditLogs)
 	g.GET("/api/audit-logs/{id}", app.GetAuditLog)
 
 	// Canned Responses
