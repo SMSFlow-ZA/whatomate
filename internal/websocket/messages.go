@@ -10,14 +10,14 @@ type WSMessage struct {
 
 // Message types
 const (
-TypeInboxNoticeAvailable="inbox_notice_available"
-	TypeAuth          = "auth"
-	TypeNewMessage    = "new_message"
-	TypeStatusUpdate  = "status_update"
-	TypeContactUpdate = "contact_update"
-	TypeSetContact    = "set_contact"
-	TypePing          = "ping"
-	TypePong          = "pong"
+	TypeInboxNoticeAvailable = "inbox_notice_available"
+	TypeAuth                 = "auth"
+	TypeNewMessage           = "new_message"
+	TypeStatusUpdate         = "status_update"
+	TypeContactUpdate        = "contact_update"
+	TypeSetContact           = "set_contact"
+	TypePing                 = "ping"
+	TypePong                 = "pong"
 
 	// Agent transfer types
 	TypeAgentTransfer       = "agent_transfer"

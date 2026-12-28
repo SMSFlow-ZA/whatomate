@@ -3199,3 +3199,6 @@
     }
   }
 }
+
+@media(max-width:640px),(pointer:coarse){.inbox-ui button,.inbox-ui select,.inbox-ui input:not([type=checkbox]):not([type=radio]){min-height:44px}.inbox-ui button{min-width:44px}.inbox-ui a,.inbox-ui summary{display:inline-flex;align-items:center;min-height:44px}}
+.inbox-notices a,.inbox-notice-entry,.inbox-supervisor-notice-entry{display:inline-flex;align-items:center;min-height:44px}

@@ -1,4 +1,4 @@
-import type { InboxCase, QueueCase } from '@/services/inbox'
+import type { InboxCase, QueueCase } from "@/services/inbox";
 
 /** Update displayed facts, retaining page membership, ordering and scoped identities. */
 export function reflectCaseUpdate(
@@ -12,7 +12,7 @@ export function reflectCaseUpdate(
     update.contact_id !== row.contact_id ||
     update.version < row.version
   )
-    return row
+    return row;
   return {
     ...row,
     status: update.status,
@@ -21,5 +21,5 @@ export function reflectCaseUpdate(
     snoozed_until: update.snoozed_until,
     resolved_at: update.resolved_at,
     sla: update.sla,
-  }
+  };
 }

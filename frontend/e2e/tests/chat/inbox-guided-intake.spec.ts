@@ -27,7 +27,7 @@ test('reviews consent-based intake mapping without enabling collection or sends'
   await form.getByLabel('Answer 1 — destination field',{exact:true}).selectOption(field.id)
   for(const width of [1366,390]) for(const theme of ['light','dark']){
     await page.setViewportSize({width,height:width===390?844:1000})
-    await page.evaluate(value=>document.documentElement.dataset.theme=value,theme)
+    await page.evaluate(value=>document.documentElement.style.colorScheme=value,theme)
     await expect(form).toBeVisible()
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true)
     expect((await inboxContrast(page)).filter(row=>row.ratio+.02<row.minimum)).toEqual([])

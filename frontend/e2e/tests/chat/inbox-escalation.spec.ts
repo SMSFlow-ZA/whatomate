@@ -28,7 +28,7 @@ test("configures and reviews durable internal risk and breach notices without se
         ["localhost", "127.0.0.1"].includes(address),
     ).toBe(true);
   const scope = createTestScope("internal-notices");
-  const { api } = await createInboxTestContext(request, scope);
+  const { api, admin, roles } = await createInboxTestContext(request, scope);
   const data = async (response: APIResponse) => {
     expect(
       response.ok(),
@@ -36,6 +36,7 @@ test("configures and reviews durable internal risk and breach notices without se
     ).toBe(true);
     return (await response.json()).data;
   };
+  await api.login(admin.email, admin.password);
   const feature = (await data(await api.get("/api/inbox/workflows"))).enabled;
   await data(await api.put("/api/inbox/workflows", { enabled: true }));
   const automatic = await data(await api.get("/api/inbox/automation"));
@@ -69,6 +70,7 @@ test("configures and reviews durable internal risk and breach notices without se
         await surface.evaluate(async (theme) => {
           document.documentElement.classList.remove("light", "dark");
           document.documentElement.classList.add(theme);
+document.documentElement.style.colorScheme=theme;
           await new Promise<void>((done) =>
             requestAnimationFrame(() => requestAnimationFrame(() => done())),
           );
@@ -305,11 +307,11 @@ test("configures and reviews durable internal risk and breach notices without se
     await page.goto("/chat");
     await page.getByRole("button", { name: "Queues", exact: true }).click();
     await expect(
-      page.getByRole("link", { name: "Response alerts", exact: true }),
+      page.locator(".inbox-notice-entry,.inbox-supervisor-notice-entry"),
     ).toBeVisible();
     await captures("internal-alert-entry-inbox");
     await page
-      .getByRole("link", { name: "Response alerts", exact: true })
+      .locator(".inbox-notice-entry,.inbox-supervisor-notice-entry")
       .click();
     await expect(
       page.getByRole("heading", { name: "Response alerts", exact: true }),
@@ -441,7 +443,7 @@ test("configures and reviews durable internal risk and breach notices without se
     await page.goto("/analytics/agents");
     await page.getByRole("tab", { name: "Live inbox", exact: true }).click();
     await expect(
-      page.getByRole("link", { name: "Response alerts", exact: true }),
+      page.locator(".inbox-notice-entry,.inbox-supervisor-notice-entry"),
     ).toBeVisible();
     await captures("internal-alert-entry-supervision");
     const unchanged = (await data(await api.get(thread))).case;
@@ -455,7 +457,13 @@ test("configures and reviews durable internal risk and breach notices without se
       recipient_ids: [],
     });
     expect(stale.status()).toBe(409);
-    await api.login("agent@test.com", "password");
+    const agent = { email: scope.email(), password: "InboxAgent123!" };
+    await api.createUser({
+      ...agent,
+      full_name: scope.name("restricted agent"),
+      role_id: roles.find((role) => role.name === "agent")!.id,
+    });
+    await api.login(agent.email, agent.password);
     expect((await data(await api.get(listURL))).notices).toHaveLength(0);
     expect(
       (
@@ -487,6 +495,7 @@ test("configures and reviews durable internal risk and breach notices without se
       undefined,
       agentPage,
     );
+    await api.login(admin.email, admin.password);
     await data(
       await api.put(base, {
         revision: settings.revision,
@@ -520,6 +529,7 @@ test("configures and reviews durable internal risk and breach notices without se
     }
   } finally {
     await agentContext?.close();
+    await api.login(admin.email, admin.password);
     const current = await api.get(base);
     if (current.ok()) {
       const settings = (await current.json()).data.settings;
