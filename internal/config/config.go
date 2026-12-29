@@ -20,6 +20,7 @@ import (
 
 // Config holds all configuration for the application
 type Config struct {
+	Audit           AuditConfig           `koanf:"audit"`
 	App             AppConfig             `koanf:"app"`
 	Server          ServerConfig          `koanf:"server"`
 	Database        DatabaseConfig        `koanf:"database"`
@@ -37,9 +38,9 @@ type Config struct {
 }
 
 type InboxAutomationConfig struct {
-IntegrationDispatchEnabled bool `koanf:"integration_dispatch_enabled"`
-IntegrationEndpoints string `koanf:"integration_endpoints"`
-	DispatchEnabled bool `koanf:"dispatch_enabled"`
+	IntegrationDispatchEnabled bool   `koanf:"integration_dispatch_enabled"`
+	IntegrationEndpoints       string `koanf:"integration_endpoints"`
+	DispatchEnabled            bool   `koanf:"dispatch_enabled"`
 }
 
 type TTSConfig struct {
@@ -253,6 +254,9 @@ func Load(configPath string) (*Config, error) {
 	}
 	cfg.Server.OutboundAllow = allow
 
+	if _, err := cfg.Audit.TrustedProxies(); err != nil {
+		return nil, err
+	}
 	return &cfg, nil
 }
 

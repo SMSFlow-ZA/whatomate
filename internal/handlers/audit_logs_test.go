@@ -15,14 +15,21 @@ import (
 	"gorm.io/gorm"
 )
 
-// auditLogsRole creates a role with audit_logs:read permission.
+// auditLogsRole grants audit read plus the resource reads exercised by these fixtures.
 func auditLogsRole(t *testing.T, db *gorm.DB, orgID uuid.UUID) *models.CustomRole {
 	t.Helper()
-	return testutil.CreateTestRoleWithKeys(t, db, orgID, "audit-reader", []string{"audit_logs:read"})
+	return testutil.CreateTestRoleWithKeys(t, db, orgID, "audit-reader", []string{"audit_logs:read", "contacts:read", "users:read"})
 }
 
 func makeAuditLog(t *testing.T, db *gorm.DB, orgID, userID, resourceID uuid.UUID, resType string, action models.AuditAction, when time.Time) *models.AuditLog {
 	t.Helper()
+	// Legacy records need an actual owned target; invented IDs cannot prove scope.
+	switch resType {
+	case "contact":
+		resourceID = testutil.CreateTestContact(t, db, orgID).ID
+	case "user":
+		resourceID = userID
+	}
 	log := &models.AuditLog{
 		ID:             uuid.New(),
 		OrganizationID: orgID,
@@ -65,7 +72,7 @@ func TestApp_ListAuditLogs_Success(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(testutil.GetResponseBody(req), &resp))
 	assert.Equal(t, 3, resp.Data.Total)
-	assert.Len(t, resp.Data.AuditLogs, 3)
+	require.Len(t, resp.Data.AuditLogs, 3)
 	// DESC by created_at: newest first.
 	assert.Equal(t, models.AuditActionDeleted, resp.Data.AuditLogs[0].Action)
 }
@@ -130,8 +137,8 @@ func TestApp_ListAuditLogs_DateRangeFilter(t *testing.T) {
 
 	now := time.Now()
 	old := now.Add(-72 * time.Hour)
-	makeAuditLog(t, app.DB, org.ID, user.ID, uuid.New(), "x", models.AuditActionCreated, old)
-	makeAuditLog(t, app.DB, org.ID, user.ID, uuid.New(), "x", models.AuditActionCreated, now)
+	makeAuditLog(t, app.DB, org.ID, user.ID, uuid.New(), "contact", models.AuditActionCreated, old)
+	makeAuditLog(t, app.DB, org.ID, user.ID, uuid.New(), "contact", models.AuditActionCreated, now)
 
 	req := testutil.NewGETRequest(t)
 	testutil.SetAuthContext(req, org.ID, user.ID)
@@ -156,8 +163,8 @@ func TestApp_ListAuditLogs_CrossOrgIsolation(t *testing.T) {
 	userA := testutil.CreateTestUser(t, app.DB, orgA.ID, testutil.WithRoleID(&roleA.ID))
 	userB := testutil.CreateTestUser(t, app.DB, orgB.ID, testutil.WithRoleID(&roleB.ID))
 
-	makeAuditLog(t, app.DB, orgA.ID, userA.ID, uuid.New(), "x", models.AuditActionCreated, time.Now())
-	makeAuditLog(t, app.DB, orgA.ID, userA.ID, uuid.New(), "x", models.AuditActionUpdated, time.Now())
+	makeAuditLog(t, app.DB, orgA.ID, userA.ID, uuid.New(), "contact", models.AuditActionCreated, time.Now())
+	makeAuditLog(t, app.DB, orgA.ID, userA.ID, uuid.New(), "contact", models.AuditActionUpdated, time.Now())
 
 	req := testutil.NewGETRequest(t)
 	testutil.SetAuthContext(req, orgB.ID, userB.ID)
@@ -230,7 +237,7 @@ func TestApp_GetAuditLog_CrossOrgIsolation(t *testing.T) {
 	roleB := auditLogsRole(t, app.DB, orgB.ID)
 	userA := testutil.CreateTestUser(t, app.DB, orgA.ID)
 	userB := testutil.CreateTestUser(t, app.DB, orgB.ID, testutil.WithRoleID(&roleB.ID))
-	log := makeAuditLog(t, app.DB, orgA.ID, userA.ID, uuid.New(), "x", models.AuditActionCreated, time.Now())
+	log := makeAuditLog(t, app.DB, orgA.ID, userA.ID, uuid.New(), "contact", models.AuditActionCreated, time.Now())
 
 	req := testutil.NewGETRequest(t)
 	testutil.SetAuthContext(req, orgB.ID, userB.ID)
@@ -239,4 +246,23 @@ func TestApp_GetAuditLog_CrossOrgIsolation(t *testing.T) {
 	require.NoError(t, app.GetAuditLog(req))
 	assert.Equal(t, fasthttp.StatusNotFound, testutil.GetResponseStatusCode(req),
 		"cross-org access must look like not-found")
+}
+
+func TestApp_ListAuditLogs_HidesUnknownLegacyResources(t *testing.T) {
+	app := newTestApp(t)
+	org := testutil.CreateTestOrganization(t, app.DB)
+	role := auditLogsRole(t, app.DB, org.ID)
+	user := testutil.CreateTestUser(t, app.DB, org.ID, testutil.WithRoleID(&role.ID))
+	makeAuditLog(t, app.DB, org.ID, user.ID, uuid.New(), "unknown_legacy", models.AuditActionUpdated, time.Now())
+	req := testutil.NewGETRequest(t)
+	testutil.SetAuthContext(req, org.ID, user.ID)
+	require.NoError(t, app.ListAuditLogs(req))
+	require.Equal(t, fasthttp.StatusOK, testutil.GetResponseStatusCode(req))
+	var resp struct {
+		Data struct {
+			AuditLogs []handlers.AuditLogResponse `json:"audit_logs"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(testutil.GetResponseBody(req), &resp))
+	require.Empty(t, resp.Data.AuditLogs)
 }

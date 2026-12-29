@@ -4,6 +4,7 @@ package models
 type AuditAction string
 
 const (
+	AuditActionEvent   AuditAction = "event"
 	AuditActionCreated AuditAction = "created"
 	AuditActionUpdated AuditAction = "updated"
 	AuditActionDeleted AuditAction = "deleted"

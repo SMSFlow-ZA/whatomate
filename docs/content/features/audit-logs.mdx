@@ -153,3 +153,7 @@ A few classes of state change deliberately or incidentally don't show up in audi
 - **Background job runs** — campaign worker progress, SLA breach checks, webhook delivery. These are operational signals, logged elsewhere.
 
 If you need any of the above for compliance, treat the application log + the conversation/transfer/job tables as additional sources alongside the audit log.
+
+## Scoped investigation and CSV export
+
+The [investigation guide](/whatomate/features/inbox-audit-investigation) describes current resource/account/case restrictions, recorded versus legacy context, the separate export permission, bounded CSV parts and recoverable failures. An identifier retained in an old record does not grant access to the related resource.
