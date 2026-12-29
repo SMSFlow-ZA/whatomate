@@ -4004,7 +4004,8 @@
     "overrideTitle": "Review supervisor override",
     "overrideCase": "Case {id} · Inbox {account}",
     "overrideRechecks": "Confirming assigns this case and records your reason. Current access, membership and eligibility are checked again. Other restrictions still apply; the assignment counts toward the rolling rate.",
-    "confirmOverride": "Confirm override and assign"
+    "confirmOverride": "Confirm override and assign",
+    "archiveAction": "Archive"
   },
   "inboxIntake": {
     "transportRequired": "Choose WhatsApp and turn off SMS fallback on this step before using guided intake. Its existing transport settings have been preserved.",

@@ -64,7 +64,8 @@ test('reviews reusable routing policies, separates current values and recovers s
   page,
   request,
 }, info) => {
-  test.setTimeout(240000)
+  test.setTimeout(180000)
+  page.setDefaultTimeout(12000)
   const database = process.env.TEST_DATABASE_URL
   expect(database).toBeTruthy()
   const url = new URL(database!)
@@ -152,7 +153,7 @@ test('reviews reusable routing policies, separates current values and recovers s
         'Synthetic review: active capacity and rolling assignment rate are independent.',
       )
     await routing
-      .getByLabel('Inbox assignment strategy', { exact: true })
+      .getByRole('combobox', {name:'Inbox assignment strategy',exact:true})
       .selectOption('load_balanced')
     await routing
       .getByLabel("Also replace selected agents' active-case limits")
@@ -291,6 +292,7 @@ test('reviews and cancels a supervisor override before recording one genuine cas
   request,
 }, info) => {
   test.setTimeout(180000)
+  page.setDefaultTimeout(12000)
   const database = process.env.TEST_DATABASE_URL!
   expect(database).toBeTruthy()
   const url = new URL(database)
@@ -362,7 +364,9 @@ test('reviews and cancels a supervisor override before recording one genuine cas
     await capture(page, info, '07-assignment-restriction', '[role="dialog"]')
     await page.setViewportSize({ width: 1440, height: 1100 })
     await dialog
-      .getByLabel('Assignment limit override reason (optional)', { exact: false })
+      .getByLabel('Assignment limit override reason (optional)', {
+        exact: false,
+      })
       .fill('Synthetic urgency reviewed by supervisor')
     await dialog.locator('#inbox-assign-' + profile.id).click()
     await expect(

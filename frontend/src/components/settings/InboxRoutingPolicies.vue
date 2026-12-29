@@ -697,7 +697,7 @@ function restoreDialogFocus(event: Event) {
               :disabled="busy || !chosen"
               @click="askArchive"
               ><Archive class="mr-1.5 h-4 w-4" aria-hidden="true" />{{
-                t('inboxRouting.archive')
+                t('inboxRouting.archiveAction')
               }}</Button
             >
           </div>
