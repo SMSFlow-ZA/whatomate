@@ -111,6 +111,11 @@ test('qualifies queues, routing previews, required resolution, workload presets 
     ]) {
       const response = await api.post('/api/inbox/fields', {
         ...definition,
+        key: scope
+          .name(definition.key)
+          .toLowerCase()
+          .replace(/[^a-z0-9_]/g, '_')
+          .slice(0, 60),
         required_on_resolve: true,
         description: 'Synthetic acceptance detail',
       })
