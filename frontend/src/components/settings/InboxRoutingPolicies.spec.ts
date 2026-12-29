@@ -254,9 +254,14 @@ it('keeps preview read-only and invalidates it when the team roster changes', as
     }),
   )
   expect(state.reviewing).toBe(true)
-  expect(document.body.textContent?.replace(/\s+/g, ' ')).toContain(
-    'inboxRouting.strategy.manual → inboxRouting.strategy.round_robin',
-  )
+  expect(
+    [...document.querySelectorAll('#routing-strategy-comparison + dl dd')].map(
+      (e) => e.textContent?.trim(),
+    ),
+  ).toEqual([
+    'inboxRouting.strategy.manual',
+    'inboxRouting.strategy.round_robin',
+  ])
   expect(mocks.apply).not.toHaveBeenCalled()
   input.agents = []
   await settle()
@@ -417,4 +422,81 @@ it('does not turn hidden assignment activity into a visible zero or expose its r
   expect(root.textContent).toContain('inboxRouting.hiddenActivity')
   expect(root.textContent).not.toContain('inboxRouting.rateUsage')
   expect(root.textContent).not.toContain('inboxRouting.rateSlot')
+})
+
+it('compares active capacity and assignment rate in separately labelled table cells', async () => {
+  const state = mount(InboxRoutingPolicies, props())
+  await settle()
+  state.selected = policy.id
+  await settle()
+  await state.preview()
+  await settle()
+  const table = document.querySelector(
+    'table[aria-labelledby="routing-agent-agent-a"]',
+  )!
+  expect(
+    [...table.querySelectorAll('thead th')].map((e) => e.textContent),
+  ).toEqual([
+    'inboxRouting.setting',
+    'inboxRouting.currentValue',
+    'inboxRouting.replacement',
+  ])
+  expect(table.querySelectorAll('tbody tr')).toHaveLength(2)
+  expect(table.querySelectorAll('th[scope="row"]')).toHaveLength(2)
+  expect(
+    root.querySelector('[data-testid="routing-applied-settings"]')?.textContent,
+  ).toContain('inboxRouting.useTeam')
+})
+
+it.each([
+  { policy: { ...policy, revision: policy.revision + 1 } },
+  { changes: [{ ...review().changes[0], agent_id: 'foreign-agent' }] },
+  { changes: [review().changes[0], review().changes[0]] },
+])(
+  'rejects reviews with a different revision or selected agent set: %j',
+  async (changed) => {
+    const state = mount(InboxRoutingPolicies, props())
+    await settle()
+    state.selected = policy.id
+    await settle()
+    mocks.preview.mockResolvedValue(envelope({ ...review(), ...changed }))
+    await state.preview()
+    expect(state.reviewing).toBe(false)
+    expect(state.reviewInput).toBeUndefined()
+    expect(mocks.apply).not.toHaveBeenCalled()
+  },
+)
+
+it('stops a rejected Apply and reloads the latest template before preparing a fresh review', async () => {
+  const state = mount(InboxRoutingPolicies, props())
+  await settle()
+  state.selected = policy.id
+  await settle()
+  await state.preview()
+  mocks.apply.mockRejectedValue({
+    isAxiosError: true,
+    response: { status: 409 },
+  })
+  await state.apply()
+  expect(state.reviewStale).toBe(true)
+  expect(state.applyUnknown).toBe(false)
+  await state.apply()
+  expect(mocks.apply).toHaveBeenCalledTimes(1)
+  mocks.list.mockResolvedValue(
+    envelope({
+      policies: [{ ...policy, revision: 3 }],
+      can_write: true,
+      has_more: false,
+    }),
+  )
+  mocks.preview.mockResolvedValue(
+    envelope({ ...review(), policy: { ...policy, revision: 3 } }),
+  )
+  await state.reviewAgain()
+  expect(mocks.preview).toHaveBeenLastCalledWith(
+    policy.id,
+    expect.objectContaining({ revision: 3 }),
+  )
+  expect(state.reviewing).toBe(true)
+  expect(state.reviewStale).toBe(false)
 })

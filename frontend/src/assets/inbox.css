@@ -2159,3 +2159,30 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Side-by-side values use neutral surfaces: a changed limit is not a success or an error. */
+.inbox-routing-comparison {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.inbox-routing-comparison th,
+.inbox-routing-comparison td {
+  padding: 0.75rem;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  border-top: 1px solid hsl(var(--border));
+}
+.inbox-routing-comparison thead th {
+  background: hsl(var(--muted) / 0.5);
+  font-weight: 500;
+}
+.inbox-routing-comparison th:first-child {
+  width: 42%;
+}
+.inbox-routing-comparison tbody th {
+  font-weight: 500;
+}

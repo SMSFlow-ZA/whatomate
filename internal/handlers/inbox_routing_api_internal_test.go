@@ -191,3 +191,47 @@ func TestInboxRoutingPolicyIgnoresForgedAdminFlagsAndRemovedMembership(t *testin
 	require.NoError(t, f.a.ListInboxRoutingPolicies(r))
 	require.Equal(t, 403, r.RequestCtx.Response.StatusCode(), "removed organisation membership cannot inherit a native role")
 }
+
+func TestInboxRoutingReviewRechecksWritePermissionAtApply(t *testing.T) {
+	f := newRoutingPolicyFixture(t)
+	role := testutil.CreateTestRoleWithKeys(t, f.db, f.org.ID, "review-manager", []string{"teams:read", "teams:write"})
+	manager := testutil.CreateTestUser(t, f.db, f.org.ID, testutil.WithRoleID(&role.ID))
+	p := f.policy(t, inboxRoutingPolicyInput{Name: "Permission recheck", Strategy: models.AssignmentStrategyManual})
+	input := inboxRoutingApplication{AccountID: f.account.ID, TeamID: f.team.ID, AgentIDs: []uuid.UUID{f.agent.ID}, Revision: p.Revision}
+	// A valid administrator preview cannot confer write permission on another viewer.
+	status, reviewed, _ := f.application(t, p, input, false)
+	require.Equal(t, 200, status)
+	require.NoError(t, f.db.Where("organization_id=? AND user_id=?", f.org.ID, manager.ID).Delete(&models.UserOrganization{}).Error)
+	r := testutil.NewJSONRequest(t, reviewed)
+	testutil.SetFullAuthContext(r, f.org.ID, manager.ID, &role.ID, false)
+	testutil.SetPathParam(r, "policy_id", p.ID.String())
+	require.NoError(t, f.a.ApplyInboxRoutingPolicy(r))
+	require.Equal(t, 403, r.RequestCtx.Response.StatusCode())
+	var count int64
+	require.NoError(t, f.db.Model(&models.InboxRoutingConfiguration{}).Where("organization_id=?", f.org.ID).Count(&count).Error)
+	require.Zero(t, count)
+}
+
+func TestInboxRoutingCopiesOnlySelectedAgentsAndPreservesFairnessHistory(t *testing.T) {
+	f := newRoutingPolicyFixture(t)
+	other := testutil.CreateTestUser(t, f.db, f.org.ID)
+	require.NoError(t, f.db.Create(&models.TeamMember{TeamID: f.team.ID, UserID: other.ID}).Error)
+	require.NoError(t, f.db.Create(&models.InboxAgentCapacity{OrganizationID: f.org.ID, AccountID: f.account.ID, AgentID: other.ID, MaxActive: 19}).Error)
+	receipt := models.InboxAssignmentReceipt{OrganizationID: f.org.ID, AccountID: f.account.ID, AgentID: f.agent.ID, CaseID: uuid.New(), AssignedAt: time.Now().UTC()}
+	require.NoError(t, f.db.Create(&receipt).Error)
+	maximum := 5
+	p := f.policy(t, inboxRoutingPolicyInput{Name: "Selected copied limits", Strategy: models.AssignmentStrategyLoadBalanced, MaxActive: &maximum, MaxAssignments: 4, WindowSeconds: 3600})
+	input := inboxRoutingApplication{AccountID: f.account.ID, TeamID: f.team.ID, AgentIDs: []uuid.UUID{f.agent.ID}, Revision: p.Revision}
+	status, reviewed, _ := f.application(t, p, input, false)
+	require.Equal(t, 200, status)
+	status, _, _ = f.application(t, p, reviewed, true)
+	require.Equal(t, 200, status)
+	var retained models.InboxAgentCapacity
+	require.NoError(t, f.db.First(&retained, "organization_id=? AND account_id=? AND agent_id=?", f.org.ID, f.account.ID, other.ID).Error)
+	require.Equal(t, 19, retained.MaxActive)
+	var count int64
+	require.NoError(t, f.db.Model(&models.InboxAssignmentReceipt{}).Where("organization_id=? AND account_id=? AND agent_id=?", f.org.ID, f.account.ID, f.agent.ID).Count(&count).Error)
+	require.EqualValues(t, 1, count, "Applying a template never resets committed assignment history")
+	require.NoError(t, f.db.Model(&models.InboxAgentAssignmentRate{}).Where("organization_id=? AND agent_id=?", f.org.ID, other.ID).Count(&count).Error)
+	require.Zero(t, count, "Unselected agents receive no rate copy")
+}

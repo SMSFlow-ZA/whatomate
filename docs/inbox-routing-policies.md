@@ -69,3 +69,23 @@ Backups must include policies, applied copies, per-agent limits and assignment
 receipts together. Keep outbound automation held while restoring and reconciling
 pending work. Older binaries retain their older routing behaviour; retaining
 receipts is not a claim that an older binary enforces the new rate guard.
+
+
+## Review settings and recover safely
+
+Applied settings are separate from the selected policy template. The review shows
+Current and Replacement columns for the assignment strategy and each selected
+agent's active-case and rolling-rate limits. Creating, editing or archiving a
+policy template does not update these applied copies.
+
+If settings change after preview, Apply stops. Choose **Prepare fresh review** to
+reload the current policy and compare the latest settings. If an application has
+an uncertain outcome instead, use **Check and retry application** with the same
+confirmation; do not prepare another application until it is reconciled.
+
+A supervisor override requires a reason and a separate **Review supervisor
+override** confirmation. Check the agent, case, inbox and restriction before
+choosing **Confirm override and assign**. Cancelling changes no ownership. The
+server rechecks permissions and eligibility; confirming does not bypass other
+access restrictions, and a committed ownership change still records a fairness
+receipt. A failed assignment requires refreshed options before retrying.

@@ -3,7 +3,7 @@ import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { isAxiosError } from 'axios'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
-import { Plus, Pencil, Archive } from 'lucide-vue-next'
+import { Plus, Pencil, Archive, Info } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -80,6 +80,7 @@ const reviewing = ref(false),
   reviewInput = ref<RoutingApplication>(),
   reviewError = ref(''),
   applyUnknown = ref(false),
+  reviewStale = ref(false),
   now = ref(Date.now())
 let generation = 0,
   mutation = 0,
@@ -345,6 +346,7 @@ async function preview() {
   error.value = ''
   reviewError.value = ''
   applyUnknown.value = false
+  reviewStale.value = false
   try {
     const response = await inboxRouting.preview(policy.id, input)
     if (
@@ -358,6 +360,13 @@ async function preview() {
       value.account_id !== input.account_id ||
       value.team_id !== input.team_id ||
       value.policy.id !== policy.id ||
+      value.policy.revision !== input.revision ||
+      value.changes.length !== input.agent_ids.length ||
+      new Set(value.changes.map((change) => change.agent_id)).size !==
+        input.agent_ids.length ||
+      value.changes.some(
+        (change) => !input.agent_ids.includes(change.agent_id),
+      ) ||
       !value.confirmation ||
       !Number.isFinite(Date.parse(value.expires_at))
     )
@@ -389,6 +398,7 @@ async function apply() {
     busy.value ||
     !review.value ||
     !reviewInput.value ||
+    reviewStale.value ||
     (expired.value && !applyUnknown.value)
   )
     return
@@ -426,6 +436,7 @@ async function apply() {
         const stale =
           isAxiosError(problem) &&
           [404, 409, 422].includes(problem.response?.status ?? 0)
+        reviewStale.value = stale
         applyUnknown.value = !stale
         reviewError.value = t(
           stale ? 'inboxRouting.reviewChanged' : 'inboxRouting.applyUncertain',
@@ -442,9 +453,11 @@ function askArchive() {
     archiveOpen.value = true
   }
 }
-function reviewAgain() {
+async function reviewAgain() {
+  if (busy.value || applyUnknown.value) return
   reviewing.value = false
-  void preview()
+  await load()
+  if (!failed.value) await preview()
 }
 async function archive() {
   if (!canEdit.value || busy.value || !archiveTarget.value) return
@@ -606,18 +619,23 @@ function restoreDialogFocus(event: Event) {
       }}</Button>
     </div>
     <template v-else>
-      <p class="inbox-applied-routing mt-3 text-sm">
-        <span class="font-medium">{{ t('inboxRouting.current') }}:</span>
-        {{
-          configuration
-            ? t('inboxRouting.appliedVersion', {
-                name: configuration.name,
-                revision: configuration.policy_revision,
-              })
-            : t('inboxRouting.useTeam')
-        }}
-        · {{ t('inboxRouting.strategy.' + effective) }}
-      </p>
+      <div
+        class="inbox-applied-routing mt-3 text-sm"
+        data-testid="routing-applied-settings"
+      >
+        <p class="font-medium">{{ t('inboxRouting.current') }}</p>
+        <p class="mt-1">{{ t('inboxRouting.strategy.' + effective) }}</p>
+        <p class="inbox-caption mt-1">
+          {{
+            configuration
+              ? t('inboxRouting.appliedVersion', {
+                  name: configuration.name,
+                  revision: configuration.policy_revision,
+                })
+              : t('inboxRouting.useTeam')
+          }}
+        </p>
+      </div>
       <div v-if="error" role="alert" class="inbox-notice mt-3">
         {{ error }}
         <Button
@@ -684,6 +702,7 @@ function restoreDialogFocus(event: Event) {
             >
           </div>
         </div>
+        <p class="inbox-caption mt-2">{{ t('inboxRouting.templateHelp') }}</p>
         <p
           v-if="
             chosen &&
@@ -698,9 +717,13 @@ function restoreDialogFocus(event: Event) {
           <legend class="text-sm font-medium">
             {{ t('inboxRouting.affectedAgents') }}
           </legend>
-          <p id="routing-agent-help" class="inbox-caption mt-1">
-            {{ t('inboxRouting.agentHelp') }}
-          </p>
+          <div
+            id="routing-agent-help"
+            class="inbox-information mt-2 flex items-start gap-2"
+          >
+            <Info class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <p>{{ t('inboxRouting.agentHelp') }}</p>
+          </div>
           <div class="mt-2 flex flex-wrap gap-2">
             <Button
               type="button"
@@ -745,7 +768,7 @@ function restoreDialogFocus(event: Event) {
         </p>
         <Button
           id="routing-policy-review"
-          class="mt-4"
+          class="mt-4 max-sm:w-full"
           :disabled="!canReview"
           @click="preview"
           >{{
@@ -887,69 +910,107 @@ function restoreDialogFocus(event: Event) {
             t('inboxRouting.reviewHelp')
           }}</DialogDescription></DialogHeader
         >
-        <template v-if="review"
-          ><p class="text-sm font-medium">
-            {{ review.team_name }} · {{ review.account_name }}
-          </p>
-          <p class="inbox-caption">
-            {{
-              t('inboxRouting.appliedVersion', {
-                name: review.policy.name,
-                revision: review.policy.revision,
-              })
-            }}
-          </p>
-          <dl class="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
-            <dt class="text-muted-foreground">
-              {{ t('inboxRouting.strategyLabel') }}
-            </dt>
-            <dd>
+        <template v-if="review">
+          <div class="inbox-applied-routing text-sm">
+            <p class="font-medium">
+              {{ review.team_name }} · {{ review.account_name }}
+            </p>
+            <p class="inbox-caption mt-1">
               {{
-                review.before_strategy
-                  ? t('inboxRouting.strategy.' + review.before_strategy)
-                  : t('inboxRouting.strategyUnknown')
+                t('inboxRouting.appliedVersion', {
+                  name: review.policy.name,
+                  revision: review.policy.revision,
+                })
               }}
-              → {{ t('inboxRouting.strategy.' + review.effective_strategy) }}
-            </dd>
-          </dl>
-          <p class="inbox-notice">{{ t('inboxRouting.sharedLimits') }}</p>
+            </p>
+          </div>
+          <section aria-labelledby="routing-strategy-comparison">
+            <h4 id="routing-strategy-comparison" class="text-sm font-medium">
+              {{ t('inboxRouting.strategyLabel') }}
+            </h4>
+            <dl class="mt-2 grid grid-cols-2 gap-3 text-sm">
+              <div class="inbox-applied-routing">
+                <dt class="inbox-caption">
+                  {{ t('inboxRouting.currentValue') }}
+                </dt>
+                <dd class="mt-1">
+                  {{
+                    review.before_strategy
+                      ? t('inboxRouting.strategy.' + review.before_strategy)
+                      : t('inboxRouting.strategyUnknown')
+                  }}
+                </dd>
+              </div>
+              <div class="inbox-applied-routing">
+                <dt class="inbox-caption">
+                  {{ t('inboxRouting.replacement') }}
+                </dt>
+                <dd class="mt-1">
+                  {{ t('inboxRouting.strategy.' + review.effective_strategy) }}
+                </dd>
+              </div>
+            </dl>
+          </section>
+          <div class="inbox-information flex items-start gap-2">
+            <Info class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <p>{{ t('inboxRouting.sharedLimits') }}</p>
+          </div>
           <p v-if="reviewError" role="alert" class="text-sm text-destructive">
             {{ reviewError }}
           </p>
           <p v-else-if="expired" role="status" class="text-sm text-destructive">
             {{ t('inboxRouting.reviewExpired') }}
           </p>
-          <ul class="divide-y divide-border">
+          <ul class="space-y-3">
             <li
               v-for="change in review.changes"
               :key="change.agent_id"
-              class="py-3"
+              class="min-w-0 overflow-hidden rounded-lg border border-border"
             >
-              <p class="font-medium">{{ change.name }}</p>
-              <dl class="mt-2 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
-                <dt class="text-muted-foreground">
-                  {{ t('inboxRouting.activeMaximum') }}
-                </dt>
-                <dd>
-                  {{ capacity(change.before_active) }} →
-                  {{ capacity(change.after_active) }}
-                </dd>
-                <dt class="text-muted-foreground">
-                  {{ t('inboxRouting.assignmentRate') }}
-                </dt>
-                <dd>
-                  {{
-                    rate(
-                      change.before_assignments,
-                      change.before_window_seconds,
-                    )
-                  }}
-                  →
-                  {{
-                    rate(change.after_assignments, change.after_window_seconds)
-                  }}
-                </dd>
-              </dl>
+              <h4
+                :id="'routing-agent-' + change.agent_id"
+                class="break-words px-3 py-2 text-sm font-medium"
+              >
+                {{ change.name }}
+              </h4>
+              <table
+                class="inbox-routing-comparison"
+                :aria-labelledby="'routing-agent-' + change.agent_id"
+              >
+                <thead>
+                  <tr>
+                    <th scope="col">{{ t('inboxRouting.setting') }}</th>
+                    <th scope="col">{{ t('inboxRouting.currentValue') }}</th>
+                    <th scope="col">{{ t('inboxRouting.replacement') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th scope="row">{{ t('inboxRouting.activeMaximum') }}</th>
+                    <td>{{ capacity(change.before_active) }}</td>
+                    <td>{{ capacity(change.after_active) }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">{{ t('inboxRouting.assignmentRate') }}</th>
+                    <td>
+                      {{
+                        rate(
+                          change.before_assignments,
+                          change.before_window_seconds,
+                        )
+                      }}
+                    </td>
+                    <td>
+                      {{
+                        rate(
+                          change.after_assignments,
+                          change.after_window_seconds,
+                        )
+                      }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </li>
           </ul>
           <p class="inbox-caption">
@@ -963,13 +1024,15 @@ function restoreDialogFocus(event: Event) {
             @click="reviewing = false"
             >{{ t('common.cancel') }}</Button
           ><Button
-            v-if="expired && !applyUnknown"
+            v-if="(expired || reviewStale) && !applyUnknown"
             variant="outline"
             :disabled="busy"
             @click="reviewAgain"
             >{{ t('inboxRouting.reviewAgain') }}</Button
           ><Button
-            :disabled="busy || !canEdit || (expired && !applyUnknown)"
+            :disabled="
+              busy || !canEdit || reviewStale || (expired && !applyUnknown)
+            "
             @click="apply"
             >{{
               t(

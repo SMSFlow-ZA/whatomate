@@ -3986,8 +3986,8 @@
     "rateOff": "No extra rate limit",
     "rateSummary": "Up to {count} in a rolling {window}",
     "rateUsage": "{used} / {count} assigned · rolling {window}",
-    "minutes": "{count} minutes",
-    "seconds": "{count} seconds",
+    "minutes": "{count} minute | {count} minutes",
+    "seconds": "{count} second | {count} seconds",
     "reviewRechecks": "Apply rechecks access, membership and the reviewed settings. Workload may change meanwhile; a new assignment is checked again when it happens.",
     "reviewAgain": "Prepare fresh review",
     "apply": "Apply reviewed settings",
@@ -3997,7 +3997,14 @@
     "agentPermission": "This agent needs Chat read and write access.",
     "automaticSetup": "Automatic routing needs administrator review; manual assignment remains available.",
     "atRateLimit": "Assignment-rate limit reached.",
-    "rateSlot": "Rate slot: {time}"
+    "rateSlot": "Rate slot: {time}",
+    "currentValue": "Current",
+    "replacement": "Replacement",
+    "setting": "Setting",
+    "overrideTitle": "Review supervisor override",
+    "overrideCase": "Case {id} · Inbox {account}",
+    "overrideRechecks": "Confirming assigns this case and records your reason. Current access, membership and eligibility are checked again. Other restrictions still apply; the assignment counts toward the rolling rate.",
+    "confirmOverride": "Confirm override and assign"
   },
   "inboxIntake": {
     "transportRequired": "Choose WhatsApp and turn off SMS fallback on this step before using guided intake. Its existing transport settings have been preserved.",
