@@ -2186,3 +2186,11 @@
 .inbox-routing-comparison tbody th {
   font-weight: 500;
 }
+
+.inbox-routing .text-destructive {
+  color: color-mix(
+    in srgb,
+    hsl(var(--destructive)) 75%,
+    hsl(var(--foreground))
+  );
+}

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { Client } from 'pg'
 import { ApiHelper } from '../../helpers/api'
@@ -153,7 +154,7 @@ test('reviews reusable routing policies, separates current values and recovers s
         'Synthetic review: active capacity and rolling assignment rate are independent.',
       )
     await routing
-      .getByRole('combobox', {name:'Inbox assignment strategy',exact:true})
+      .getByRole('combobox', { name: 'Inbox assignment strategy', exact: true })
       .selectOption('load_balanced')
     await routing
       .getByLabel("Also replace selected agents' active-case limits")
@@ -328,6 +329,14 @@ test('reviews and cancels a supervisor override before recording one genuine cas
       'UPDATE users SET is_available=true WHERE id=$1 AND organization_id=$2',
       [profile.id, profile.organization_id],
     )
+    await sql.query(
+      "INSERT INTO messages(id,organization_id,whats_app_account,contact_id,direction,message_type,content,status,created_at,updated_at) VALUES($1,$2,$3,$4,'incoming','text','Synthetic assignment review enquiry','read',now(),now())",
+      [randomUUID(), profile.organization_id, account.name, contact.id],
+    )
+    await sql.query(
+      'UPDATE contacts SET last_inbound_at=now(),last_message_at=now() WHERE id=$1 AND organization_id=$2',
+      [contact.id, profile.organization_id],
+    )
     // Seed only an owned synthetic receipt; no provider operation takes place.
     await sql.query(
       'INSERT INTO inbox_agent_assignment_rates(organization_id,account_id,agent_id,max_assignments,window_seconds,revision) VALUES($1,$2,$3,1,3600,1)',
@@ -353,7 +362,7 @@ test('reviews and cancels a supervisor override before recording one genuine cas
         current.id,
     )
     await page
-      .getByRole('button', { name: 'Assign to Agent', exact: true })
+      .getByRole('button', { name: 'Assign to agent', exact: true })
       .click()
     const dialog = page.getByRole('dialog', { name: 'Assign this case' })
     await expect(

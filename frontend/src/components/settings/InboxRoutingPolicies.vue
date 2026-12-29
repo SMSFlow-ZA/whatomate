@@ -581,7 +581,7 @@ function restoreDialogFocus(event: Event) {
 
 <template>
   <section
-    class="inbox-ui inbox-panel inbox-subsection mt-4"
+    class="inbox-ui inbox-routing inbox-panel inbox-subsection mt-4"
     aria-labelledby="routing-policy-heading"
   >
     <UnsavedChangesDialog
@@ -901,7 +901,7 @@ function restoreDialogFocus(event: Event) {
         }
       "
       ><DialogContent
-        class="inbox-ui max-h-[85dvh] overflow-auto sm:max-w-2xl"
+        class="inbox-ui inbox-routing max-h-[85dvh] overflow-auto sm:max-w-2xl"
         @close-auto-focus="restoreDialogFocus"
         @interact-outside="pending === 'apply' && $event.preventDefault()"
         ><DialogHeader
