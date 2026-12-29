@@ -166,6 +166,32 @@ test('investigates scoped audit history, exports safe CSV and recovers errors on
               () => document.documentElement.scrollWidth <= innerWidth,
             ),
           ).toBe(true)
+          if (name === 'audit-security-detail' || name === 'audit-legacy-detail') {
+            await expect(page.locator('.audit-reference-grid dd').first()).toHaveCSS('font-family', /monospace/)
+            const context = page.locator('.audit-context-grid > div')
+            const refs = page.locator('.audit-reference-grid > div')
+            const first = await context.nth(0).boundingBox()
+            const second = await context.nth(1).boundingBox()
+            const third = await context.nth(2).boundingBox()
+            const refOne = await refs.nth(0).boundingBox()
+            const refTwo = await refs.nth(1).boundingBox()
+            expect(first && second && third && refOne && refTwo).toBeTruthy()
+            if (width === 1440) {
+              expect(Math.abs(first!.y - second!.y)).toBeLessThan(1)
+              expect(Math.abs(first!.y - third!.y)).toBeLessThan(1)
+              expect(Math.abs(refOne!.y - refTwo!.y)).toBeLessThan(1)
+            } else {
+              expect(second!.y).toBeGreaterThanOrEqual(first!.y + first!.height)
+              expect(refTwo!.y).toBeGreaterThanOrEqual(refOne!.y + refOne!.height)
+            }
+          }
+          if (name === 'audit-legacy-detail') {
+            const oldBox = await page.locator('.audit-change-value').nth(0).boundingBox()
+            const newBox = await page.locator('.audit-change-value').nth(1).boundingBox()
+            expect(oldBox && newBox).toBeTruthy()
+            if (width === 1440) expect(Math.abs(oldBox!.y - newBox!.y)).toBeLessThan(1)
+            else expect(newBox!.y).toBeGreaterThanOrEqual(oldBox!.y + oldBox!.height)
+          }
           const contrast = await inboxContrast(page, true, true)
           expect(
             contrast.filter((item) => item.ratio + 0.02 < item.minimum),
@@ -381,6 +407,15 @@ test('retries the failed CSV continuation without restarting or duplicating prio
           })
           .evaluate((element) => element.scrollIntoView({ block: 'start' }))
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+        if (width === 390) {
+          const errorCard = page.locator('#audit-export-error')
+          const titleBox = await errorCard.getByRole('heading').boundingBox()
+          const messageBox = await errorCard.locator('p').boundingBox()
+          const retryBox = await errorCard.getByRole('button').boundingBox()
+          expect(titleBox && messageBox && retryBox).toBeTruthy()
+          expect(messageBox!.y).toBeGreaterThanOrEqual(titleBox!.y + titleBox!.height)
+          expect(retryBox!.y).toBeGreaterThanOrEqual(messageBox!.y + messageBox!.height)
+        }
         const contrast = await inboxContrast(page, true, true)
         expect(contrast.filter((item) => item.ratio + 0.02 < item.minimum), 'Export error text contrast').toEqual([])
         if (process.env.INBOX_CAPTURE)

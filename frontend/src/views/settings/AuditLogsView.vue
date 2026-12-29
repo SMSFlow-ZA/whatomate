@@ -600,12 +600,19 @@ onUnmounted(() => {
   gap: 0.75rem;
 }
 .audit-export-error {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 0.75rem;
   color: #991b1b;
   color: light-dark(#991b1b, #fecaca);
   padding: 1rem;
   border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
   border-radius: 0.5rem;
   background: color-mix(in srgb, currentColor 7%, transparent);
+}
+.audit-export-error > button {
+  justify-self: start;
 }
 :global(.dark .audit-export-error) {
   color: #fecaca;

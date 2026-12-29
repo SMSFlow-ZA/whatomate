@@ -12,7 +12,7 @@ defineProps<{ log: AuditLogEntry }>();
       class="min-w-0 border-b border-border pb-4 last:border-0 last:pb-0"
     >
       <dt class="font-medium break-words">{{ formatLabel(change.field) }}</dt>
-      <dd class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2 text-sm">
+      <dd class="audit-change-values mt-2 text-sm">
         <div
           v-if="log.action === 'updated' || log.action === 'deleted'"
           class="audit-change-value min-w-0"
@@ -40,6 +40,9 @@ defineProps<{ log: AuditLogEntry }>();
 </template>
 
 <style scoped>
+.audit-change-values { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+@media (min-width: 640px) { .audit-change-values { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
 .audit-change-value,
 .audit-change-empty {
   padding: 0.875rem;

@@ -77,7 +77,7 @@ onUnmounted(() => generation++);
       ]"
     />
     <div class="inbox-page-scroll">
-      <div class="inbox-container space-y-5" :aria-busy="busy">
+      <div class="inbox-container audit-detail-stack space-y-5" :aria-busy="busy">
         <p v-if="busy" role="status" class="inbox-panel p-5">
           Loading audit record…
         </p>
@@ -113,7 +113,7 @@ onUnmounted(() => generation++);
               operation.
             </AuditInfoBanner>
             <dl
-              class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 text-sm"
+              class="audit-context-grid text-sm"
             >
               <div>
                 <dt class="text-muted-foreground">Recorded actor</dt>
@@ -194,7 +194,7 @@ onUnmounted(() => generation++);
             <h2 id="audit-references" class="font-semibold">
               Investigation references
             </h2>
-            <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+            <dl class="audit-reference-grid text-sm">
               <div>
                 <dt class="text-muted-foreground">Audit record ID</dt>
                 <dd class="font-mono break-all mt-1">{{ log.id }}</dd>
@@ -237,6 +237,18 @@ onUnmounted(() => generation++);
 </template>
 
 <style scoped>
+.audit-detail-stack { display: grid; gap: 1rem; }
+.audit-context-grid > div, .audit-reference-grid > div { min-width: 0; }
+.audit-context-grid dd { overflow-wrap: anywhere; }
+.audit-reference-grid dd { font-family: var(--font-mono); overflow-wrap: anywhere; }
+.audit-context-grid, .audit-reference-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+@media (min-width: 640px) {
+  .audit-context-grid, .audit-reference-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1280px) {
+  .audit-context-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
 .audit-outcome-success {
   display: inline-flex;
   align-items: center;
