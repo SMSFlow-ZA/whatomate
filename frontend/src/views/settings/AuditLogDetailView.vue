@@ -252,7 +252,7 @@ onUnmounted(() => generation++)
   color: light-dark(#11633d, #b9f5cd);
   background: light-dark(#e4f5ec, #123c29);
 }
-:global(.dark) .audit-outcome-success {
+:global(.dark .audit-outcome-success) {
   color: #b9f5cd;
   background: #123c29;
 }

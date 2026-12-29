@@ -384,6 +384,9 @@ test('retries the failed CSV continuation without restarting or duplicating prio
             exact: true,
           })
           .evaluate((element) => element.scrollIntoView({ block: 'start' }))
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+        const contrast = await inboxContrast(page, true, true)
+        expect(contrast.filter((item) => item.ratio + 0.02 < item.minimum), 'Export error text contrast').toEqual([])
         if (process.env.INBOX_CAPTURE)
           await page.screenshot({
             path: testInfo.outputPath(

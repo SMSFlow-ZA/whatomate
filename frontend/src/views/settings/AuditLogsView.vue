@@ -609,7 +609,7 @@ onUnmounted(() => {
   border-radius: 0.5rem;
   background: color-mix(in srgb, currentColor 7%, transparent);
 }
-:global(.dark) .audit-export-error {
+:global(.dark .audit-export-error) {
   color: #fecaca;
 }
 @media (max-width: 767px) {
