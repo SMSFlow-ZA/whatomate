@@ -2,6 +2,7 @@
 import { computed, onUnmounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { PageHeader } from "@/components/shared";
+import AuditInfoBanner from "@/components/shared/AuditInfoBanner.vue";
 import AuditChanges from "@/components/shared/AuditChanges.vue";
 import { auditLogsService, type AuditLogEntry } from "@/services/api";
 import { useInboxViewerContext } from "@/composables/useInboxViewerContext";
@@ -101,16 +102,16 @@ onUnmounted(() => generation++);
             <h2 id="audit-context-title" class="font-semibold">
               {{ auditContextLabel(log) }}
             </h2>
-            <p v-if="!log.context_available" class="max-w-prose">
+            <AuditInfoBanner v-if="!log.context_available">
               This historical record does not have supported request, origin or
               outcome context. No identity or outcome has been inferred from the
               change history.
-            </p>
-            <p v-else class="max-w-prose">
+            </AuditInfoBanner>
+            <AuditInfoBanner v-else>
               This records what the application observed. A local success does
               not independently prove an external provider completed an
               operation.
-            </p>
+            </AuditInfoBanner>
             <dl
               class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 text-sm"
             >
@@ -146,8 +147,16 @@ onUnmounted(() => generation++);
                 <div>
                   <dt class="text-muted-foreground">Event and outcome</dt>
                   <dd class="mt-1 break-words">
-                    {{ formatLabel(log.event || "Not recorded") }} ·
-                    {{ formatLabel(log.outcome || "Not recorded") }}
+                    {{ formatLabel(log.event || "Not recorded") }}
+                    <span
+                      v-if="log.outcome === 'success'"
+                      class="audit-outcome-success"
+                      aria-label="Recorded outcome: Success"
+                      >Success</span
+                    >
+                    <span v-else>
+                      · {{ formatLabel(log.outcome || "Not recorded") }}</span
+                    >
                   </dd>
                 </div>
                 <div>
@@ -226,3 +235,22 @@ onUnmounted(() => generation++);
     </div>
   </div>
 </template>
+
+<style scoped>
+.audit-outcome-success {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem 0.5rem;
+  margin-inline-start: 0.375rem;
+  border-radius: 1rem;
+  font-weight: 500;
+  color: #11633d;
+  background: #e4f5ec;
+  color: light-dark(#11633d, #b9f5cd);
+  background: light-dark(#e4f5ec, #123c29);
+}
+:global(.dark .audit-outcome-success) {
+  color: #b9f5cd;
+  background: #123c29;
+}
+</style>

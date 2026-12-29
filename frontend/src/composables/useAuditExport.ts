@@ -83,7 +83,7 @@ export function useAuditExport(
     await run({ ...filters, cursor: undefined, limit });
   }
   async function next(filters: AuditFilters, limit: number) {
-    if (!cursor.value) return;
+    if (!cursor.value || retryAvailable.value) return;
     await run({ ...filters, cursor: cursor.value, limit });
   }
   async function retry() {

@@ -65,6 +65,25 @@ function mount() {
   });
   return root;
 }
+it("keeps legacy actor text literal and never infers a successful outcome from unsupported context", async () => {
+  const legacy = reply(a, "=Synthetic historical actor");
+  legacy.data.data.context_available = false;
+  Object.assign(legacy.data.data, {
+    event: "auth.sign_in",
+    outcome: "success",
+  });
+  mock.get.mockResolvedValueOnce(legacy);
+  const root = mount();
+  await flush();
+  expect(root.textContent).toContain("=Synthetic historical actor");
+  expect(root.textContent).toContain("Legacy · context not recorded");
+  expect(root.textContent).toContain(
+    "No identity or outcome has been inferred",
+  );
+  expect(
+    root.querySelector('[aria-label="Recorded outcome: Success"]'),
+  ).toBeNull();
+});
 it("tracks reused route parameters and discards a slow previous record and viewer", async () => {
   let complete!: (value: ReturnType<typeof reply>) => void;
   mock.get

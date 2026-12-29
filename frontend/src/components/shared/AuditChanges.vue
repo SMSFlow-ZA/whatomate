@@ -15,14 +15,14 @@ defineProps<{ log: AuditLogEntry }>();
       <dd class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2 text-sm">
         <div
           v-if="log.action === 'updated' || log.action === 'deleted'"
-          class="min-w-0"
+          class="audit-change-value min-w-0"
         >
           <span class="text-muted-foreground">Previous value</span>
           <p class="whitespace-pre-wrap [overflow-wrap:anywhere] mt-1">
             {{ auditValue(change.old_value) }}
           </p>
         </div>
-        <div v-if="log.action !== 'deleted'" class="min-w-0">
+        <div v-if="log.action !== 'deleted'" class="audit-change-value min-w-0">
           <span class="text-muted-foreground">{{
             log.action === "event" ? "Recorded value" : "New value"
           }}</span>
@@ -33,8 +33,19 @@ defineProps<{ log: AuditLogEntry }>();
       </dd>
     </div>
   </dl>
-  <p v-else class="text-sm text-muted-foreground">
+  <p v-else class="audit-change-empty text-sm text-muted-foreground">
     No field changes are available for this record. Security events can record
     an outcome without a configuration change.
   </p>
 </template>
+
+<style scoped>
+.audit-change-value,
+.audit-change-empty {
+  padding: 0.875rem;
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  overflow-wrap: anywhere;
+}
+</style>

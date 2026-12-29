@@ -4,13 +4,13 @@ Audit logs help an authorized reader answer: what was recorded, who was recorded
 
 ## Find a record
 
-Choose resource, action, actor, outcome and inclusive UTC dates, then **Apply filters**. More filters accepts exact event and request/account/case/resource identifiers. Draft filters do not silently alter results. Pages share a bounded snapshot; new arrivals appear after refresh. An unavailable page shows a retry for that page instead of claiming a successful empty result.
+The **Investigation filters** card groups Resource, Action, Outcome and Actor together. Choose these filters and inclusive UTC dates, then **Apply filters**. Date fields use UTC; the To date includes the entire selected day. More filters accepts exact event and request/account/case/resource identifiers. Draft filters do not silently alter results. Pages share a bounded snapshot; new arrivals appear after refresh. An unavailable page shows a retry for that page instead of claiming a successful empty result.
 
-Open an activity to inspect its recorded changes and references. **Captured context** means a producer supplied the typed context. **Legacy · context not recorded** preserves an older entry without inventing its origin, outcome or earlier permission state. Unsupported context is labeled explicitly. Current resource links appear only when the server confirms access and availability; retained identifiers are not authorization.
+Open an activity to inspect its recorded changes and references. **Captured context** means a producer supplied the typed context. **Legacy · context not recorded** preserves an older entry without inventing its origin, outcome or earlier permission state. Unsupported context is labeled explicitly. The information banner explains that a recorded local success does not prove an external service completed an operation. A Success badge appears only when supported context records that outcome. Previous and new values use neutral containers; their colors do not judge whether a change was correct. Current resource links appear only when the server confirms access and availability; retained identifiers are not authorization.
 
 ## Export safely
 
-CSV requires both `audit_logs:read` and the separate `audit_logs:export` permission, plus access to each referenced resource. Choose 100, 250 or 1,000 rows per part. Further parts retain the snapshot. Retry a failed part with its existing cursor; start a new export explicitly when starting over. A changed permission or record context stops continuation and requires refresh.
+CSV requires both `audit_logs:read` and the separate `audit_logs:export` permission, plus access to each referenced resource. Choose 100, 250 or 1,000 rows per part. Further parts retain the snapshot. **Start new CSV export** begins a new snapshot. **Download next CSV part** continues it. If a part fails, the error identifies its number and **Retry CSV part N** reuses that part's captured cursor, filters and size. Next is unavailable until the failure is recovered or an explicit new export is started. Already prepared parts are retained, not downloaded again. Progress reports prepared records rather than an estimated percentage. A changed permission or record context stops continuation and requires refresh.
 
 Credentials and sensitive configuration values are redacted. Spreadsheet formula prefixes are escaped. Actor/origin details and phone masking follow current permissions and display policy. Generated files may still contain personal data; store and share them carefully. The audit event records **export prepared**, not proof that a person downloaded, opened or read it.
 
@@ -24,6 +24,8 @@ New organizations receive the native default-role mapping. Existing role grants 
 
 ## Validation
 
+The later interface refinement was requalified locally with frontend types, the complete frontend unit suite, native style checks, a production build and the focused PostgreSQL-backed audit/origin/CSV race tests. Its two Chromium investigation/export journeys are re-run separately from the earlier full-suite baseline below. Mobile and desktop screenshots use synthetic data in both themes.
+
 The combined native PostgreSQL/Redis Go race suite passes **2,681 tests**, with one existing opt-in skip. Frontend types, **473 tests in 67 suites**, native styles and production build pass; `go vet` passes. Backend regressions cover organization/account/case scope, role revocation, resource availability, masking, redaction, CSV injection/limits/cursors, partial failures and additive migration/legacy writes. Chromium covers real scoped reads/downloads, pagination/retry, safe error states, both themes and desktop/mobile contrast/layout. Synthetic typed rows in browser fixtures demonstrate presentation, not historical evidence of real sign-ins.
 
 The offline rehearsal restores a persisted authenticated encrypted archive, rejects tampering, preserves original columns/data/grants, holds outbound work, and verifies previous-image rollback followed by idempotent upgrade. It does not qualify a cloud provider or actual customer data. Sending and provider egress stay off in the fixtures.
@@ -36,3 +38,5 @@ The offline rehearsal restores a persisted authenticated encrypted archive, reje
 ## Complete inbox regression
 
 All **25 Chromium journeys in 22 inbox specs pass**, with no skipped journeys or retries, on the combined native stack. This includes the earlier restricted-agent, bulk, macro, calendar, intake, routing and live-update workflows as well as audit investigation. Individual prerequisite packages retain their own scoped validation. Hosted checks are separate and are not claimed passing.
+
+![Mobile CSV continuation recovery](images/audit-export-retry-light-390.png)

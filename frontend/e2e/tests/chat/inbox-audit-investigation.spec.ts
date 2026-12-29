@@ -112,7 +112,7 @@ test('investigates scoped audit history, exports safe CSV and recovers errors on
     ).toHaveCount(0)
     await sql.query('DELETE FROM audit_logs WHERE id=$1', [arrivalId])
     const download = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Export CSV', exact: true }).click()
+    await page.getByRole('button', { name: 'Start new CSV export', exact: true }).click()
     const file = await download
     const csvPath = testInfo.outputPath('synthetic-audit-export.csv')
     await file.saveAs(csvPath)
@@ -335,7 +335,7 @@ test('retries the failed CSV continuation without restarting or duplicating prio
       .getByRole('combobox', { name: 'Rows per CSV part', exact: true })
       .selectOption('100')
     const firstDownload = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Export CSV', exact: true }).click()
+    await page.getByRole('button', { name: 'Start new CSV export', exact: true }).click()
     const first = await firstDownload,
       firstPath = testInfo.outputPath('csv-part-one.csv')
     await first.saveAs(firstPath)
@@ -356,6 +356,8 @@ test('retries the failed CSV continuation without restarting or duplicating prio
     await expect(
       page.getByRole('button', { name: 'Start new CSV export', exact: true }),
     ).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Download next CSV part' })).toBeDisabled()
+    await expect(page.getByRole('heading', { name: 'CSV part 2 unavailable' })).toBeVisible()
     for (const theme of ['light', 'dark'])
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 1000 })
@@ -370,6 +372,9 @@ test('retries the failed CSV continuation without restarting or duplicating prio
             exact: true,
           })
           .evaluate((element) => element.scrollIntoView({ block: 'start' }))
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+        const contrast = await inboxContrast(page, true, true)
+        expect(contrast.filter((item) => item.ratio + 0.02 < item.minimum), 'Export error text contrast').toEqual([])
         if (process.env.INBOX_CAPTURE)
           await page.screenshot({
             path: testInfo.outputPath(

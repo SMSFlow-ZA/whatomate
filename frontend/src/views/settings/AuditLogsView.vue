@@ -9,6 +9,7 @@ import {
   watch,
 } from "vue";
 import { PageHeader, DataTable, type Column } from "@/components/shared";
+import AuditInfoBanner from "@/components/shared/AuditInfoBanner.vue";
 import { ScrollText, RefreshCw, Download } from "@/lib/icons";
 import {
   auditLogsService,
@@ -187,7 +188,8 @@ onUnmounted(() => {
           aria-label="Audit filters"
           @submit.prevent="apply()"
         >
-          <div class="audit-filter-grid">
+          <h2 class="font-semibold">Investigation filters</h2>
+          <div class="audit-filter-grid audit-primary-filters">
             <div
               v-for="filter in filterChoices"
               :key="filter.key"
@@ -222,9 +224,12 @@ onUnmounted(() => {
                 </option>
               </select>
             </div>
+          </div>
+          <div class="audit-date-filters">
             <label class="space-y-1.5 text-sm font-medium"
               >From (UTC)<input
                 v-model="draft.from"
+                aria-describedby="audit-date-help"
                 type="date"
                 :max="draft.to || undefined"
                 class="inbox-input min-h-11"
@@ -232,11 +237,15 @@ onUnmounted(() => {
             <label class="space-y-1.5 text-sm font-medium"
               >To (UTC, inclusive)<input
                 v-model="draft.to"
+                aria-describedby="audit-date-help"
                 type="date"
                 :min="draft.from || undefined"
                 class="inbox-input min-h-11"
             /></label>
           </div>
+          <p id="audit-date-help" class="inbox-caption">
+            Date filters use UTC. The To date is inclusive.
+          </p>
           <details
             class="group"
             :open="advanced"
@@ -247,9 +256,7 @@ onUnmounted(() => {
             >
               <span>More filters · event and identifiers</span>
             </summary>
-            <div
-              class="audit-filter-grid pt-2"
-            >
+            <div class="audit-filter-grid pt-2">
               <label class="space-y-1.5 text-sm font-medium"
                 >Category
                 <select
@@ -306,7 +313,7 @@ onUnmounted(() => {
             the API for other recorded actors.
           </p>
           <div class="flex items-center gap-3 flex-wrap">
-            <button type="submit" :disabled="busy" class="outline min-h-11">
+            <button type="submit" :disabled="busy" class="min-h-11">
               Apply filters</button
             ><button
               type="button"
@@ -355,10 +362,10 @@ onUnmounted(() => {
               <RefreshCw class="mr-2 h-4 w-4" />Refresh
             </button>
           </div>
-          <p class="inbox-caption">
+          <AuditInfoBanner>
             Only records you can currently read are shown. Older records may not
             include identity, request or outcome context.
-          </p>
+          </AuditInfoBanner>
           <div v-if="failure" role="alert" class="inbox-panel p-5 space-y-3">
             <p>{{ failure }}</p>
             <button
@@ -487,33 +494,42 @@ onUnmounted(() => {
           <h2 id="audit-export" class="font-semibold">
             Export readable records
           </h2>
-          <p class="inbox-caption max-w-prose">
+          <AuditInfoBanner>
             CSV files may contain personal data. Store and share them securely.
             Exports use the applied filters and record server-side generation.
             Each part contains up to the selected number of rows; further parts
             use the same snapshot.
-          </p>
-          <div class="flex items-end gap-3 flex-wrap">
+          </AuditInfoBanner>
+          <div class="audit-export-controls">
             <label class="space-y-1.5 text-sm font-medium"
-              >Rows per CSV part<select v-model="exportSize" :disabled="exporting" aria-label="Rows per CSV part">
-<option v-for="size in ['100','250','1000']" :key="size" :value="size">{{size}}</option>
-</select></label
+              >Rows per CSV part<select
+                v-model="exportSize"
+                :disabled="exporting || !!exportCursor"
+                aria-label="Rows per CSV part"
+              >
+                <option
+                  v-for="size in ['100', '250', '1000']"
+                  :key="size"
+                  :value="size"
+                >
+                  {{ size }}
+                </option>
+              </select></label
             ><button
               :disabled="exporting || busy || dirty"
-              class="outline min-h-11"
+              class="min-h-11"
               @click="download(false)"
               type="button"
             >
               <Download class="h-4 w-4 mr-2" />{{
-                exporting
-                  ? "Preparing CSV…"
-                  : exportParts || exportCursor || retryExportAvailable
-                    ? "Start new CSV export"
-                    : "Export CSV"
+                exporting ? "Preparing CSV…" : "Start new CSV export"
               }}</button
             ><button
               v-if="exportCursor"
-              :disabled="exporting || busy || dirty"
+              :disabled="exporting || busy || dirty || retryExportAvailable"
+              :aria-describedby="
+                retryExportAvailable ? 'audit-export-error' : undefined
+              "
               class="outline min-h-11"
               @click="download(true)"
               type="button"
@@ -522,8 +538,18 @@ onUnmounted(() => {
             </button>
           </div>
           <p v-if="exporting" role="status">Preparing readable records…</p>
-          <p v-if="exportNotice" role="status">{{ exportNotice }}</p>
-          <div v-if="exportError" role="alert" class="space-y-2">
+          <AuditInfoBanner v-if="exportNotice" announce>{{
+            exportNotice
+          }}</AuditInfoBanner>
+          <div
+            v-if="exportError"
+            id="audit-export-error"
+            role="alert"
+            class="audit-export-error space-y-3"
+          >
+            <h3 class="font-semibold">
+              CSV part {{ exportParts + 1 }} unavailable
+            </h3>
             <p>{{ exportError }}</p>
             <button
               v-if="retryExportAvailable"
@@ -545,5 +571,52 @@ onUnmounted(() => {
 :deep(.inbox-input::placeholder) {
   color: var(--inbox-muted);
   opacity: 1;
+}
+.audit-desktop-results :deep(tbody > tr:nth-child(odd)) {
+  background: color-mix(in srgb, currentColor 3%, transparent);
+}
+.audit-date-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (min-width: 1100px) {
+  .audit-primary-filters {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .audit-date-filters {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 639px) {
+  .audit-date-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.audit-export-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+.audit-export-error {
+  color: #991b1b;
+  color: light-dark(#991b1b, #fecaca);
+  padding: 1rem;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+:global(.dark .audit-export-error) {
+  color: #fecaca;
+}
+@media (max-width: 767px) {
+  .audit-export-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .audit-export-controls :deep(button) {
+    width: 100%;
+  }
 }
 </style>
