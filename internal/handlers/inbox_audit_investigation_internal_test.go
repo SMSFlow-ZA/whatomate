@@ -502,6 +502,45 @@ func TestInboxAuditExportRefusesMissingPermissionRevocationAndCaptureFailure(t *
 	}
 }
 
+func TestInboxAuditCSVQuotingRoundTripPreservesDisplayedActor(t *testing.T) {
+	f := auditReaderFixture(t, "audit_logs:read", "audit_logs:export", "contacts:read", "users:read")
+	for _, fixture := range []struct {
+		name, value string
+		formula     bool
+	}{
+		{"equals", "=1+1", true},
+		{"plus", "+123", true},
+		{"minus", "-2", true},
+		{"at", "@SUM(A1)", true},
+		{"leading_whitespace", " \t=SUM(1,2)", true},
+		{"comma", "Last, first", false},
+		{"quotes", "He said \"hello\"", false},
+		{"line_break", "Line one\nLine two", false},
+	} {
+		t.Run(fixture.name, func(t *testing.T) {
+			row := auditOwnedContactRow(t, f, time.Now().Add(-time.Hour))
+			require.NoError(t, f.db.Model(&row).Update("user_name", fixture.value).Error)
+			filters := map[string]string{"resource_id": row.ResourceID.String(), "limit": "100"}
+			r := auditInvestigationRequest(t, f, filters)
+			require.NoError(t, f.app.ExportAuditLogs(r))
+			require.Equal(t, 200, r.RequestCtx.Response.StatusCode())
+			body := strings.TrimPrefix(string(r.RequestCtx.Response.Body()), "\ufeff")
+			values, err := csv.NewReader(strings.NewReader(body)).ReadAll()
+			require.NoError(t, err)
+			require.Len(t, values, 2)
+			want := fixture.value
+			if fixture.formula {
+				want = "'" + want
+			}
+			require.Equal(t, want, values[1][4])
+			page, records, _, _ := auditPage(t, f, filters)
+			require.Equal(t, 200, page.RequestCtx.Response.StatusCode())
+			require.Len(t, records, 1)
+			require.Equal(t, fixture.value, records[0].UserName, "CSV escaping must not rewrite the investigation record")
+		})
+	}
+}
+
 func TestInboxAuditCSVCellAndOutputBounds(t *testing.T) {
 	for _, value := range []string{"=1+1", " +1", "\t-2", "\r@SUM(A1)", "\ufeff=1", "\u0001 +1"} {
 		require.Equal(t, "'"+value, auditCSVCell(value))

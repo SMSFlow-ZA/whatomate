@@ -55,6 +55,13 @@ it('retries exactly the failed CSV part and distinguishes starting over', async 
   await exporter.next({ action: 'updated' }, 100)
   expect(exporter.retryAvailable.value).toBe(true)
   expect(exporter.cursor.value).toBe('part-two-snapshot')
+  // Only Retry can continue a failed part. The alternative Next action must
+  // neither change its captured filters/size nor issue a second submission.
+  await exporter.next({ action: 'deleted' }, 250)
+  expect(mock.export).toHaveBeenCalledTimes(2)
+  expect(exporter.parts.value).toBe(1)
+  expect(exporter.rows.value).toBe(100)
+  expect(save).toHaveBeenCalledTimes(1)
   await exporter.retry()
   expect(mock.export).toHaveBeenNthCalledWith(3, {
     action: 'updated',

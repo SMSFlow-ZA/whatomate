@@ -82,7 +82,9 @@ export function useAuditExport(
     await run({ ...filters, cursor: undefined, limit })
   }
   async function next(filters: AuditFilters, limit: number) {
-    if (!cursor.value) return
+    // A failed continuation has one recovery path with its captured parameters.
+    // Keep the snapshot and prior parts intact until retry or explicit restart.
+    if (!cursor.value || retryAvailable.value) return
     await run({ ...filters, cursor: cursor.value, limit })
   }
   async function retry() {

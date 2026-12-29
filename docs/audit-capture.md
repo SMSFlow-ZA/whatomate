@@ -1,12 +1,34 @@
 # Audit capture foundation
 
-The audit extension is under development. Current source includes safe diff
-handling, additive provenance, authentication observations, qualified request
-origins and atomic role/user/membership events. Integration and initial-identity
-provisioning hooks, scoped
-investigation/export and their UI remain incomplete. Existing audit read
-permissions and response shape are unchanged at this stage; the complete feature
-must qualify resource/account/case scope before release.
+The managed audit extension includes safe diff handling, additive provenance,
+authentication observations, qualified request origins, atomic privileged
+changes, and permission-scoped investigation and export. The supported capture
+paths and their limits are described below. A recorded event describes the
+application's observation; it is not independent proof of a provider outcome,
+a tamper-proof archive, or a new retention guarantee.
+
+## Investigate and recover an export
+
+Open Settings → Audit logs. Investigation filters keep resource, action, outcome
+and actor together; date inputs use UTC and include the complete selected To
+date. More filters exposes exact event and record identifiers. Apply filters
+changes the result snapshot; editing a draft filter alone does not change it.
+Records and resource links always follow the reader's current access.
+
+Captured-context and historical-context notices explain the available evidence.
+Older records never receive an inferred identity or outcome. A Success badge
+belongs only to a recorded successful event with captured context. Previous and
+new values use neutral panels, without suggesting one value was right or wrong.
+Original actor values remain literal in the interface, including formula-like
+synthetic values; spreadsheet escaping applies to the exported CSV only.
+
+Start new CSV export creates a separate export using applied filters. Every
+prepared part reports its record count, never a percentage of an unknown total.
+If a continuation fails, the next-part action is disabled and Retry CSV part N
+reuses that failed part's original cursor, filters and row limit. It does not
+regenerate previously prepared parts. Changing viewer/filter context clears
+stale export work, and the server rechecks permission for every part and retry.
+CSV files may contain personal information: store and share them securely.
 
 ## Diffs and historical data
 
