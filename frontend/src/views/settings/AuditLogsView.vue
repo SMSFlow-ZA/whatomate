@@ -313,7 +313,7 @@ onUnmounted(() => {
             the API for other recorded actors.
           </p>
           <div class="flex items-center gap-3 flex-wrap">
-            <button type="submit" :disabled="busy" class="min-h-11">
+            <button type="submit" :disabled="busy" class="audit-primary-action min-h-11">
               Apply filters</button
             ><button
               type="button"
@@ -517,7 +517,7 @@ onUnmounted(() => {
               </select></label
             ><button
               :disabled="exporting || busy || dirty"
-              class="min-h-11"
+              class="audit-primary-action min-h-11"
               @click="download(false)"
               type="button"
             >
@@ -618,5 +618,9 @@ onUnmounted(() => {
   .audit-export-controls :deep(button) {
     width: 100%;
   }
+}
+.audit-primary-action:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--primary) 88%, var(--foreground));
+  color: var(--primary-foreground);
 }
 </style>
