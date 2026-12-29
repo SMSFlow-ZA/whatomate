@@ -3,6 +3,7 @@ import InboxAssignmentRate from './InboxAssignmentRate.vue'
 import InboxRefreshStatus from '@/components/shared/InboxRefreshStatus.vue'
 import InboxAvailabilityBadge from '@/components/shared/InboxAvailabilityBadge.vue'
 import InboxCapacityUsage from './InboxCapacityUsage.vue'
+import InboxInformation from '@/components/shared/InboxInformation.vue'
 import { useInboxLive } from '@/composables/useInboxLive'
 import { isInboxAccessFailure } from '@/lib/inboxAccess'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
@@ -114,7 +115,16 @@ onUnmounted(() => {
         <h3 class="inbox-section-heading">
           {{ t('inboxQuality.liveWorkload') }}
         </h3>
-        <p v-if="updated && !failed" class="inbox-caption mt-1">
+        <InboxRefreshStatus
+          class="mt-2"
+          :state="live.state.value"
+          :pending="live.pending.value"
+          :updated="updated"
+          :failed="failed"
+          :busy="loading"
+          @refresh="load"
+        />
+        <p v-if="updated" class="inbox-caption mt-2">
           {{
             t(
               'inboxReview.workloadSummary',
@@ -122,22 +132,16 @@ onUnmounted(() => {
               uniqueAgents,
             )
           }}
+          <span class="block mt-1">{{
+            t('inboxLive.workloadRows', { count: rows.length }, rows.length)
+          }}</span>
         </p>
       </div>
-      <InboxRefreshStatus
-        :state="live.state.value"
-        :pending="live.pending.value"
-        :updated="updated"
-        :failed="failed"
-        :busy="loading"
-        @refresh="load"
-      />
     </div>
-    <aside class="inbox-information inbox-workload-help">
-      <h4 class="font-medium">{{ t('inboxReview.workloadCountsTitle') }}</h4>
+    <InboxInformation class="inbox-workload-help">
       <p>{{ t('inboxReview.workloadHelp') }}</p>
       <p>{{ t('inboxReview.availabilityHelp') }}</p>
-    </aside>
+    </InboxInformation>
     <div v-if="failed" class="inbox-notice" role="alert">
       {{ t('inboxCapacity.loadError')
       }}<Button size="sm" variant="outline" @click="load">{{

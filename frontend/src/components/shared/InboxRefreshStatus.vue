@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import { RefreshCw } from 'lucide-vue-next'
 import InboxLiveStatus from './InboxLiveStatus.vue'
 import { Button } from '@/components/ui/button'
 import type { InboxLiveState } from '@/services/inboxLive'
@@ -18,7 +19,7 @@ const { t } = useI18n()
   <div class="inbox-refresh-status">
     <div class="inbox-refresh-status-copy">
       <InboxLiveStatus :state="state" :pending="pending" />
-      <p v-if="updated" class="inbox-caption" role="status">
+      <p v-if="updated" class="inbox-caption inbox-refresh-time">
         {{
           t(
             failed ? 'inboxReview.lastAvailableAt' : 'inboxQuality.lastUpdated',
@@ -34,6 +35,7 @@ const { t } = useI18n()
       :disabled="busy || disabled"
       @click="$emit('refresh')"
     >
+      <RefreshCw class="mr-2 size-4" aria-hidden="true" />
       {{ t('inboxQuality.refresh') }}
     </Button>
   </div>

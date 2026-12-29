@@ -6,6 +6,9 @@ import InboxFieldScope from '@/components/shared/InboxFieldScope.vue'
 import InboxIntakeMappings from '@/components/settings/InboxIntakeMappings.vue'
 import { useInboxDraftGuard } from '@/composables/useInboxDraftGuard'
 import UnsavedChangesDialog from '@/components/shared/UnsavedChangesDialog.vue'
+import InboxRefreshStatus from '@/components/shared/InboxRefreshStatus.vue'
+import InboxChangesWaiting from '@/components/shared/InboxChangesWaiting.vue'
+import { isInboxAccessFailure } from '@/lib/inboxAccess'
 import { useI18n } from 'vue-i18n'
 import { isAxiosError } from 'axios'
 import { toast } from 'vue-sonner'
@@ -19,6 +22,7 @@ import {
   Archive,
   ListFilter,
   ArrowLeft,
+  Info,
 } from 'lucide-vue-next'
 import {
   AlertDialog,
@@ -70,6 +74,10 @@ const kinds: FieldKind[] = [
   'select',
 ]
 const definitions = ref<FieldDefinition[]>([])
+const pendingConfiguration = ref(false),
+  accessDenied = ref(false),
+  reading = ref(false),
+  updatedAt = ref('')
 const enabled = ref(false),
   ready = ref(false),
   failed = ref(false),
@@ -151,22 +159,80 @@ const filtered = computed(() =>
 )
 let generation = 0,
   mutationGeneration = 0
-async function load() {
+const refreshBlocked = computed(
+  () =>
+    editing.value || busy.value || !!archive.value || mode.value === 'intake',
+)
+function clearConfiguration() {
+  generation++
+  mutationGeneration++
+  cancelDiscard()
+  definitions.value = []
+  form.value = newField()
+  choices.value = baseline.value = selected.value = saveError.value = ''
+  query.value = scope.value = ''
+  tab.value = 'active'
+  advancedKey.value = false
+  editing.value =
+    busy.value =
+    reading.value =
+    ready.value =
+    enabled.value =
+      false
+  archive.value = null
+  conflict.value = false
+  failed.value = false
+  pendingConfiguration.value = false
+  updatedAt.value = ''
+}
+async function load(background = false) {
+  if (background && reading.value) return false
   const request = ++generation,
     context = viewer.value
+  reading.value = true
   try {
     const settings = await inboxService.settings()
     if (request !== generation || context !== viewer.value) return
-    enabled.value = settings.data.data.enabled
-    const response = enabled.value
-      ? await inboxService.fieldDefinitions()
-      : null
+    const available = settings.data.data.enabled
+    const response = available ? await inboxService.fieldDefinitions() : null
     if (request !== generation || context !== viewer.value) return
-    definitions.value = response?.data.data.definitions ?? []
+    if (!available) {
+      clearConfiguration()
+      ready.value = true
+      accessDenied.value = false
+      return true
+    }
+    const next = response?.data.data.definitions ?? []
+    accessDenied.value = failed.value = false
+    // Never replace the definitions used by an open editor or confirmation.
+    // Check read authority even while edits block application of new values.
+    if (
+      editing.value ||
+      archive.value ||
+      mode.value === 'intake' ||
+      (background && busy.value)
+    ) {
+      pendingConfiguration.value =
+        JSON.stringify(next) !== JSON.stringify(definitions.value)
+      return false
+    }
+    definitions.value = next
+    enabled.value = available
     ready.value = true
-    failed.value = false
-  } catch {
-    if (request === generation && context === viewer.value) failed.value = true
+    pendingConfiguration.value = false
+    updatedAt.value = new Date().toLocaleTimeString()
+    return true
+  } catch (error) {
+    if (request === generation && context === viewer.value) {
+      if (isInboxAccessFailure(error)) {
+        clearConfiguration()
+        accessDenied.value = true
+      } else failed.value = true
+    }
+    return false
+  } finally {
+    if (request === generation && context === viewer.value)
+      reading.value = false
   }
 }
 function begin(d?: FieldDefinition) {
@@ -272,6 +338,7 @@ async function save() {
 function reloadDefinition() {
   requestDiscard(async () => {
     const id = selected.value
+    editing.value = false
     await load()
     if (failed.value) return
     const current = definitions.value.find((d) => d.id === id && !d.archived_at)
@@ -300,23 +367,29 @@ async function archiveField() {
       busy.value = false
   }
 }
-onMounted(load)
+let refreshTimer: ReturnType<typeof setInterval> | undefined
+function refreshVisible() {
+  if (document.visibilityState === 'visible') void load(true)
+}
+onMounted(() => {
+  void load()
+  refreshTimer = setInterval(refreshVisible, 30000)
+  document.addEventListener('visibilitychange', refreshVisible)
+})
+watch(refreshBlocked, (blocked) => {
+  if (!blocked && pendingConfiguration.value) void load(true)
+})
 watch(viewer, () => {
-  cancelDiscard()
-  generation++
-  mutationGeneration++
-  editing.value = false
+  clearConfiguration()
+  accessDenied.value = failed.value = false
   mode.value = 'fields'
-  archive.value = null
-  definitions.value = []
-  form.value = newField()
-  ready.value = false
-  busy.value = false
   void load()
 })
 onUnmounted(() => {
   generation++
   mutationGeneration++
+  clearInterval(refreshTimer)
+  document.removeEventListener('visibilitychange', refreshVisible)
 })
 </script>
 <template>
@@ -351,14 +424,29 @@ onUnmounted(() => {
     >
     <div class="inbox-page-scroll">
       <div class="inbox-container">
-        <div v-if="failed" role="alert" class="inbox-notice">
+        <InboxRefreshStatus
+          class="mb-4"
+          :state="accessDenied ? 'denied' : 'polling'"
+          :updated="updatedAt"
+          :failed="failed"
+          :busy="reading"
+          @refresh="load(true)"
+        />
+        <InboxChangesWaiting
+          v-if="pendingConfiguration && refreshBlocked"
+          class="mb-4"
+        />
+        <p v-if="accessDenied" role="alert" class="inbox-notice">
+          {{ t('inboxLive.configurationAccessChanged') }}
+        </p>
+        <div v-if="failed && !accessDenied" role="alert" class="inbox-notice">
           {{ t('inboxFields.loadError')
-          }}<Button size="sm" variant="outline" @click="load">{{
+          }}<Button size="sm" variant="outline" @click="load(true)">{{
             t('common.retry')
           }}</Button>
         </div>
-        <p v-else-if="ready && !enabled">{{ t('inboxFields.enableFirst') }}</p>
-        <template v-else-if="ready">
+        <p v-if="ready && !enabled">{{ t('inboxFields.enableFirst') }}</p>
+        <template v-else-if="ready && !accessDenied">
           <InboxTabs
             v-if="canManageIntake"
             :model-value="mode"
@@ -527,7 +615,7 @@ onUnmounted(() => {
               >
               <form
                 id="inbox-field-editor"
-                class="inbox-form"
+                class="inbox-form inbox-panel p-4 sm:p-5"
                 :aria-busy="busy"
                 @submit.prevent="save"
               >
@@ -658,7 +746,10 @@ onUnmounted(() => {
                         v-model="choices"
                         :aria-label="t('inboxFields.choices')"
                         :aria-invalid="!!choiceError"
-                        aria-describedby="inbox-choice-help inbox-choice-error"
+                        :aria-describedby="
+                          'inbox-choice-help inbox-choice-lock' +
+                          (choiceError ? ' inbox-choice-error' : '')
+                        "
                         rows="5"
                         required
                         :disabled="!!selected"
@@ -667,7 +758,12 @@ onUnmounted(() => {
                     <p id="inbox-choice-help" class="inbox-caption">
                       {{ t('inboxReview.choiceHelp') }}
                     </p>
-                    <p class="inbox-warning" role="note">
+                    <p
+                      id="inbox-choice-lock"
+                      class="inbox-warning flex items-start gap-2"
+                      role="note"
+                    >
+                      <Info class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                       {{ t('inboxReview.choicesLocked') }}
                     </p>
                     <p
@@ -738,7 +834,11 @@ onUnmounted(() => {
             >
           </template>
         </template>
-        <p v-else role="status" class="inbox-caption">
+        <p
+          v-else-if="!accessDenied && !failed"
+          role="status"
+          class="inbox-caption"
+        >
           {{ t('common.loading') }}
         </p>
       </div>

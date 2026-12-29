@@ -49,7 +49,9 @@ test('qualifies queues, routing previews, required resolution, workload presets 
   const fields: string[] = [],
     workflows: string[] = []
   let team = '',
-    preset = ''
+    preset = '',
+    secondAccount = ''
+  const workloadContacts: string[] = []
   try {
     expect(
       (
@@ -302,6 +304,41 @@ test('qualifies queues, routing previews, required resolution, workload presets 
         name: 'Case limit for ' + profile.full_name,
       }),
     ).toHaveValue('4')
+    // Reproduce the scope explanation with genuine synthetic rows: one agent
+    // appears twice, and a different owner without a team has four active cases.
+    const additional = await api.createWhatsAppAccount({
+      name: 'Synthetic investigation account',
+      phone_id: scope.phone().replace(/\D/g, ''),
+      business_id: '100000000064',
+      access_token: 'synthetic-never-send',
+    })
+    secondAccount = additional.id
+    const directory = (await (await api.get('/api/users')).json()).data.users
+    const owner = directory.find(
+      (user: { email: string }) => user.email === 'admin@admin.com',
+    )
+    expect(owner).toBeTruthy()
+    for (let i = 0; i < 4; i++) {
+      const extra = await api.createContact(
+        scope.phone(),
+        'Synthetic workload enquiry ' + (i + 1),
+      )
+      workloadContacts.push(extra.id)
+      const conversation =
+        '/api/inbox/accounts/' + secondAccount + '/contacts/' + extra.id
+      const opened = (
+        await (await api.put(conversation, { status: 'open' })).json()
+      ).data.case
+      expect(
+        (
+          await api.post(conversation + '/assignment', {
+            case_id: opened.id,
+            version: opened.version,
+            assignee_id: owner.id,
+          })
+        ).ok(),
+      ).toBe(true)
+    }
     await page.goto('/analytics/agents')
     await page.getByRole('tab', { name: 'Live inbox', exact: true }).click()
     await page.getByRole('tab', { name: 'Agent workload', exact: true }).click()
@@ -328,11 +365,70 @@ test('qualifies queues, routing previews, required resolution, workload presets 
         max_active: 4,
       }),
     )
-    if (process.env.INBOX_CAPTURE)
-      await page.screenshot({
-        path: testInfo.outputPath('quality-workload-desktop.png'),
-        fullPage: true,
-      })
+    const allWorkload = (await (await api.get('/api/inbox/workload')).json())
+      .data
+    expect(allWorkload.unique_agents).toBe(2)
+    expect(allWorkload.agents).toHaveLength(3)
+    expect(allWorkload.agents).toContainEqual(
+      expect.objectContaining({
+        agent_id: profile.id,
+        account_id: additional.id,
+        active: 0,
+        max_active: 0,
+      }),
+    )
+    expect(allWorkload.agents).toContainEqual(
+      expect.objectContaining({
+        agent_id: owner.id,
+        account_id: additional.id,
+        active: 4,
+        max_active: 0,
+      }),
+    )
+    for (const theme of ['light', 'dark']) {
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({
+          width,
+          height: width === 390 ? 950 : 1050,
+        })
+        await page.evaluate((value) => {
+          document.documentElement.classList.toggle('dark', value === 'dark')
+          document.documentElement.classList.toggle('light', value === 'light')
+        }, theme)
+        await page.locator('.inbox-workload').scrollIntoViewIfNeeded()
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBeLessThanOrEqual(width)
+        const measured = await inboxContrast(page, true)
+        expect(measured.filter((entry) => entry.ratio < entry.minimum)).toEqual(
+          [],
+        )
+        await testInfo.attach('workload-contrast-' + theme + '-' + width, {
+          body: JSON.stringify(measured),
+          contentType: 'application/json',
+        })
+        if (process.env.INBOX_CAPTURE)
+          await page.screenshot({
+            path: testInfo.outputPath(
+              'quality-workload-' + theme + '-' + width + '.png',
+            ),
+            animations: 'disabled',
+          })
+        if (process.env.INBOX_CAPTURE && width === 390) {
+          await page
+            .locator('.inbox-workload-row')
+            .last()
+            .scrollIntoViewIfNeeded()
+          await page.screenshot({
+            path: testInfo.outputPath(
+              'quality-workload-tail-' + theme + '-390.png',
+            ),
+            animations: 'disabled',
+          })
+        }
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 1050 })
     await page
       .getByRole('tab', { name: 'Completed response targets', exact: true })
       .click()
@@ -359,6 +455,8 @@ test('qualifies queues, routing previews, required resolution, workload presets 
       (await (await api.get('/api/inbox/automation')).json()).data,
     ).toEqual(sendsBefore)
   } finally {
+    for (const id of workloadContacts) await api.del('/api/contacts/' + id)
+    if (secondAccount) await api.del('/api/accounts/' + secondAccount)
     for (const id of workflows)
       await api.del('/api/inbox/workflow-definitions/' + id)
     for (const id of fields)

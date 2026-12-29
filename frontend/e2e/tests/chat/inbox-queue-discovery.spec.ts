@@ -536,7 +536,10 @@ test('qualifies queue discovery through normal HTTP while preserving legacy queu
     )
     await page.getByRole('button', { name: 'Previous', exact: true }).click()
     await expect(
-      page.getByText('Your current page is preserved.', { exact: false }),
+      page.getByText(
+        'Matching work changed. Your current page is preserved; refresh from the first page to see the latest results.',
+        { exact: true },
+      ),
     ).toBeVisible()
     await expect(page.getByText('Page 2', { exact: true })).toBeVisible()
     await expect(page.locator('.inbox-queue-row')).toHaveCount(5)

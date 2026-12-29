@@ -19,6 +19,21 @@
   flex-wrap: wrap;
   gap: 0.5rem 1rem;
 }
+.inbox-refresh-time {
+  border-inline-start: 1px solid hsl(var(--border));
+  padding-inline-start: 1rem;
+}
+.inbox-live-pending {
+  border-inline-start: 1px solid hsl(var(--border));
+  padding-inline-start: 0.5rem;
+}
+.inbox-changes-waiting p + p {
+  margin-top: 0.25rem;
+}
+.inbox-workload > .inbox-subsection > div {
+  width: 100%;
+  min-width: 0;
+}
 .inbox-information,
 .inbox-warning {
   padding: 0.875rem 1rem;
@@ -77,7 +92,7 @@
   margin-top: 0.375rem;
   overflow: hidden;
   border-radius: 0.25rem;
-  background: hsl(var(--primary) / 0.12);
+  background: hsl(var(--muted));
 }
 .inbox-capacity-meter > span {
   display: block;
@@ -212,6 +227,10 @@
   .inbox-refresh-status-copy {
     display: grid;
     gap: 0.25rem;
+  }
+  .inbox-refresh-time {
+    border-inline-start: 0;
+    padding-inline-start: 0;
   }
   .inbox-workload-help {
     margin-inline: 0.875rem;

@@ -1341,7 +1341,7 @@ async function applyBulk() {
               : undefined
           "
         />
-        <span v-if="updatedAt" class="sr-only" role="status">{{
+        <span v-if="updatedAt" class="sr-only">{{
           t('inboxQuality.lastUpdated', { time: updatedAt })
         }}</span>
       </div>

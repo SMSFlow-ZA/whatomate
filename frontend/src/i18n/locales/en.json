@@ -59,6 +59,10 @@
     "typedFilterHelp": "All requires every condition; Any requires at least one. Account, team and permission restrictions always apply."
   },
   "inboxLive": {
+    "workloadRows": "No team/inbox rows shown on this page | {count} team/inbox row shown on this page | {count} team/inbox rows shown on this page",
+    "fieldAccessChanged": "Access changed. The loaded fields and affected drafts have been cleared. Refresh after access is restored.",
+    "protectedEdit": "Your current edits are protected. Finish or cancel your edit before refreshing.",
+    "configurationAccessChanged": "Your settings access changed. The loaded configuration and unsaved edits have been cleared. Restore access, then refresh to continue.",
     "fieldRefreshError": "We could not refresh these fields. Your current values are kept.",
     "finishFieldEdit": "Save or cancel your edits to apply waiting updates.",
     "live": "Live updates",
@@ -66,7 +70,7 @@
     "polling": "Automatic refresh",
     "denied": "Access changed",
     "pending": "Changes waiting",
-    "help": "Updates use your current access. Edits and selections are preserved. You can still refresh manually."
+    "help": "Connection status is separate from the last successful refresh. Updates use your current access; confirmed access loss clears affected information."
   },
   "inboxPolicy": {
     "title": "Conditional policies",
@@ -3379,7 +3383,7 @@
     "choiceCount": "Enter between 1 and 100 choices.",
     "choiceLength": "Choice on line {line} exceeds 100 characters.",
     "choiceDuplicate": "Choice on line {line} duplicates an earlier choice.",
-    "choiceHelp": "Enter one choice per line: 1–100 unique choices, at most 100 characters each. Matching is case-sensitive.",
+    "choiceHelp": "Enter 1–100 unique choices, one per line, with a maximum of 100 characters each. Matching is case-sensitive.",
     "snooze": {
       "later": "In two hours",
       "tomorrow": "Tomorrow at 09:00",
@@ -4162,7 +4166,7 @@
     "cancelHelp": "Cancel discards date edits only. Other filters stay as selected.",
     "savedCriteriaHelp": "Saved views retain your search criteria, not a fixed list of enquiries.",
     "viewNamePlaceholder": "For example, Morning follow-ups",
-    "refreshHelp": "Your current page is preserved. Refresh from the first page to see the latest results.",
+    "refreshHelp": "Matching work changed. Your current page is preserved; refresh from the first page to see the latest results.",
     "refreshFailedHelp": "The current search has not completed. Retry to confirm the latest results.",
     "anyStart": "any start date",
     "anyEnd": "any end date"

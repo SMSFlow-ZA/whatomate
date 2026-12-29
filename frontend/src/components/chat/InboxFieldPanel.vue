@@ -2,6 +2,7 @@
 import '@/assets/inbox.css'
 import { computed, nextTick, ref, watch, onMounted, onUnmounted } from 'vue'
 import InboxLiveStatus from '@/components/shared/InboxLiveStatus.vue'
+import InboxChangesWaiting from '@/components/shared/InboxChangesWaiting.vue'
 import { useInboxLive } from '@/composables/useInboxLive'
 import { isInboxAccessFailure } from '@/lib/inboxAccess'
 import { useI18n } from 'vue-i18n'
@@ -30,6 +31,8 @@ const subjectId = ref('')
 const busy = ref('')
 const ready = ref(false)
 const failed = ref(false)
+const staged = ref(false),
+  accessChanged = ref(false)
 const errors = ref<Record<string, string>>({})
 const dirty = computed(() =>
   Object.keys(values.value).some(
@@ -72,8 +75,19 @@ async function load(background = false) {
     if (
       background &&
       (dirty.value || busy.value || authored !== JSON.stringify(values.value))
-    )
+    ) {
+      const nextValues = Object.fromEntries(
+        reply.data.data.values.map((entry) => [
+          entry.definition_id,
+          entry.value,
+        ]),
+      )
+      staged.value =
+        JSON.stringify(rules.data.data.definitions) !==
+          JSON.stringify(definitions.value) ||
+        JSON.stringify(nextValues) !== JSON.stringify(stored.value)
       return false
+    }
     if (account && props.caseId !== reply.data.data.subject_id)
       throw new Error('Case context changed')
     definitions.value = rules.data.data.definitions
@@ -83,6 +97,7 @@ async function load(background = false) {
     )
     values.value = { ...stored.value }
     ready.value = true
+    staged.value = accessChanged.value = false
   } catch (error) {
     if (sequence === request) {
       if (isInboxAccessFailure(error)) clearPrivateFields()
@@ -156,6 +171,9 @@ function clearPrivateFields() {
   values.value = {}
   stored.value = {}
   subjectId.value = ''
+  errors.value = {}
+  staged.value = false
+  accessChanged.value = true
   ready.value = false
   failed.value = true
   busy.value = ''
@@ -182,14 +200,15 @@ function retryLoad() {
 }
 let livePoll: ReturnType<typeof setInterval> | undefined
 function pollVisible() {
-  if (
-    document.visibilityState === 'visible' &&
-    !busy.value &&
-    !dirty.value &&
-    !discardOpen.value
-  )
-    live.requestRefresh()
+  if (document.visibilityState !== 'visible' || busy.value) return
+  // Keep checking read authority even when a draft holds ordinary live hints.
+  // load(true) stages changed values instead of replacing the authored draft.
+  if (dirty.value || discardOpen.value) void load(true)
+  else live.requestRefresh()
 }
+watch(dirty, (value) => {
+  if (!value && staged.value) live.requestRefresh()
+})
 onMounted(() => {
   livePoll = setInterval(pollVisible, 30000)
   document.addEventListener('visibilitychange', pollVisible)
@@ -218,13 +237,25 @@ defineExpose({ requestLeave: requestDiscard, hasDraft: () => dirty.value })
         }}
       </h3>
       <InboxLiveStatus
-        :state="live.state.value"
-        :pending="live.pending.value"
+        :state="accessChanged ? 'denied' : live.state.value"
+        :pending="(live.pending.value || staged) && !(dirty && ready)"
         compact
       />
     </div>
+    <InboxChangesWaiting
+      v-if="(live.pending.value || staged) && dirty && ready"
+      class="my-3"
+    />
     <div v-if="failed" role="alert">
-      {{ t(ready ? 'inboxLive.fieldRefreshError' : 'inboxFields.loadError') }}
+      {{
+        t(
+          accessChanged
+            ? 'inboxLive.fieldAccessChanged'
+            : ready
+              ? 'inboxLive.fieldRefreshError'
+              : 'inboxFields.loadError',
+        )
+      }}
       <p v-if="ready && dirty" class="inbox-caption">
         {{ t('inboxLive.finishFieldEdit') }}
       </p>

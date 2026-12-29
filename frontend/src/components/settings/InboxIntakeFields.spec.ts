@@ -90,6 +90,87 @@ afterEach(() => {
   app?.unmount()
   app = undefined
   root?.remove()
+  vi.useRealTimers()
+})
+
+it('stages changed configuration without replacing an active draft, then refreshes after cancel', async () => {
+  const state = mount()
+  await settle()
+  state.begin(field)
+  state.form.label = 'My unsaved label'
+  const updated = state.updatedAt
+  mocks.fields.mockResolvedValue(
+    envelope([{ ...field, label: 'Changed in another session', revision: 5 }]),
+  )
+  await state.load(true)
+  await settle()
+  expect(state.form.label).toBe('My unsaved label')
+  expect(state.definitions[0].revision).toBe(4)
+  expect(state.updatedAt).toBe(updated)
+  expect(state.pendingConfiguration).toBe(true)
+  expect(root.textContent).toContain('inboxLive.protectedEdit')
+  expect(mocks.update).not.toHaveBeenCalled()
+  expect(mocks.create).not.toHaveBeenCalled()
+  state.editing = false
+  await settle()
+  expect(state.definitions[0].revision).toBe(5)
+  expect(state.pendingConfiguration).toBe(false)
+})
+
+it('keeps editing visible on transient refresh failure and clears private drafts on confirmed denial', async () => {
+  const state = mount()
+  await settle()
+  state.begin({ ...field, kind: 'select', options: ['New', 'Complete'] })
+  state.form.label = 'Protected local draft'
+  const at = state.updatedAt
+  mocks.fields.mockRejectedValue(new Error('Temporary service failure'))
+  await state.load(true)
+  await settle()
+  expect(state.form.label).toBe('Protected local draft')
+  expect(root.querySelector('form#inbox-field-editor')).toBeTruthy()
+  expect(state.updatedAt).toBe(at)
+  expect(state.accessDenied).toBe(false)
+  mocks.fields.mockRejectedValue({ response: { status: 403 } })
+  await state.load(true)
+  await settle()
+  expect(state.form.label).toBe('')
+  expect(state.choices).toBe('')
+  expect(state.definitions).toEqual([])
+  expect(state.selected).toBe('')
+  expect(state.editing).toBe(false)
+  expect(state.updatedAt).toBe('')
+  expect(root.textContent).not.toContain('Protected local draft')
+  expect(root.textContent).toContain('inboxLive.configurationAccessChanged')
+  expect(root.textContent).not.toContain('common.loading')
+  mocks.fields.mockResolvedValue(envelope([field]))
+  await state.load(true)
+  await settle()
+  expect(state.accessDenied).toBe(false)
+  expect(state.ready).toBe(true)
+  expect(state.form.label).toBe('')
+})
+
+it('polls safely while editing without a write and ignores late responses after access clearing', async () => {
+  vi.useFakeTimers()
+  const state = mount()
+  await settle()
+  state.begin(field)
+  state.form.label = 'Do not submit'
+  mocks.fields.mockResolvedValue(envelope([{ ...field, revision: 7 }]))
+  await vi.advanceTimersByTimeAsync(30000)
+  await settle()
+  expect(state.pendingConfiguration).toBe(true)
+  expect(state.form.label).toBe('Do not submit')
+  expect(mocks.update).not.toHaveBeenCalled()
+  const old = deferred()
+  mocks.fields.mockReturnValueOnce(old.promise)
+  const read = state.load(true)
+  await settle()
+  state.clearConfiguration()
+  old.resolve(envelope([{ ...field, label: 'Stale private result' }]))
+  await read
+  expect(state.definitions).toEqual([])
+  expect(state.form.label).toBe('')
 })
 
 it('preserves legacy optional/always semantics and authors typed conditions through the shared builder', async () => {

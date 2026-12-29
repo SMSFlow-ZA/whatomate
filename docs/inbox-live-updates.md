@@ -12,6 +12,11 @@ surface is using its independent polling/manual-refresh path. **Changes waiting*
 means a refresh is held until an edit, review or selection is safe to preserve.
 **Access changed** means the scope must be read again with current permissions.
 
+The connection label stays separate from **Changes waiting** and the last
+successful refresh. A timestamp does not change merely because the connection
+reconnected or a request failed. A queued refresh says what to do next; it never
+means an unsaved edit has already been saved.
+
 Updates never send a reply or execute a workflow. Existing rules, automatic
 replies, channel dispatch and integration controls are unchanged.
 
@@ -22,6 +27,15 @@ replies, channel dispatch and integration controls are unchanged.
 - Bulk selections, review dialogs and authored fields hold background refreshes.
   A form opened while a request is running is checked again before applying its
   response. Unsaved field values remain intact.
+- Custom field configuration refreshes every 30 seconds while visible and when
+  returning to the page. An open editor, intake form or archive confirmation
+  stages changed definitions. Finish or cancel the task to retrieve the current
+  configuration. The server still checks the definition revision on Save.
+- Field editors continue checking read access through the scoped read APIs while
+  an ordinary refresh is deferred, including when live transport is unavailable.
+  Transient failures keep the editor visible. Confirmed access loss clears its
+  loaded configuration, values and private drafts; restoring access starts a new
+  authorised read without reviving the discarded draft.
 - A failed background field read keeps the loaded form and its current values
   visible. Retry stages the read while edits are active; Save or Cancel explicitly
   finishes those edits before waiting values can apply.
@@ -44,6 +58,10 @@ replies, channel dispatch and integration controls are unchanged.
 
 Aggregate capacity includes an agent's work across their teams on the selected
 account. A capacity refresh grants no access to those individual conversations.
+The unique-agent count is not a sum of team rows. An unlimited case limit has
+no percentage meter; a finite limit with zero active cases has an empty track.
+Response alerts retain their recorded threshold independently of the current
+target state. Acknowledging a notice does not resolve a case or send a reply.
 
 ## Protocol and recovery
 
