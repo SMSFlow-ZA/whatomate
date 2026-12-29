@@ -378,6 +378,14 @@ test('retries the failed CSV continuation without restarting or duplicating prio
           document.documentElement.classList.toggle('dark', theme === 'dark')
           document.documentElement.classList.toggle('light', theme === 'light')
         }, theme)
+        await page.evaluate(async () => {
+          await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+          for (const animation of document.getAnimations()) {
+            if (Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))) {
+              try { animation.finish() } catch { /* Non-document timelines do not affect this capture. */ }
+            }
+          }
+        })
         await page
           .getByRole('heading', {
             name: 'Export readable records',
