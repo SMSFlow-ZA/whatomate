@@ -84,6 +84,7 @@ test('configures disabled guided intake with clear consent, validation and recov
   await sql.connect()
   const api = new ApiHelper(request)
   await api.loginAsAdmin()
+  const workflowBefore = (await (await api.get('/api/inbox/workflows')).json()).data.enabled
   expect((await api.put('/api/inbox/workflows', { enabled: true })).ok()).toBe(
     true,
   )
@@ -243,6 +244,9 @@ test('configures disabled guided intake with clear consent, validation and recov
       ).rows[0].n,
     ).toBe(0)
   } finally {
+    await sql.query('DELETE FROM inbox_intake_mappings WHERE organization_id=$1 AND fields @> $2::jsonb', [profile.organization_id, JSON.stringify([{ definition_id: field.id }])])
+    expect((await api.put('/api/inbox/fields/' + field.id, { archive: true })).ok()).toBe(true)
+    await api.put('/api/inbox/workflows', { enabled: workflowBefore })
     await sql.end()
   }
 })
@@ -257,6 +261,8 @@ test('reviews conditional requirements and handoff outcomes, resolving atomicall
   const api = new ApiHelper(request),
     scope = createTestScope('intake-review')
   await api.loginAsAdmin()
+  const workflowBefore = (await (await api.get('/api/inbox/workflows')).json()).data.enabled
+  expect((await api.put('/api/inbox/workflows', { enabled: true })).ok()).toBe(true)
   const profile = (await (await api.get('/api/me')).json()).data
   const account = await api.createWhatsAppAccount({
     name: scope.name('review'),
@@ -270,6 +276,7 @@ test('reviews conditional requirements and handoff outcomes, resolving atomicall
   )
   const thread = '/api/inbox/accounts/' + account.id + '/contacts/' + contact.id
   const fields: any[] = []
+  const bindingId = randomUUID()
   const definitions = [
     {
       scope: 'case',
@@ -360,7 +367,7 @@ test('reviews conditional requirements and handoff outcomes, resolving atomicall
       `INSERT INTO inbox_intake_bindings(id,organization_id,account_id,contact_id,session_id,flow_id,flow_digest,node_id,mapping_id,mapping_revision,snapshots,state,issued_at,expires_at,case_id,outcomes,created_at,updated_at)
       VALUES($1,$2,$3,$4,$5,$6,'synthetic-review-fixture','review',$7,1,'[]','applied_with_warnings',NOW(),NOW()+INTERVAL '24 hours',$8,$9,NOW(),NOW())`,
       [
-        randomUUID(),
+        bindingId,
         profile.organization_id,
         account.id,
         contact.id,
@@ -505,6 +512,11 @@ test('reviews conditional requirements and handoff outcomes, resolving atomicall
       ).rows[0].inbox_automation_sends_enabled,
     ).toBe(false)
   } finally {
+    await sql.query('DELETE FROM inbox_intake_bindings WHERE id=$1 AND organization_id=$2', [bindingId, profile.organization_id])
+    for (const field of fields) expect((await api.put('/api/inbox/fields/' + field.id, { archive: true })).ok()).toBe(true)
+    await api.del('/api/contacts/' + contact.id)
+    await api.del('/api/accounts/' + account.id)
+    await api.put('/api/inbox/workflows', { enabled: workflowBefore })
     await sql.end()
   }
 })
