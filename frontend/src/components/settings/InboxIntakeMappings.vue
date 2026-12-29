@@ -264,6 +264,16 @@ function answerProblem(index: number) {
     return t('inboxIntake.answerFieldDuplicate')
   return ''
 }
+function touchAnswer(event: FocusEvent, index: number) {
+  // Moving between an answer name, destination and required flag is still
+  // editing one row. Do not announce an unfinished row as an error mid-entry.
+  if (
+    event.relatedTarget instanceof Node &&
+    (event.currentTarget as HTMLElement).contains(event.relatedTarget)
+  )
+    return
+  touchedAnswers.value.add(index)
+}
 async function addAnswer() {
   if (busy.value || loading.value || form.value.fields.length >= 20) return
   form.value.fields.push({ input: '', definition_id: '', required: false })
@@ -564,7 +574,7 @@ onUnmounted(() => {
               v-for="(field, index) in form.fields"
               :key="index"
               class="intake-answer-row"
-              @focusout="touchedAnswers.add(index)"
+              @focusout="touchAnswer($event, index)"
             >
               <div class="inbox-grid">
                 <label class="inbox-label"

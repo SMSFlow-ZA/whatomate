@@ -57,8 +57,21 @@ async function capture(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width)
       if (width === 390) {
-        const sizes = await page.locator('.inbox-intake button:visible, .inbox-resolution-dialog button:visible').evaluateAll((buttons) => buttons.map((button) => ({ label: button.textContent?.trim() || button.getAttribute('aria-label'), width: button.getBoundingClientRect().width, height: button.getBoundingClientRect().height })))
-        expect(sizes.filter((button) => button.width < 43.9 || button.height < 43.9)).toEqual([])
+        const sizes = await page
+          .locator(
+            '.inbox-intake button:visible, .inbox-resolution-dialog button:visible',
+          )
+          .evaluateAll((buttons) =>
+            buttons.map((button) => ({
+              label:
+                button.textContent?.trim() || button.getAttribute('aria-label'),
+              width: button.getBoundingClientRect().width,
+              height: button.getBoundingClientRect().height,
+            })),
+          )
+        expect(
+          sizes.filter((button) => button.width < 43.9 || button.height < 43.9),
+        ).toEqual([])
       }
       const contrast = await inboxContrast(page, true)
       expect(contrast.filter((item) => item.ratio < item.minimum)).toEqual([])
@@ -84,7 +97,8 @@ test('configures disabled guided intake with clear consent, validation and recov
   await sql.connect()
   const api = new ApiHelper(request)
   await api.loginAsAdmin()
-  const workflowBefore = (await (await api.get('/api/inbox/workflows')).json()).data.enabled
+  const workflowBefore = (await (await api.get('/api/inbox/workflows')).json())
+    .data.enabled
   expect((await api.put('/api/inbox/workflows', { enabled: true })).ok()).toBe(
     true,
   )
@@ -143,6 +157,8 @@ test('configures disabled guided intake with clear consent, validation and recov
         exact: true,
       })
       .selectOption(field.id)
+    await expect(page.locator('#intake-answer-error-0')).toHaveCount(0)
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Tab')
     await expect(page.locator('#intake-answer-error-0')).toContainText(
       'flow_token is reserved',
     )
@@ -168,6 +184,18 @@ test('configures disabled guided intake with clear consent, validation and recov
       'intake-editor-populated',
       '#intake-answers-heading',
     )
+    await capture(
+      page,
+      info,
+      'intake-editor-actions',
+      '.intake-form .inbox-form-footer',
+    )
+    await expect(
+      page.getByRole('button', { name: 'Save', exact: true }),
+    ).toBeInViewport()
+    await expect(
+      page.getByRole('button', { name: 'Cancel', exact: true }),
+    ).toBeInViewport()
     await page.route(
       '**/api/inbox/intake-mappings',
       (route) =>
@@ -244,8 +272,13 @@ test('configures disabled guided intake with clear consent, validation and recov
       ).rows[0].n,
     ).toBe(0)
   } finally {
-    await sql.query('DELETE FROM inbox_intake_mappings WHERE organization_id=$1 AND fields @> $2::jsonb', [profile.organization_id, JSON.stringify([{ definition_id: field.id }])])
-    expect((await api.put('/api/inbox/fields/' + field.id, { archive: true })).ok()).toBe(true)
+    await sql.query(
+      'DELETE FROM inbox_intake_mappings WHERE organization_id=$1 AND fields @> $2::jsonb',
+      [profile.organization_id, JSON.stringify([{ definition_id: field.id }])],
+    )
+    expect(
+      (await api.put('/api/inbox/fields/' + field.id, { archive: true })).ok(),
+    ).toBe(true)
     await api.put('/api/inbox/workflows', { enabled: workflowBefore })
     await sql.end()
   }
@@ -261,8 +294,11 @@ test('reviews conditional requirements and handoff outcomes, resolving atomicall
   const api = new ApiHelper(request),
     scope = createTestScope('intake-review')
   await api.loginAsAdmin()
-  const workflowBefore = (await (await api.get('/api/inbox/workflows')).json()).data.enabled
-  expect((await api.put('/api/inbox/workflows', { enabled: true })).ok()).toBe(true)
+  const workflowBefore = (await (await api.get('/api/inbox/workflows')).json())
+    .data.enabled
+  expect((await api.put('/api/inbox/workflows', { enabled: true })).ok()).toBe(
+    true,
+  )
   const profile = (await (await api.get('/api/me')).json()).data
   const account = await api.createWhatsAppAccount({
     name: scope.name('review'),
@@ -512,8 +548,16 @@ test('reviews conditional requirements and handoff outcomes, resolving atomicall
       ).rows[0].inbox_automation_sends_enabled,
     ).toBe(false)
   } finally {
-    await sql.query('DELETE FROM inbox_intake_bindings WHERE id=$1 AND organization_id=$2', [bindingId, profile.organization_id])
-    for (const field of fields) expect((await api.put('/api/inbox/fields/' + field.id, { archive: true })).ok()).toBe(true)
+    await sql.query(
+      'DELETE FROM inbox_intake_bindings WHERE id=$1 AND organization_id=$2',
+      [bindingId, profile.organization_id],
+    )
+    for (const field of fields)
+      expect(
+        (
+          await api.put('/api/inbox/fields/' + field.id, { archive: true })
+        ).ok(),
+      ).toBe(true)
     await api.del('/api/contacts/' + contact.id)
     await api.del('/api/accounts/' + account.id)
     await api.put('/api/inbox/workflows', { enabled: workflowBefore })

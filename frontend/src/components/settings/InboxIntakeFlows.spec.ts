@@ -419,6 +419,31 @@ it('keeps a failed save editable and retries only after an explicit save', async
   expect(state.editing).toBe(false)
 })
 
+it('keeps incomplete answer guidance neutral while focus moves inside the row', async () => {
+  const state = mount(InboxIntakeMappings)
+  await settle()
+  state.begin()
+  await settle()
+  await state.addAnswer()
+  const input = root.querySelector('#intake-answer-0')!
+  const destination = root.querySelector('.intake-answer-row select')!
+  input.dispatchEvent(
+    new FocusEvent('focusout', { bubbles: true, relatedTarget: destination }),
+  )
+  await settle()
+  expect(root.querySelector('#intake-answer-error-0')).toBeNull()
+  destination.dispatchEvent(
+    new FocusEvent('focusout', {
+      bubbles: true,
+      relatedTarget: root.querySelector('#intake-add-answer'),
+    }),
+  )
+  await settle()
+  expect(root.querySelector('#intake-answer-error-0')?.textContent).toContain(
+    'inboxIntake.answerNameInvalid',
+  )
+})
+
 it('shows failed editor lookups, preserves the draft and blocks saving until recovery', async () => {
   const state = mount(InboxIntakeMappings)
   await settle()
