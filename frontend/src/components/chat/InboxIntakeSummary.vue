@@ -2,6 +2,7 @@
 import { onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
+import InboxFieldScope from '@/components/shared/InboxFieldScope.vue'
 import { useInboxViewerContext } from '@/composables/useInboxViewerContext'
 import { inboxIntake, type IntakeSummary } from '@/services/inboxIntake'
 const props = defineProps<{
@@ -87,10 +88,15 @@ onUnmounted(() => generation++)
           <li
             v-for="outcome in row.outcomes"
             :key="outcome.definition_id"
-            class="break-words"
+            class="min-w-0 rounded-md bg-muted/40 p-3"
           >
-            <span class="font-medium">{{ outcome.label }}</span> ·
-            {{ label(outcome.status) }}
+            <div class="flex min-w-0 flex-wrap items-center gap-2">
+              <span class="min-w-0 break-words font-medium">{{
+                outcome.label
+              }}</span>
+              <InboxFieldScope :scope="outcome.scope" />
+            </div>
+            <p class="inbox-caption mt-1">{{ label(outcome.status) }}</p>
           </li>
         </ul>
         <p v-if="row.contact_fields_hidden" class="inbox-caption">

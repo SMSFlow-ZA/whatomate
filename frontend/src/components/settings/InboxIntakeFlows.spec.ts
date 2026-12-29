@@ -320,3 +320,133 @@ it('rejects mismatched case summaries and retries only the selected case', async
     ),
   ).toBe(true)
 })
+
+it('separates setup guidance from activation and keeps an empty mapping neutral', async () => {
+  mocks.list.mockResolvedValue(list([]))
+  const state = mount(InboxIntakeMappings)
+  await settle()
+  expect(root.querySelector('[role="note"]')?.textContent).toContain(
+    'inboxIntake.disabledNotice',
+  )
+  expect(root.textContent).toContain('inboxIntake.emptyMappingsHelp')
+  state.begin()
+  await settle()
+  expect(
+    [...root.querySelectorAll('.intake-card h3')].map((h) => h.textContent),
+  ).toEqual([
+    'inboxIntake.mappingDetails',
+    'inboxIntake.consentConfiguration',
+    'inboxIntake.mapAnswers',
+  ])
+  expect(root.querySelector('.intake-mapping-status')?.textContent).toContain(
+    'inboxIntake.mappingRequired',
+  )
+  expect(root.querySelectorAll('[role="alert"]')).toHaveLength(0)
+  expect(
+    root.querySelector('button[type="submit"]')?.hasAttribute('disabled'),
+  ).toBe(true)
+  expect(root.textContent).toContain('inboxIntake.createdDisabled')
+  expect(mocks.create).not.toHaveBeenCalled()
+})
+
+it('provides keyboard focus after adding or removing an answer and enforces the mapping limit', async () => {
+  const state = mount(InboxIntakeMappings)
+  await settle()
+  state.begin()
+  await settle()
+  await state.addAnswer()
+  expect(document.activeElement?.id).toBe('intake-answer-0')
+  await state.addAnswer()
+  await state.removeAnswer(1)
+  expect(document.activeElement?.id).toBe('intake-answer-0')
+  await state.removeAnswer(0)
+  expect(document.activeElement?.id).toBe('intake-add-answer')
+  for (let i = 0; i < 21; i++) await state.addAnswer()
+  expect(state.form.fields).toHaveLength(20)
+  expect(
+    root.querySelector('#intake-add-answer')?.hasAttribute('disabled'),
+  ).toBe(true)
+  expect(root.textContent).toContain('inboxIntake.mappingLimit')
+})
+
+it('explains naming, duplicates and unavailable destinations without a premature empty-form error', async () => {
+  const state = mount(InboxIntakeMappings)
+  await settle()
+  state.begin(mapping)
+  await settle()
+  state.form.fields[0].input = 'flow_token'
+  expect(state.answerProblem(0)).toBe('inboxIntake.answerNameInvalid')
+  expect(root.querySelector('#intake-answer-error-0')).toBeNull()
+  root
+    .querySelector('#intake-answer-0')!
+    .dispatchEvent(new Event('focusout', { bubbles: true }))
+  await settle()
+  expect(root.querySelector('#intake-answer-error-0')?.textContent).toContain(
+    'inboxIntake.answerNameInvalid',
+  )
+  state.form.fields[0].input = 'reference'
+  state.form.fields.push({
+    input: 'reference',
+    definition_id: field.id,
+    required: false,
+  })
+  expect(state.answerProblem(0)).toBe('inboxIntake.answerNameDuplicate')
+  state.form.fields[1].input = 'other'
+  expect(state.answerProblem(0)).toBe('inboxIntake.answerFieldDuplicate')
+  state.form.fields.pop()
+  state.form.fields[0].definition_id = 'unavailable'
+  expect(state.answerProblem(0)).toBe('inboxIntake.answerFieldInvalid')
+  await state.save()
+  expect(mocks.update).not.toHaveBeenCalled()
+})
+
+it('keeps a failed save editable and retries only after an explicit save', async () => {
+  const state = mount(InboxIntakeMappings)
+  await settle()
+  state.begin(mapping)
+  await settle()
+  state.form.description = 'Preserved review draft'
+  mocks.update.mockRejectedValueOnce(new Error('temporarily unavailable'))
+  await state.save()
+  await settle()
+  expect(state.editing).toBe(true)
+  expect(state.busy).toBe(false)
+  expect(state.form.description).toBe('Preserved review draft')
+  expect(root.textContent).toContain('inboxIntake.mappingSaveFailed')
+  expect(mocks.update).toHaveBeenCalledTimes(1)
+  await state.save()
+  expect(mocks.update).toHaveBeenCalledTimes(2)
+  expect(state.editing).toBe(false)
+})
+
+it('shows failed editor lookups, preserves the draft and blocks saving until recovery', async () => {
+  const state = mount(InboxIntakeMappings)
+  await settle()
+  state.begin(mapping)
+  await settle()
+  state.form.description = 'Do not discard during lookup failure'
+  mocks.fields.mockRejectedValueOnce(new Error('offline'))
+  await state.load()
+  await settle()
+  expect(root.textContent).toContain('inboxIntake.mappingLoadFailed')
+  expect(state.form.description).toBe('Do not discard during lookup failure')
+  await state.save()
+  expect(mocks.update).not.toHaveBeenCalled()
+  await state.load()
+  await state.save()
+  expect(mocks.update).toHaveBeenCalledOnce()
+})
+
+it('distinguishes no search matches and does not allow creation from an incomplete list', async () => {
+  mocks.list.mockResolvedValue({
+    data: { data: { mappings: [], has_more: true } },
+  })
+  const state = mount(InboxIntakeMappings)
+  await settle()
+  state.begin()
+  expect(state.editing).toBe(false)
+  state.query = 'not available'
+  await settle()
+  expect(root.textContent).toContain('inboxIntake.noMatchingMappingsHelp')
+  expect(root.textContent).not.toContain('inboxIntake.emptyMappingsHelp')
+})

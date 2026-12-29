@@ -50,6 +50,24 @@ session must already contain explicit boolean consent under the consent key.
 For a form, include a boolean consent answer. Missing/false/textual consent does
 not authorise field storage. Merely configuring a consent key is not consent.
 
+The editor separates **Mapping details**, **Consent configuration** and **Answers
+to save**. The consent answer name identifies the customer's answer; it is not an
+administrator's consent checkbox. The answer count shows the limit of twenty.
+An empty mapping has neutral setup guidance, while invalid or duplicate names
+and unavailable destinations have actionable field feedback after interaction.
+Adding or removing an answer keeps keyboard focus in the mapping editor.
+
+The same sections stack on mobile. Scroll to **Use in chatbot steps** and the
+Save/Cancel controls to finish. Creating a mapping always saves it disabled;
+there is no activation checkbox on a new mapping. Editing a saved mapping offers
+its existing enable control and explains the effect of a revision change.
+
+If saving or loading field choices fails, the draft stays in the editor with a
+visible recovery action. An incomplete or unavailable list cannot authorise a
+save. A stale revision requires an explicit reload; leaving a changed editor asks
+whether to keep editing or discard the draft. Empty search results are distinct
+from having no configured mappings.
+
 Use a later human-transfer step to finish intake. SMS transport, SMS fallback,
 URL cards and phone cards are not intake response surfaces. Existing transport
 settings are preserved; choose an ordinary WhatsApp reply prompt before adding
@@ -85,6 +103,10 @@ encryption material are not exposed. Agents without Contacts Read do not see
 contact-field result labels. Case/account/current-assignment boundaries apply
 to summaries, including historical case requests. Review the saved values in
 the normal field panels and hand off uneditable requirements to a supervisor.
+Each visible outcome identifies its contact/case scope and a readable outcome,
+including an omitted answer, invalid value, missing answer or preserved newer
+edit. These are recorded application outcomes; the summary contains no raw staged
+answers and does not expand the viewer's permissions.
 
 Mappings with archived targets show setup warnings. The separate Disable action
 remains available even if a target has been removed, and invalidates unfinished
@@ -109,3 +131,16 @@ and roll back with failed transactions. Older backups without these additions
 migrate additively and have no fabricated historical intake. Verify decryption
 and receipt idempotence in the isolated recovery rehearsal. Keep restored
 outbound work held until its existing reconciliation checks finish.
+
+## Synthetic acceptance
+
+`frontend/e2e/tests/chat/inbox-guided-intake.spec.ts` exercises the actual mapping
+API, disabled creation, failed-save recovery, unsaved changes, conditional-field
+editor, handoff presentation and atomic resolution with No/zero. Its handoff
+display records are explicitly seeded synthetic fixtures, separate from the
+PostgreSQL-backed chatbot tests that exercise application intake processing
+against a fake WhatsApp provider. Browser acceptance is limited to an explicitly
+owned local database and loopback URL, with outbound work held. Capture desktop
+and mobile layouts in both themes, including the complete save controls, long
+content and a reduced-height viewport. Do not use customer enquiries or real
+messaging providers for this regression.
