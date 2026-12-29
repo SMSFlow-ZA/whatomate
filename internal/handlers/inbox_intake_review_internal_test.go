@@ -1,12 +1,31 @@
 package handlers
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
 	"github.com/shridarpatil/whatomate/internal/models"
 	"github.com/stretchr/testify/require"
 )
+
+func TestInboxIntakeReviewRejectsURLAndPhoneButtons(t *testing.T) {
+	for _, kind := range []string{"url", "phone_number"} {
+		t.Run(kind, func(t *testing.T) {
+			f := newIntakeBindingFixture(t)
+			f.mapping.Fields[0].Input = "answer"
+			require.NoError(t, f.db.Save(&f.mapping).Error)
+			f.node.Type = ChatNodeButtons
+			f.node.Config["buttons"] = []any{map[string]any{"type": kind, "title": "Synthetic unsupported action", "id": "review"}}
+			graph := ChatGraph{Version: 2, EntryNode: f.node.ID, Nodes: []ChatNode{f.node}}
+			raw, err := json.Marshal(graph)
+			require.NoError(t, err)
+			var encoded models.JSONB
+			require.NoError(t, json.Unmarshal(raw, &encoded))
+			require.ErrorContains(t, validateChatIntakeGraph(f.db, f.org.ID, f.admin.ID, "whatsapp", encoded), "whatsapp_prompt_required")
+		})
+	}
+}
 
 func TestInboxIntakeReviewConsentRequiresBooleanTrueBeforeAnyFieldWrite(t *testing.T) {
 	for _, scenario := range []struct {

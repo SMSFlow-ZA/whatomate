@@ -56,6 +56,10 @@ async function capture(
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width)
+      if (width === 390) {
+        const sizes = await page.locator('.inbox-intake button:visible, .inbox-resolution-dialog button:visible').evaluateAll((buttons) => buttons.map((button) => ({ label: button.textContent?.trim() || button.getAttribute('aria-label'), width: button.getBoundingClientRect().width, height: button.getBoundingClientRect().height })))
+        expect(sizes.filter((button) => button.width < 43.9 || button.height < 43.9)).toEqual([])
+      }
       const contrast = await inboxContrast(page, true)
       expect(contrast.filter((item) => item.ratio < item.minimum)).toEqual([])
       await info.attach(name + '-' + theme + '-' + width + '-contrast', {
@@ -131,6 +135,7 @@ test('configures disabled guided intake with clear consent, validation and recov
     await page.locator('#intake-add-answer').click()
     await expect(page.locator('#intake-answer-0')).toBeFocused()
     await page.locator('#intake-answer-0').fill('flow_token')
+    await page.locator('#intake-answer-0').press('Tab')
     await page
       .getByRole('combobox', {
         name: 'Answer 1 — destination field',

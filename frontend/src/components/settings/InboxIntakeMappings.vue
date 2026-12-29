@@ -501,7 +501,7 @@ onUnmounted(() => {
               >{{ t('common.name')
               }}<input v-model.trim="form.name" required maxlength="100"
             /></label>
-            <label class="inbox-label mt-4"
+            <label class="inbox-label"
               >{{ t('common.description')
               }}<textarea
                 v-model="form.description"

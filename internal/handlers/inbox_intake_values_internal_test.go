@@ -19,6 +19,8 @@ func TestInboxIntakeTypedAnswersUseExactGrammarWithoutGuessing(t *testing.T) {
 		{"boolean", "false", "false", true}, {"boolean", "true", "true", true}, {"boolean", false, "false", true}, {"boolean", "yes", "", false}, {"boolean", 0, "0", false},
 		{"text", "001", `"001"`, true}, {"email", "synthetic@example.invalid", `"synthetic@example.invalid"`, true},
 		{"url", "http://example.invalid", `"http://example.invalid"`, false}, {"url", "https://example.invalid/path", `"https://example.invalid/path"`, true},
+		{"date", "2028-02-29", `"2028-02-29"`, true}, {"date", "2027-02-29", `"2027-02-29"`, false},
+		{"date", "29/12/2026", `"29/12/2026"`, false}, {"date", "2026-12-29T00:00:00Z", `"2026-12-29T00:00:00Z"`, false},
 	} {
 		t.Run(test.kind+"/"+test.expected, func(t *testing.T) {
 			d := models.InboxFieldDefinition{Kind: test.kind}
