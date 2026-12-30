@@ -39,6 +39,10 @@ async function captures(
         .filter({ visible: true })
         .first()
         .scrollIntoViewIfNeeded()
+      if (selector.startsWith('form'))
+        await page.locator(selector).evaluate((element) =>
+          element.scrollIntoView({ block: 'start', behavior: 'instant' }),
+        )
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width)
@@ -424,6 +428,11 @@ test('AI setup separates incomplete, saved and tested states on desktop and mobi
     .selectOption('synthetic-foundry')
   await page.getByLabel('Deployment name', { exact: true }).fill('demo-chat')
   await page.getByLabel('API key', { exact: true }).fill('synthetic-review-key')
+  await page.getByLabel('Connection name', { exact: true }).focus()
+  await page.keyboard.press('Tab')
+  await expect(page.getByLabel('Approved endpoint', { exact: true })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(page.getByLabel('Deployment name', { exact: true })).toBeFocused()
   await expect(
     page.getByRole('button', { name: 'Save connection', exact: true }),
   ).toBeEnabled()

@@ -60,6 +60,49 @@ afterEach(() => {
   vi.useRealTimers()
 })
 describe('channel composition safeguards', () => {
+  it('does not restore earlier consent when fallback is toggled through the UI', async () => {
+    options.value = {
+      ...initialChannelOptions(),
+      fallback_enabled: true,
+      connection_id: 'c1',
+      sms_text: 'Synthetic',
+      consent_confirmed: true,
+    }
+    await mount()
+    const fallback = root.querySelector<HTMLInputElement>(
+      'input[type=checkbox]',
+    )!
+    fallback.click()
+    await flush()
+    expect(options.value.fallback_enabled).toBe(false)
+    expect(options.value.consent_confirmed).toBe(false)
+    fallback.click()
+    await flush()
+    expect(options.value.fallback_enabled).toBe(true)
+    expect(options.value.consent_confirmed).toBe(false)
+    const confirmation = Array.from(
+      root.querySelectorAll<HTMLInputElement>('input[type=checkbox]'),
+    ).at(-1)!
+    expect(confirmation.checked).toBe(false)
+  })
+  it('rejects stale consent supplied together with changed delivery settings', async () => {
+    options.value = {
+      ...initialChannelOptions(),
+      fallback_enabled: true,
+      connection_id: 'c1',
+      sms_text: 'Original',
+      consent_confirmed: true,
+    }
+    await mount()
+    options.value = {
+      ...options.value,
+      sms_text: 'Replacement',
+      consent_confirmed: true,
+    }
+    await flush()
+    expect(options.value.sms_text).toBe('Replacement')
+    expect(options.value.consent_confirmed).toBe(false)
+  })
   it('explains per-message fallback, the authored alternative, timeout and late delivery', async () => {
     options.value = {
       ...initialChannelOptions(),

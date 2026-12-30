@@ -16,9 +16,20 @@ const draft = reactive<ChannelOptions>({
   ...initialChannelOptions(),
   ...model.value,
 })
+const selectionKeys = [
+  'channel',
+  'connection_id',
+  'fallback_enabled',
+  'sms_text',
+  'timeout_enabled',
+  'timeout_minutes',
+] as const
 watch(
   () => model.value,
-  (value) => Object.assign(draft, value),
+  (value) => {
+    const changed = selectionKeys.some((key) => draft[key] !== value[key])
+    Object.assign(draft, value, changed ? { consent_confirmed: false } : {})
+  },
   { deep: true },
 )
 watch(
@@ -95,17 +106,11 @@ const invalidTimeout = computed(
       draft.timeout_minutes > 1440),
 )
 watch(
-  () => [
-    draft.channel,
-    draft.connection_id,
-    draft.fallback_enabled,
-    draft.sms_text,
-    draft.timeout_enabled,
-    draft.timeout_minutes,
-  ],
+  () => selectionKeys.map((key) => draft[key]),
   () => {
     draft.consent_confirmed = false
   },
+  { flush: 'sync' },
 )
 const blocked = computed(
   () =>
