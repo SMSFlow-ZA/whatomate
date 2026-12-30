@@ -2793,7 +2793,7 @@ async function sendMediaMessage() {
         <p v-if="inboxReadOnly" class="inbox-ui inbox-notice m-3" role="status">{{t(inboxCaseState==='failed'?'inboxRefinement.messagingUnavailable':inboxCaseState==='loading'?'inboxRefinement.messagingLoading':'inboxFollowup.historyReadOnly')}}</p>
         <!-- Message Input -->
         <div v-if="!inboxReadOnly && canWriteChat" class="p-4 border-t border-white/[0.08] light:border-gray-200 bg-[#0f0f10] light:bg-white">
-          <ChannelOptions v-model="deliveryOptions" :text="messageInput" :show-setup-hint="false" external-counter :disabled="isSending" @blocked="channelSendBlocked = $event" @preview="smsPreview = $event" />
+          <ChannelOptions :key="inboxOrg + '/' + authStore.user?.id + '/' + selectedAccount" v-model="deliveryOptions" :text="messageInput" :show-setup-hint="false" external-counter :disabled="isSending" @blocked="channelSendBlocked = $event" @preview="smsPreview = $event" />
           <div v-if="inboxEnabled && inboxAccountId" class="inbox-ui inbox-composer-tools">
             <InboxMacroPicker v-if="deliveryOptions.channel === 'whatsapp' && authStore.hasPermission('chat', 'write')" :account="inboxAccountId" :contact="contactsStore.currentContact.id" :users="assignableUsers" @applied="refreshInboxSummaries" />
             <template v-if="deliveryOptions.channel === 'whatsapp'">
@@ -2888,7 +2888,7 @@ async function sendMediaMessage() {
               @keydown.enter.exact.prevent="sendMessage"
               @input="autoResizeTextarea"
             />
-            <button type="submit" class="w-9 h-9 rounded-lg bg-emerald-600 hover:bg-emerald-500 light:bg-emerald-500 light:hover:bg-emerald-600 flex items-center justify-center transition-colors disabled:opacity-50" :disabled="!messageInput.trim() || isSending || channelSendBlocked">
+            <button type="submit" :aria-label="deliveryOptions.channel === 'sms' ? 'Send SMS' : t('chat.send')" class="w-9 h-9 rounded-lg bg-emerald-600 hover:bg-emerald-500 light:bg-emerald-500 light:hover:bg-emerald-600 flex items-center justify-center transition-colors disabled:opacity-50" :disabled="!messageInput.trim() || isSending || channelSendBlocked">
               <Send class="w-4 h-4 text-white" />
             </button>
           </form>

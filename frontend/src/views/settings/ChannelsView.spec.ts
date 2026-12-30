@@ -39,6 +39,7 @@ async function mount() {
   root = document.createElement('div')
   document.body.append(root)
   app = createApp(ChannelsView)
+  app.component('RouterLink', { template: '<a><slot /></a>' })
   app.mount(root)
   await flush()
 }

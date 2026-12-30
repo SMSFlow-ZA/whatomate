@@ -940,20 +940,21 @@ onMounted(async () => {
         </div>
 
         <div class="flex w-full flex-wrap items-center gap-3 xl:w-auto">
-          <div class="flex items-center gap-2">
+          <div class="flex min-h-[44px] items-center gap-2">
             <Switch
+              id="chatbot-flow-enabled"
               :checked="enabled"
               :disabled="editorBlocked"
               :aria-label="$t('chatbotFlows.status')"
               @update:checked="enabled = $event"
             />
-            <span class="text-sm">{{
+            <label for="chatbot-flow-enabled" class="flex min-h-[44px] items-center text-sm">{{
               isLoading
                 ? $t('common.loading')
                 : enabled
                   ? $t('chatbotFlows.active')
                   : $t('chatbotFlows.inactive')
-            }}</span>
+            }}</label>
           </div>
 
           <Button
@@ -1394,8 +1395,8 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-header button,
-header :deep(button),
+header button:not([role='switch']),
+header :deep(button:not([role='switch'])),
 header :deep(input) {
   min-height: 44px;
 }

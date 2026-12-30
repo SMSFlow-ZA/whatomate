@@ -29,7 +29,7 @@ async function captures(
         document.documentElement.classList.toggle('light', theme === 'light')
         document.documentElement.classList.toggle('dark', theme === 'dark')
       }, theme)
-      await page.locator(selector).first().scrollIntoViewIfNeeded()
+      await page.locator(selector).filter({ visible: true }).first().scrollIntoViewIfNeeded()
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width)
