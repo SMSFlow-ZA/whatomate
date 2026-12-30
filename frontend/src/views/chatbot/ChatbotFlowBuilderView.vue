@@ -10,6 +10,7 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { useResizeObserver } from '@vueuse/core'
 import {
   useVueFlow,
   MarkerType,
@@ -228,6 +229,17 @@ const {
 const entryNodeId = ref<string>('')
 const selectedNodeId = ref<string | null>(null)
 const mobilePanelOpen = ref(false)
+const canvasFrame = ref<HTMLElement>()
+let resizeFit: ReturnType<typeof setTimeout> | undefined
+useResizeObserver(canvasFrame, entries => {
+  const size = entries[0]?.contentRect
+  if (!size || size.width <= 0 || size.height <= 0) return
+  clearTimeout(resizeFit)
+  resizeFit = setTimeout(() => {
+    if (!isLoading.value && !loadError.value) fitView({ padding: 0.2, duration: 0 })
+  }, 100)
+})
+onUnmounted(() => clearTimeout(resizeFit))
 
 const selectedNode = computed(() => {
   if (!selectedNodeId.value) return null
@@ -1025,6 +1037,7 @@ onMounted(async () => {
     <div class="min-h-0 min-w-0 flex-1 flex overflow-hidden">
       <!-- Canvas -->
       <div
+        ref="canvasFrame"
         class="min-w-0 flex-1 relative"
         :class="mobilePanelOpen ? 'hidden md:block' : 'block'"
       >

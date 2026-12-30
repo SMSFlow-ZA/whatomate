@@ -525,6 +525,8 @@ onMounted(reload)
   </main>
 </template>
 <style scoped>
+.channel-settings { --muted-foreground: 240 5% 65%; }
+:global(.light .channel-settings) { --muted-foreground: 215 20% 35%; }
 .channel-settings :deep(button),
 .channel-settings :deep(input:not([type='checkbox'])),
 .channel-settings select {
