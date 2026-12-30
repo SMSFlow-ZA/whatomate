@@ -388,6 +388,7 @@ onUnmounted(() => {
               v-if="!busy"
               variant="outline"
               size="sm"
+              class="min-h-[44px]"
               @click="reloadPublished"
               ><RefreshCw class="size-4" aria-hidden="true" />Reload published
               branding</Button
