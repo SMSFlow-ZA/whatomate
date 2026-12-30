@@ -38,7 +38,7 @@ func (a *App) AvailableChannels(r *fastglue.Request) error {
 	if err = a.DB.Where("organization_id = ? AND enabled = ?", org, true).Find(&rows).Error; err != nil {
 		return r.SendErrorEnvelope(503, "Channels unavailable", nil, "")
 	}
-	return r.SendEnvelope(map[string]any{"connections": rows})
+	return r.SendEnvelope(map[string]any{"connections": rows, "dispatch_stopped": a.Channels == nil || a.Channels.StopDispatch, "outbound_held": a.outboundHeld()})
 }
 func (a *App) ChannelProviders(r *fastglue.Request) error {
 	if _, _, err := a.requireAuth(r, models.ResourceSettingsChannels, models.ActionRead); err != nil {

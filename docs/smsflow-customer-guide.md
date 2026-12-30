@@ -139,3 +139,32 @@ approximate send time and visible status/error. Share recipient information
 only through your private support channel. Never include the Client Secret or
 an access token. See the [technical channel reference](channels.md) for API
 retry identifiers and integration details.
+
+## Connection editing and message checks
+
+Existing credential values are never shown. Leave both credential inputs empty
+to keep them; enter both replacements to rotate. Partial replacements are
+blocked. Rotation must retain the same registered account and connection.
+Saving or validating does not send a message or enable dispatch.
+
+Balances and low-balance thresholds use the provider's reported units without
+conversion. The installed SMPP adapter reports prepaid units as `credits` and
+postpaid values as their reported unit. Do not assume one unit equals one SMS
+segment or a ZAR price; subscription billing is separate.
+
+The composer starts on WhatsApp with fallback and consent unchecked. Select SMS
+explicitly, select an enabled connection and confirm consent. Character count
+is separate from GSM-7 septets or UTF-16 units. The segment preview uses the
+server's encoder, including extension characters and emoji; a blank SMS shows
+zero segments. Messages above the connection limit are rejected, never cut.
+
+Plain-text saved replies put their resolved text into the SMS composer for
+segment review before sending. Rich saved replies, templates, media and inbox
+macros are unavailable as direct SMS actions. A new contact or account context
+clears channel selection and consent.
+
+Expand **Delivery attempts** in a message to see its separate channel outcomes
+and connection reference. Submitted is not delivered. Unknown means the outcome
+is unconfirmed: wait for the delivery report instead of blindly resending.
+Delivered SMS has no read receipt. One-way routes do not receive replies or
+support reply bots; that requires a separately verified inbound route.
