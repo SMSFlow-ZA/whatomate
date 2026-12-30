@@ -116,7 +116,7 @@ const initiateSSO = (provider: string) => {
 
 <template>
   <div
-    class="min-h-screen flex items-center justify-center bg-[#0a0a0b] light:bg-gradient-to-br light:from-gray-50 light:to-gray-100 p-4"
+    class="brand-login min-h-screen flex items-center justify-center bg-[#0a0a0b] light:bg-gradient-to-br light:from-gray-50 light:to-gray-100 p-4"
   >
     <div
       class="w-full max-w-md rounded-2xl border border-white/[0.08] bg-white/[0.02] backdrop-blur light:bg-white light:border-gray-200 light:shadow-xl"
@@ -150,7 +150,7 @@ const initiateSSO = (provider: string) => {
             <Button
               type="button"
               variant="outline"
-              class="mt-3 min-h-11"
+              class="mt-3 min-h-[44px]"
               :disabled="refreshingBranding"
               @click="refreshBranding"
               >{{ $t('auth.refreshBranding') }}</Button
@@ -167,7 +167,7 @@ const initiateSSO = (provider: string) => {
               :placeholder="$t('auth.emailPlaceholder')"
               :disabled="isLoading"
               autocomplete="email"
-              class="h-11 text-base sm:text-sm focus-visible:border-primary focus-visible:ring-ring light:focus-visible:border-primary light:focus-visible:ring-ring placeholder:text-white/60 light:placeholder:text-gray-500"
+              class="h-[44px] text-[16px] sm:text-sm focus-visible:border-primary focus-visible:ring-ring light:focus-visible:border-primary light:focus-visible:ring-ring placeholder:text-white/60 light:placeholder:text-gray-500"
             />
           </div>
           <div class="space-y-2">
@@ -181,10 +181,14 @@ const initiateSSO = (provider: string) => {
               :placeholder="$t('auth.passwordPlaceholder')"
               :disabled="isLoading"
               autocomplete="current-password"
-              class="h-11 text-base sm:text-sm focus-visible:border-primary focus-visible:ring-ring light:focus-visible:border-primary light:focus-visible:ring-ring placeholder:text-white/60 light:placeholder:text-gray-500"
+              class="h-[44px] text-[16px] sm:text-sm focus-visible:border-primary focus-visible:ring-ring light:focus-visible:border-primary light:focus-visible:ring-ring placeholder:text-white/60 light:placeholder:text-gray-500"
             />
           </div>
-          <Button type="submit" class="min-h-11 w-full" :disabled="isLoading">
+          <Button
+            type="submit"
+            class="min-h-[44px] w-full"
+            :disabled="isLoading"
+          >
             <Loader2 v-if="isLoading" class="mr-2 h-4 w-4 animate-spin" />
             {{ $t('auth.signIn') }}
           </Button>
@@ -196,7 +200,7 @@ const initiateSSO = (provider: string) => {
         <div class="relative my-2">
           <Separator class="bg-white/[0.08] light:bg-gray-200" />
           <span
-            class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-[#0a0a0b] light:bg-white px-2 text-xs text-white/40 light:text-gray-500"
+            class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-[#0a0a0b] light:bg-white px-2 text-xs text-white/65 light:text-gray-500"
           >
             {{ $t('auth.orContinueWith') }}
           </span>
@@ -206,7 +210,7 @@ const initiateSSO = (provider: string) => {
           v-for="provider in ssoProviders"
           :key="provider.provider"
           variant="outline"
-          class="w-full justify-start gap-3 transition-colors bg-white/[0.04] border-white/[0.1] text-white/70 hover:bg-white/[0.08] hover:text-white light:bg-white light:border-gray-200 light:text-gray-700 light:hover:bg-gray-50"
+          class="min-h-[44px] w-full justify-start gap-3 transition-colors bg-white/[0.04] border-white/[0.1] text-white/70 hover:bg-white/[0.08] hover:text-white light:bg-white light:border-gray-200 light:text-gray-700 light:hover:bg-gray-50"
           :class="providerColors[provider.provider] || providerColors.custom"
           @click="initiateSSO(provider.provider)"
         >

@@ -361,7 +361,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="brand-editor flex h-full min-h-0 flex-col">
+  <div class="brand-editor flex h-full min-h-0 flex-col pb-[28px]">
     <PageHeader
       title="Branding"
       description="Make this workspace feel like your business. Included on every plan and trial."
@@ -430,7 +430,7 @@ onUnmounted(() => {
                   :disabled="!canEdit"
                   :aria-invalid="!!errors.name"
                   :aria-describedby="`brand-name-help${errors.name ? ' brand-name-error' : ''}`"
-                  class="h-11 text-base sm:text-sm"
+                  class="h-[44px] text-[16px] sm:text-sm"
                 />
                 <p id="brand-name-help" class="text-sm text-muted-foreground">
                   {{ count }}/80 characters. This does not rename your
@@ -453,14 +453,14 @@ onUnmounted(() => {
                     type="color"
                     aria-label="Choose accent colour"
                     :disabled="!canEdit"
-                    class="h-11 w-14 shrink-0 cursor-pointer rounded-lg border border-border bg-background p-1"
+                    class="h-[44px] w-14 shrink-0 cursor-pointer rounded-lg border border-border bg-background p-1"
                   /><Input
                     id="brand-colour-hex"
                     v-model="accent"
                     :disabled="!canEdit"
                     :aria-invalid="!!errors.accent"
                     :aria-describedby="`brand-colour-help${errors.accent ? ' brand-colour-error' : ''}`"
-                    class="h-11 min-w-0 text-base sm:text-sm"
+                    class="h-[44px] min-w-0 text-[16px] sm:text-sm"
                     spellcheck="false"
                   />
                 </div>
@@ -523,7 +523,7 @@ onUnmounted(() => {
               <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <Button
                   type="submit"
-                  class="min-h-11 w-full sm:w-auto"
+                  class="min-h-[44px] w-full sm:w-auto"
                   :disabled="!ready || busy || mustReload"
                   >{{
                     operation === 'save'
@@ -534,7 +534,7 @@ onUnmounted(() => {
                   v-if="dirty"
                   type="button"
                   variant="ghost"
-                  class="min-h-11 w-full sm:w-auto"
+                  class="min-h-[44px] w-full sm:w-auto"
                   :disabled="busy"
                   @click="discard"
                   >Discard changes</Button
@@ -544,7 +544,7 @@ onUnmounted(() => {
                 ref="resetButton"
                 type="button"
                 variant="outline"
-                class="min-h-11 w-full whitespace-normal sm:w-auto"
+                class="min-h-[44px] w-full whitespace-normal sm:w-auto"
                 :disabled="!ready || busy || mustReload"
                 @click="resetOpen = true"
                 >Reset to {{ defaultName }} defaults</Button
@@ -584,12 +584,15 @@ onUnmounted(() => {
           {{ failure }}
         </p>
         <AlertDialogFooter
-          ><AlertDialogCancel :disabled="!!operation" @click="resetOpen = false"
+          ><AlertDialogCancel
+            class="min-h-[44px]"
+            :disabled="!!operation"
+            @click="resetOpen = false"
             >Keep my branding</AlertDialogCancel
           ><Button
             :disabled="busy || mustReload"
             :aria-busy="operation === 'reset'"
-            class="min-h-11"
+            class="min-h-[44px]"
             @click="reset"
             >{{
               operation === 'reset' ? 'Resetting branding…' : 'Reset branding'

@@ -51,6 +51,21 @@ async function capture(
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width)
+      if (width === 390) {
+        const targets = await page
+          .locator(
+            '.brand-editor button,.brand-editor input:not([type=file]):not([type=checkbox]),.brand-editor label:has(input[type=checkbox]),.brand-login button,.brand-login input,[role=alertdialog] button',
+          )
+          .evaluateAll((elements) =>
+            elements
+              .filter((el) => el.getClientRects().length > 0)
+              .map((el) => ({
+                name: el.id || el.textContent?.trim(),
+                height: el.getBoundingClientRect().height,
+              })),
+          )
+        expect(targets.filter((el) => el.height < 43.9)).toEqual([])
+      }
       // Scope the existing contrast measurement to the branding feature.
       await page
         .locator(selector)
@@ -60,7 +75,7 @@ async function capture(
         page,
         true,
         false,
-        '.inbox-ui p,.inbox-ui label,.inbox-ui button,.inbox-ui h2,.inbox-ui h3,.inbox-ui article span',
+        '.inbox-ui p,.inbox-ui label,.inbox-ui button,.inbox-ui h2,.inbox-ui h3,.inbox-ui article span,.brand-login span',
       )
       expect(contrast.filter((x) => x.ratio + 0.01 < x.minimum)).toEqual([])
       await info.attach(`${name}-${theme}-${width}-contrast`, {
@@ -365,7 +380,7 @@ test('publishes branding atomically, protects stale edits and renders both theme
       })
     ).status(),
   ).toBeGreaterThanOrEqual(400)
-  await capture(login, info, '06-published-login', 'form')
+  await capture(login, info, '06-published-login', '.brand-login')
   await publicContext.close()
 
   await page

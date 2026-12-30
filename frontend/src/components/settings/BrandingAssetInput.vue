@@ -58,7 +58,7 @@ defineExpose({ clear })
     >
       {{ error }}
     </p>
-    <label class="flex min-h-11 items-center gap-3 text-sm text-foreground"
+    <label class="flex min-h-[44px] items-center gap-3 text-sm text-foreground"
       ><input
         type="checkbox"
         :checked="remove"
@@ -71,7 +71,7 @@ defineExpose({ clear })
 </template>
 <style scoped>
 .brand-file::file-selector-button {
-  min-height: 2.75rem;
+  min-height: 44px;
   margin-inline-end: 0.75rem;
   padding: 0.5rem 0.75rem;
   border: 1px solid hsl(var(--border));

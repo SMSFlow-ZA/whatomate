@@ -41,12 +41,15 @@ const emit = defineEmits<{
         </AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter>
-        <AlertDialogCancel @click="emit('stay')">{{
+        <AlertDialogCancel class="min-h-[44px]" @click="emit('stay')">{{
           $t('common.stay', 'Stay')
         }}</AlertDialogCancel>
-        <AlertDialogAction :disabled="disableLeave" @click="emit('leave')">{{
-          confirmLabel || $t('common.leave', 'Leave')
-        }}</AlertDialogAction>
+        <AlertDialogAction
+          class="min-h-[44px]"
+          :disabled="disableLeave"
+          @click="emit('leave')"
+          >{{ confirmLabel || $t('common.leave', 'Leave') }}</AlertDialogAction
+        >
       </AlertDialogFooter>
     </AlertDialogContent>
   </AlertDialog>
