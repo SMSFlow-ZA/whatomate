@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/shridarpatil/whatomate/internal/handlers"
+	"github.com/shridarpatil/whatomate/internal/models"
 	"github.com/shridarpatil/whatomate/test/testutil"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/postgres"
@@ -29,6 +30,26 @@ func publicBrandRevision(t *testing.T, a *handlers.App) string {
 	require.True(t, ok)
 	require.Len(t, value, 64)
 	return value
+}
+
+func TestBrandingResetAuthorizationUsesExistingWritePermission(t *testing.T) {
+	a := brandingApp(t)
+	org := testutil.CreateTestOrganization(t, a.DB)
+	admin := createAdminUser(t, a, org.ID)
+	require.True(t, a.HasPermission(admin.ID, models.ResourceSettingsBranding, models.ActionWrite, org.ID))
+	require.False(t, a.HasPermission(admin.ID, models.ResourceSettingsBranding, models.ActionDelete, org.ID))
+	r := testutil.NewRequest(t)
+	testutil.SetAuthContext(r, org.ID, admin.ID)
+	r.RequestCtx.Request.Header.SetMethod("DELETE")
+	r.RequestCtx.URI().SetPath("/api/branding")
+	require.NotNil(t, a.AuthorizeAPI()(r))
+	staff := testutil.CreateTestUser(t, a.DB, org.ID)
+	r = testutil.NewRequest(t)
+	testutil.SetAuthContext(r, org.ID, staff.ID)
+	r.RequestCtx.Request.Header.SetMethod("DELETE")
+	r.RequestCtx.URI().SetPath("/api/branding")
+	require.Nil(t, a.AuthorizeAPI()(r))
+	require.Equal(t, 403, testutil.GetResponseStatusCode(r))
 }
 
 func TestBrandingStaleSaveAndResetPreservePublishedAssets(t *testing.T) {

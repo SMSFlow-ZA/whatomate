@@ -167,7 +167,7 @@ const initiateSSO = (provider: string) => {
               :placeholder="$t('auth.emailPlaceholder')"
               :disabled="isLoading"
               autocomplete="email"
-              class="text-base sm:text-sm"
+              class="h-11 text-base sm:text-sm focus-visible:border-primary focus-visible:ring-ring light:focus-visible:border-primary light:focus-visible:ring-ring placeholder:text-white/60 light:placeholder:text-gray-500"
             />
           </div>
           <div class="space-y-2">
@@ -181,7 +181,7 @@ const initiateSSO = (provider: string) => {
               :placeholder="$t('auth.passwordPlaceholder')"
               :disabled="isLoading"
               autocomplete="current-password"
-              class="text-base sm:text-sm"
+              class="h-11 text-base sm:text-sm focus-visible:border-primary focus-visible:ring-ring light:focus-visible:border-primary light:focus-visible:ring-ring placeholder:text-white/60 light:placeholder:text-gray-500"
             />
           </div>
           <Button type="submit" class="min-h-11 w-full" :disabled="isLoading">
@@ -228,7 +228,7 @@ const initiateSSO = (provider: string) => {
             )
           }}
         </p>
-        <p class="text-sm text-center text-white/40 light:text-gray-500">
+        <p class="text-sm text-center text-white/65 light:text-gray-500">
           {{ $t('auth.noAccount') }}
           <RouterLink to="/register" class="brand-link hover:underline">
             {{ $t('auth.signUp') }}

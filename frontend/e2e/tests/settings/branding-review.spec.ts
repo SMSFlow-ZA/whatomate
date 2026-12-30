@@ -91,6 +91,17 @@ test('publishes branding atomically, protects stale edits and renders both theme
   )
   await page.goto('/settings/branding')
   await expect(page.getByLabel('Display name', { exact: true })).toBeEnabled()
+  if ((await (await page.request.get('/api/branding')).json()).data.custom) {
+    await page
+      .getByRole('button', { name: 'Reset to SMSFlow defaults', exact: true })
+      .click()
+    await page
+      .getByRole('button', { name: 'Reset branding', exact: true })
+      .click()
+    await expect(
+      page.getByText('Default SMSFlow branding restored.'),
+    ).toBeVisible()
+  }
   const original = (await (await page.request.get('/api/branding')).json()).data
   expect(original.display_name).toBe('SMSFlow')
   expect(Object.keys(original).sort()).toEqual(
@@ -133,13 +144,11 @@ test('publishes branding atomically, protects stale edits and renders both theme
   await expect(
     page.getByText(`Selected: ${filename}`, { exact: true }),
   ).toBeVisible()
-  await page
-    .locator('#brand-favicon')
-    .setInputFiles({
-      name: 'review-icon.png',
-      mimeType: 'image/png',
-      buffer: png,
-    })
+  await page.locator('#brand-favicon').setInputFiles({
+    name: 'review-icon.png',
+    mimeType: 'image/png',
+    buffer: png,
+  })
   await expect(
     page.getByRole('button', { name: 'Save branding', exact: true }),
   ).toBeEnabled()
@@ -148,7 +157,12 @@ test('publishes branding atomically, protects stale edits and renders both theme
   ).toBe('SMSFlow')
   expect(await peer.title()).toBe('SMSFlow')
   await capture(page, info, '02-unsaved-preview')
-  await capture(page, info, '02b-preview-detail', '[aria-labelledby=branding-preview-title]')
+  await capture(
+    page,
+    info,
+    '02b-preview-detail',
+    '[aria-labelledby=branding-preview-title]',
+  )
   await page.getByRole('button', { name: 'Save branding', exact: true }).click()
   await expect(
     page.getByText(
@@ -216,6 +230,7 @@ test('publishes branding atomically, protects stale edits and renders both theme
     '#00ff00',
     '#073756',
     '#6750A4',
+    '#00AEEF',
   ]) {
     await page.getByLabel('Primary accent colour', { exact: true }).fill(accent)
     await page
@@ -271,13 +286,11 @@ test('publishes branding atomically, protects stale edits and renders both theme
     (await (await page.request.get('/api/branding')).json()).data.revision,
   ).toBe(iconOnly.revision)
 
-  await page
-    .locator('#brand-logo')
-    .setInputFiles({
-      name: 'invalid.svg',
-      mimeType: 'image/svg+xml',
-      buffer: Buffer.from('<svg/>'),
-    })
+  await page.locator('#brand-logo').setInputFiles({
+    name: 'invalid.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from('<svg/>'),
+  })
   await expect(page.locator('#brand-logo-error')).toContainText(
     'Choose a PNG or JPEG',
   )

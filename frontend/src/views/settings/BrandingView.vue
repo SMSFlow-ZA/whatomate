@@ -430,7 +430,7 @@ onUnmounted(() => {
                   :disabled="!canEdit"
                   :aria-invalid="!!errors.name"
                   :aria-describedby="`brand-name-help${errors.name ? ' brand-name-error' : ''}`"
-                  class="text-base sm:text-sm"
+                  class="h-11 text-base sm:text-sm"
                   @blur="validate"
                 />
                 <p id="brand-name-help" class="text-sm text-muted-foreground">
@@ -461,7 +461,7 @@ onUnmounted(() => {
                     :disabled="!canEdit"
                     :aria-invalid="!!errors.accent"
                     :aria-describedby="`brand-colour-help${errors.accent ? ' brand-colour-error' : ''}`"
-                    class="min-w-0 text-base sm:text-sm"
+                    class="h-11 min-w-0 text-base sm:text-sm"
                     spellcheck="false"
                     @blur="validate"
                   />
@@ -627,17 +627,19 @@ onUnmounted(() => {
   font-size: 0.875rem;
   line-height: 1.5;
 }
-:global(.light) .brand-info {
+:global(.light .brand-info) {
   border-color: #bfdbfe;
   background: #eff6ff;
   color: #1e40af;
 }
-:global(.light) .brand-warning {
+:global(.light .brand-warning) {
   border-color: #f5cf83;
   background: #fffbeb;
   color: #854d0e;
 }
 .brand-editor :deep(input:focus-visible) {
+  box-shadow: none;
+  border-color: var(--brand-text);
   outline: 2px solid var(--brand-text);
   outline-offset: 3px;
 }

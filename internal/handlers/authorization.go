@@ -101,6 +101,9 @@ func (a *App) AuthorizeAPI() fastglue.FastMiddleware {
 			}
 		case "branding":
 			resource = models.ResourceSettingsBranding
+			if path == "/api/branding" && method == "DELETE" {
+				action = models.ActionWrite
+			}
 		case "channel-connections":
 			resource = models.ResourceSettingsChannels
 			if method == "DELETE" {

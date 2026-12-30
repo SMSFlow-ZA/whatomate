@@ -90,6 +90,8 @@ afterEach(() => {
   root?.remove()
   document.body.innerHTML = ''
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
 })
 it('distinguishes loading from lack of permission and blocks changes until verified', async () => {
   const pending = deferred()
@@ -261,6 +263,70 @@ it('keeps writes and reset unavailable to ordinary staff', async () => {
   expect(root.textContent).toContain(
     'An administrator with branding permission',
   )
+})
+it('cancels a replaced image check and revokes its object URL', async () => {
+  const images: any[] = []
+  vi.stubGlobal(
+    'Image',
+    class {
+      naturalWidth = 64
+      naturalHeight = 64
+      src = ''
+      onload: (() => void) | null = null
+      onerror: (() => void) | null = null
+      constructor() {
+        images.push(this)
+      }
+    },
+  )
+  const create = vi
+    .spyOn(URL, 'createObjectURL')
+    .mockReturnValueOnce('blob:first')
+    .mockReturnValueOnce('blob:second')
+  const revoke = vi.spyOn(URL, 'revokeObjectURL')
+  const state = mount()
+  await settle()
+  const first = state.selectImage(
+    new File(['a'], 'first.png', { type: 'image/png' }),
+    'logo',
+  )
+  const second = state.selectImage(
+    new File(['b'], 'second.png', { type: 'image/png' }),
+    'logo',
+  )
+  expect(images[0].onload).toBeNull()
+  images[1].onload()
+  await Promise.all([first, second])
+  expect(create).toHaveBeenCalledTimes(2)
+  expect(revoke).toHaveBeenCalledWith('blob:first')
+  expect(state.logo.name).toBe('second.png')
+  expect(state.checking).toEqual([])
+})
+it('bounds image validation time and leaves the published asset unchanged', async () => {
+  vi.stubGlobal(
+    'Image',
+    class {
+      src = ''
+      onload = null
+      onerror = null
+    },
+  )
+  vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:pending')
+  const revoke = vi.spyOn(URL, 'revokeObjectURL')
+  const state = mount()
+  await settle()
+  vi.useFakeTimers()
+  const task = state.selectImage(
+    new File(['a'], 'slow.png', { type: 'image/png' }),
+    'logo',
+  )
+  await vi.advanceTimersByTimeAsync(10000)
+  await task
+  expect(state.errors.logo).toContain('timed out')
+  expect(state.logo).toBeUndefined()
+  expect(brand.current.logo_url).toBe(defaults.logo_url)
+  expect(revoke).toHaveBeenCalledWith('blob:pending')
+  expect(state.checking).toEqual([])
 })
 it('retains the published identity and offers recovery after a failed load', async () => {
   calls.load.mockImplementationOnce(async () => {
