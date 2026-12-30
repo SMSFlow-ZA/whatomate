@@ -269,6 +269,11 @@ test('channel setup explains holds, keeps credentials write-only and validates p
       document.documentElement.classList.toggle('light', t === 'light')
       document.documentElement.classList.toggle('dark', t === 'dark')
     }, theme)
+    await page.evaluate(() => {
+      for (const animation of document.getAnimations()) {
+        try { animation.finish() } catch { /* infinite activity indicators */ }
+      }
+    })
     await page
       .locator('.channel-settings')
       .evaluate((el) => el.classList.add('inbox-ui'))

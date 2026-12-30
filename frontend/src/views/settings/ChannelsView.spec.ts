@@ -185,7 +185,7 @@ describe('one-way settings and dispatch hold', () => {
     await edit()
     vi.mocked(api.put).mockRejectedValueOnce(Error('invalid'))
     await save()
-    expect(root.textContent).toContain('Connection could not be saved')
+    expect(root.textContent).toContain('We could not confirm a saved and validated connection')
     expect(root.textContent).not.toContain('reply-capable route')
   })
   it('blocks stale editing and enablement when settings reload fails', async () => {

@@ -192,7 +192,7 @@ async function save() {
   } catch {
     await reload()
     error.value =
-      'Connection could not be saved. Check the credentials, SMPP integration access and connection settings. Check the refreshed connection list before retrying; the save result may be uncertain.'
+      'We could not confirm a saved and validated connection. Review the refreshed list and check credentials and SMPP integration access before retrying.'
   } finally {
     clientID.value = ''
     clientSecret.value = ''

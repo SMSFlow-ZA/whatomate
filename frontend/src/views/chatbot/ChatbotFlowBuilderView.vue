@@ -912,11 +912,11 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="flex min-h-0 min-w-0 flex-col h-full bg-muted/30">
+  <div class="chatbot-flow-builder flex min-h-0 min-w-0 flex-col h-full bg-muted/30">
     <!-- Header -->
     <header class="border-b bg-background px-4 py-3 flex-shrink-0">
       <div class="flex flex-wrap items-center gap-3">
-        <Button variant="ghost" size="icon" @click="handleCancel">
+        <Button variant="ghost" size="icon" :aria-label="$t('common.goBack')" @click="handleCancel">
           <ArrowLeft class="h-5 w-5" />
         </Button>
 
@@ -1415,5 +1415,8 @@ header :deep(input) {
 }
 header :deep(input) {
   font-size: 16px;
+}
+@media (max-width: 640px) {
+  .chatbot-flow-builder :deep(.vue-flow__minimap) { display: none; }
 }
 </style>
