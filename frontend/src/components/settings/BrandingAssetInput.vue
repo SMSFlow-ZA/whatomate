@@ -54,7 +54,7 @@ defineExpose({ clear })
     <p
       v-if="error"
       :id="`brand-${kind}-error`"
-      class="text-sm text-destructive"
+      class="brand-field-error text-sm"
     >
       {{ error }}
     </p>

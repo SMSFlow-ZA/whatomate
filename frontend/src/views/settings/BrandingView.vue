@@ -431,7 +431,6 @@ onUnmounted(() => {
                   :aria-invalid="!!errors.name"
                   :aria-describedby="`brand-name-help${errors.name ? ' brand-name-error' : ''}`"
                   class="h-11 text-base sm:text-sm"
-                  @blur="validate"
                 />
                 <p id="brand-name-help" class="text-sm text-muted-foreground">
                   {{ count }}/80 characters. This does not rename your
@@ -440,7 +439,7 @@ onUnmounted(() => {
                 <p
                   v-if="errors.name"
                   id="brand-name-error"
-                  class="text-sm text-destructive"
+                  class="brand-field-error text-sm"
                 >
                   {{ errors.name }}
                 </p>
@@ -463,7 +462,6 @@ onUnmounted(() => {
                     :aria-describedby="`brand-colour-help${errors.accent ? ' brand-colour-error' : ''}`"
                     class="h-11 min-w-0 text-base sm:text-sm"
                     spellcheck="false"
-                    @blur="validate"
                   />
                 </div>
                 <p id="brand-colour-help" class="text-sm text-muted-foreground">
@@ -473,7 +471,7 @@ onUnmounted(() => {
                 <p
                   v-if="errors.accent"
                   id="brand-colour-error"
-                  class="text-sm text-destructive"
+                  class="brand-field-error text-sm"
                 >
                   {{ errors.accent }}
                 </p>
@@ -582,7 +580,7 @@ onUnmounted(() => {
             billing settings stay the same.</AlertDialogDescription
           ></AlertDialogHeader
         >
-        <p v-if="failure" class="text-sm text-destructive" role="alert">
+        <p v-if="failure" class="brand-field-error text-sm" role="alert">
           {{ failure }}
         </p>
         <AlertDialogFooter
@@ -615,6 +613,12 @@ onUnmounted(() => {
   </div>
 </template>
 <style scoped>
+:global(.brand-field-error) {
+  color: #fca5a5;
+}
+:global(.light .brand-field-error) {
+  color: #b91c1c;
+}
 .brand-info {
   border-color: #334e75;
   background: #15243c;
