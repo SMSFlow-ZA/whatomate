@@ -2049,7 +2049,10 @@
     "saveToMetaConfirmTitle": "Save Flow to Meta",
     "saveToMetaConfirmDescription": "This will push the current version of \"{name}\" to Meta. Are you sure you want to continue?",
     "fetchErrorTitle": "Failed to load flows",
-    "fetchErrorDescription": "Something went wrong while loading flows. Please try again."
+    "fetchErrorDescription": "Something went wrong while loading flows. Please try again.",
+    "duplicatedInactive": "An inactive copy has been created. Your original flow remains unchanged.",
+    "duplicateUnconfirmed": "We could not confirm the result. Check the refreshed flow list before trying again.",
+    "duplicateHelp": "Create an inactive copy of this flow."
   },
   "businessProfile": {
     "title": "Business Profile",

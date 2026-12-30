@@ -1,15 +1,29 @@
 <script setup lang="ts">
-import { ref, onMounted, watch, computed } from 'vue'
+import { ref, onMounted, onUnmounted, watch, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Switch } from '@/components/ui/switch'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
 import { chatbotService } from '@/services/api'
 import { toast } from 'vue-sonner'
-import { PageHeader, DataTable, DeleteConfirmDialog, SearchInput, IconButton, ErrorState, type Column } from '@/components/shared'
+import {
+  PageHeader,
+  DataTable,
+  DeleteConfirmDialog,
+  SearchInput,
+  IconButton,
+  ErrorState,
+  type Column,
+} from '@/components/shared'
 import { getErrorMessage } from '@/lib/api-utils'
 import { Plus, Pencil, Trash2, Workflow, Copy } from 'lucide-vue-next'
 import { useDebounceFn } from '@vueuse/core'
@@ -17,8 +31,18 @@ import { useAuthStore } from '@/stores/auth'
 
 const { t } = useI18n()
 const auth = useAuthStore()
-const canDuplicate = computed(() => auth.hasPermission('flows.chatbot', 'read') && auth.hasPermission('flows.chatbot', 'write'))
+const canDuplicate = computed(
+  () =>
+    auth.hasPermission('flows.chatbot', 'read') &&
+    auth.hasPermission('flows.chatbot', 'write'),
+)
 const duplicating = ref(new Set<string>())
+const canWrite = computed(() => auth.hasPermission('flows.chatbot', 'write'))
+const toggling = ref(new Set<string>())
+let listGeneration = 0
+onUnmounted(() => {
+  listGeneration++
+})
 
 interface ChatbotFlow {
   id: string
@@ -49,7 +73,12 @@ const columns = computed<Column<ChatbotFlow>[]>(() => [
   { key: 'description', label: t('chatbotFlows.description') },
   { key: 'trigger_keywords', label: t('chatbotFlows.keywords') },
   { key: 'steps_count', label: t('chatbotFlows.steps'), sortable: true },
-  { key: 'status', label: t('chatbotFlows.status'), sortable: true, sortKey: 'enabled' },
+  {
+    key: 'status',
+    label: t('chatbotFlows.status'),
+    sortable: true,
+    sortKey: 'enabled',
+  },
   { key: 'actions', label: t('chatbotFlows.actions'), align: 'right' },
 ])
 
@@ -61,23 +90,27 @@ onMounted(async () => {
 })
 
 async function fetchFlows() {
+  const generation = ++listGeneration
   isLoading.value = true
   error.value = null
   try {
     const response = await chatbotService.listFlows({
       search: searchQuery.value || undefined,
       page: currentPage.value,
-      limit: pageSize
+      limit: pageSize,
+      sort: sortKey.value,
+      direction: sortDirection.value,
     })
+    if (generation !== listGeneration) return
     const data = (response.data as any).data || response.data
     flows.value = data.flows || []
     totalItems.value = data.total ?? flows.value.length
   } catch (err) {
-    console.error('Failed to load flows:', err)
+    if (generation !== listGeneration) return
     error.value = t('chatbotFlows.fetchError')
     flows.value = []
   } finally {
-    isLoading.value = false
+    if (generation === listGeneration) isLoading.value = false
   }
 }
 
@@ -87,7 +120,23 @@ const debouncedSearch = useDebounceFn(() => {
   fetchFlows()
 }, 300)
 
-watch(searchQuery, () => debouncedSearch())
+watch(
+  () => auth.organizationId,
+  () => {
+    flows.value = []
+    totalItems.value = 0
+    currentPage.value = 1
+    fetchFlows()
+  },
+)
+watch(searchQuery, () => {
+  listGeneration++
+  debouncedSearch()
+})
+watch([sortKey, sortDirection], () => {
+  currentPage.value = 1
+  fetchFlows()
+})
 
 function handlePageChange(page: number) {
   currentPage.value = page
@@ -107,22 +156,41 @@ async function duplicateFlow(flow: ChatbotFlow) {
   duplicating.value.add(flow.id)
   try {
     await chatbotService.duplicateFlow(flow.id)
-    toast.success(t('flows.flowDuplicated'))
+    toast.success(t('flows.flowDuplicated'), {
+      description: t('flows.duplicatedInactive'),
+    })
     await fetchFlows()
   } catch (error) {
-    toast.error(getErrorMessage(error, t('flows.duplicateFailed')))
+    toast.error(t('flows.duplicateFailed'), {
+      description: t('flows.duplicateUnconfirmed'),
+    })
+    // A lost response may follow a committed copy. Read the list; never resubmit automatically.
+    await fetchFlows()
   } finally {
     duplicating.value.delete(flow.id)
   }
 }
 
 async function toggleFlow(flow: ChatbotFlow) {
+  if (!canWrite.value || toggling.value.has(flow.id)) return
+  toggling.value.add(flow.id)
   try {
     await chatbotService.updateFlow(flow.id, { enabled: !flow.enabled })
     flow.enabled = !flow.enabled
-    toast.success(flow.enabled ? t('common.enabledSuccess', { resource: t('resources.Flow') }) : t('common.disabledSuccess', { resource: t('resources.Flow') }))
+    toast.success(
+      flow.enabled
+        ? t('common.enabledSuccess', { resource: t('resources.Flow') })
+        : t('common.disabledSuccess', { resource: t('resources.Flow') }),
+    )
   } catch (error: any) {
-    toast.error(getErrorMessage(error, t('common.failedToggle', { resource: t('resources.flow') })))
+    toast.error(
+      getErrorMessage(
+        error,
+        t('common.failedToggle', { resource: t('resources.flow') }),
+      ),
+    )
+  } finally {
+    toggling.value.delete(flow.id)
   }
 }
 
@@ -142,7 +210,12 @@ async function confirmDeleteFlow() {
     flowToDelete.value = null
     await fetchFlows()
   } catch (error: any) {
-    toast.error(getErrorMessage(error, t('common.failedDelete', { resource: t('resources.flow') })))
+    toast.error(
+      getErrorMessage(
+        error,
+        t('common.failedDelete', { resource: t('resources.flow') }),
+      ),
+    )
   } finally {
     isDeleting.value = false
   }
@@ -156,10 +229,18 @@ async function confirmDeleteFlow() {
       :icon="Workflow"
       icon-gradient="bg-gradient-to-br from-purple-500 to-pink-600 shadow-purple-500/20"
       back-link="/chatbot"
-      :breadcrumbs="[{ label: $t('chatbotFlows.backToChatbot'), href: '/chatbot' }, { label: $t('nav.flows') }]"
+      :breadcrumbs="[
+        { label: $t('chatbotFlows.backToChatbot'), href: '/chatbot' },
+        { label: $t('nav.flows') },
+      ]"
     >
       <template #actions>
-        <Button variant="outline" size="sm" @click="createFlow">
+        <Button
+          v-if="canWrite"
+          size="sm"
+          class="min-h-[44px]"
+          @click="createFlow"
+        >
           <Plus class="h-4 w-4 mr-2" />
           {{ $t('chatbotFlows.createFlow') }}
         </Button>
@@ -167,16 +248,22 @@ async function confirmDeleteFlow() {
     </PageHeader>
 
     <ScrollArea class="flex-1">
-      <div class="p-6">
+      <div class="p-4 md:p-6 pb-16">
         <div>
           <Card>
             <CardHeader>
               <div class="flex items-center justify-between flex-wrap gap-4">
                 <div>
                   <CardTitle>{{ $t('chatbotFlows.yourFlows') }}</CardTitle>
-                  <CardDescription>{{ $t('chatbotFlows.yourFlowsDesc') }}</CardDescription>
+                  <CardDescription>{{
+                    $t('chatbotFlows.yourFlowsDesc')
+                  }}</CardDescription>
                 </div>
-                <SearchInput v-model="searchQuery" :placeholder="$t('chatbotFlows.searchFlows') + '...'" class="w-64" />
+                <SearchInput
+                  v-model="searchQuery"
+                  :placeholder="$t('chatbotFlows.searchFlows') + '...'"
+                  class="w-full sm:w-64"
+                />
               </div>
             </CardHeader>
             <CardContent>
@@ -193,8 +280,16 @@ async function confirmDeleteFlow() {
                 :columns="columns"
                 :is-loading="isLoading"
                 :empty-icon="Workflow"
-                :empty-title="searchQuery ? $t('chatbotFlows.noMatchingFlows') : $t('chatbotFlows.noFlowsYet')"
-                :empty-description="searchQuery ? $t('chatbotFlows.noMatchingFlowsDesc') : $t('chatbotFlows.noFlowsYetDesc')"
+                :empty-title="
+                  searchQuery
+                    ? $t('chatbotFlows.noMatchingFlows')
+                    : $t('chatbotFlows.noFlowsYet')
+                "
+                :empty-description="
+                  searchQuery
+                    ? $t('chatbotFlows.noMatchingFlowsDesc')
+                    : $t('chatbotFlows.noFlowsYetDesc')
+                "
                 server-pagination
                 :current-page="currentPage"
                 :total-items="totalItems"
@@ -205,40 +300,99 @@ async function confirmDeleteFlow() {
                 v-model:sort-direction="sortDirection"
               >
                 <template #cell-name="{ item: flow }">
-                  <span class="font-medium">{{ flow.name }}</span>
+                  <span class="block max-w-80 break-words font-medium">{{
+                    flow.name
+                  }}</span>
                 </template>
                 <template #cell-description="{ item: flow }">
-                  <span class="text-muted-foreground max-w-[200px] truncate block">{{ flow.description || $t('chatbotFlows.noDescription') }}</span>
+                  <span
+                    :title="flow.description"
+                    tabindex="0"
+                    class="text-muted-foreground max-w-[240px] line-clamp-2 focus:line-clamp-none focus:outline-primary"
+                    >{{
+                      flow.description || $t('chatbotFlows.noDescription')
+                    }}</span
+                  >
                 </template>
                 <template #cell-trigger_keywords="{ item: flow }">
                   <div class="flex flex-wrap gap-1">
-                    <Badge v-for="keyword in flow.trigger_keywords?.slice(0, 2)" :key="keyword" variant="secondary" class="text-xs">
+                    <Badge
+                      v-for="keyword in flow.trigger_keywords?.slice(0, 2)"
+                      :key="keyword"
+                      variant="secondary"
+                      class="text-xs"
+                    >
                       {{ keyword }}
                     </Badge>
-                    <Badge v-if="flow.trigger_keywords?.length > 2" variant="outline" class="text-xs">
+                    <Badge
+                      v-if="flow.trigger_keywords?.length > 2"
+                      variant="outline"
+                      class="text-xs"
+                    >
                       +{{ flow.trigger_keywords.length - 2 }}
                     </Badge>
-                    <span v-if="!flow.trigger_keywords?.length" class="text-muted-foreground text-sm">—</span>
+                    <span
+                      v-if="!flow.trigger_keywords?.length"
+                      class="text-muted-foreground text-sm"
+                      >—</span
+                    >
                   </div>
                 </template>
                 <template #cell-steps_count="{ item: flow }">
-                  <span class="text-muted-foreground">{{ flow.steps_count }}</span>
+                  <span class="text-muted-foreground">{{
+                    flow.steps_count ?? 0
+                  }}</span>
                 </template>
                 <template #cell-status="{ item: flow }">
                   <div class="flex items-center gap-2">
-                    <Switch :checked="flow.enabled" @update:checked="toggleFlow(flow)" />
-                    <span class="text-sm text-muted-foreground">{{ flow.enabled ? $t('chatbotFlows.active') : $t('chatbotFlows.inactive') }}</span>
+                    <Switch
+                      :checked="flow.enabled"
+                      :disabled="!canWrite || toggling.has(flow.id)"
+                      :aria-label="`${flow.name}: ${flow.enabled ? $t('chatbotFlows.active') : $t('chatbotFlows.inactive')}`"
+                      @update:checked="toggleFlow(flow)"
+                    />
+                    <span class="text-sm text-muted-foreground">{{
+                      flow.enabled
+                        ? $t('chatbotFlows.active')
+                        : $t('chatbotFlows.inactive')
+                    }}</span>
                   </div>
                 </template>
                 <template #cell-actions="{ item: flow }">
                   <div class="flex items-center justify-end gap-1">
-                    <IconButton v-if="canDuplicate" :icon="Copy" :label="$t('flows.duplicateTooltip')" class="h-8 w-8" :disabled="duplicating.has(flow.id)" :loading="duplicating.has(flow.id)" @click="duplicateFlow(flow)" />
-                    <IconButton :icon="Pencil" :label="$t('chatbotFlows.editFlowLabel')" class="h-8 w-8" @click="editFlow(flow)" />
-                    <IconButton :icon="Trash2" :label="$t('chatbotFlows.deleteFlowLabel')" class="h-8 w-8 text-destructive" @click="openDeleteDialog(flow)" />
+                    <IconButton
+                      v-if="canDuplicate"
+                      :icon="Copy"
+                      :label="$t('flows.duplicateTooltip')"
+                      :title="$t('flows.duplicateHelp')"
+                      class="min-h-[44px] min-w-[44px]"
+                      :disabled="duplicating.has(flow.id)"
+                      :loading="duplicating.has(flow.id)"
+                      @click="duplicateFlow(flow)"
+                    />
+                    <IconButton
+                      v-if="canWrite"
+                      :icon="Pencil"
+                      :label="$t('chatbotFlows.editFlowLabel')"
+                      class="min-h-[44px] min-w-[44px]"
+                      @click="editFlow(flow)"
+                    />
+                    <IconButton
+                      v-if="canWrite"
+                      :icon="Trash2"
+                      :label="$t('chatbotFlows.deleteFlowLabel')"
+                      class="min-h-[44px] min-w-[44px] text-destructive"
+                      @click="openDeleteDialog(flow)"
+                    />
                   </div>
                 </template>
                 <template #empty-action>
-                  <Button v-if="!searchQuery" variant="outline" size="sm" @click="createFlow">
+                  <Button
+                    v-if="!searchQuery && canWrite"
+                    size="sm"
+                    class="min-h-[44px]"
+                    @click="createFlow"
+                  >
                     <Plus class="h-4 w-4 mr-2" />
                     {{ $t('chatbotFlows.createFlow') }}
                   </Button>

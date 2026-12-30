@@ -52,7 +52,24 @@ func (a *App) DuplicateChatbotFlow(r *fastglue.Request) error {
 		if err := tx.Omit("IsEnabled").Create(&copy).Error; err != nil {
 			return err
 		}
-		return tx.Model(&copy).Update("is_enabled", false).Error
+		if err := tx.Model(&copy).Update("is_enabled", false).Error; err != nil {
+			return err
+		}
+		// Legacy authoring steps are configuration, not runtime sessions. Keep
+		// independent IDs while retaining named edges and external references.
+		var steps []models.ChatbotFlowStep
+		if err := tx.Where("flow_id = ?", source.ID).Find(&steps).Error; err != nil {
+			return err
+		}
+		for i := range steps {
+			steps[i].BaseModel = models.BaseModel{ID: uuid.New()}
+			steps[i].FlowID = copy.ID
+			steps[i].Flow, steps[i].Template = nil, nil
+		}
+		if len(steps) > 0 {
+			return tx.Create(&steps).Error
+		}
+		return nil
 	}); err != nil {
 		a.Log.Error("Failed to duplicate flow", "error", err)
 		return r.SendErrorEnvelope(500, "Failed to duplicate flow", nil, "")

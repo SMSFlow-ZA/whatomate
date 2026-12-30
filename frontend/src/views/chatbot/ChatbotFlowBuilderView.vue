@@ -1,13 +1,33 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, markRaw, watch } from 'vue'
+import {
+  ref,
+  computed,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  markRaw,
+  watch,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { useVueFlow, MarkerType, type NodeMouseEvent, type Edge, type EdgeMouseEvent, type Connection } from '@vue-flow/core'
+import {
+  useVueFlow,
+  MarkerType,
+  type NodeMouseEvent,
+  type Edge,
+  type EdgeMouseEvent,
+  type Connection,
+} from '@vue-flow/core'
 import { toast } from 'vue-sonner'
 
 import FlowCanvas from '@/components/shared/FlowCanvas.vue'
 import { chatbotService } from '@/services/api'
-import type { ChatFlowGraph, ChatNode, ChatEdge, ChatNodeType } from '@/services/api'
+import type {
+  ChatFlowGraph,
+  ChatNode,
+  ChatEdge,
+  ChatNodeType,
+} from '@/services/api'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -17,8 +37,18 @@ import { Textarea } from '@/components/ui/textarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Card, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import {
   ArrowLeft,
   Save,
@@ -45,7 +75,10 @@ import ConfirmDialog from '@/components/shared/ConfirmDialog.vue'
 import ErrorState from '@/components/shared/ErrorState.vue'
 import ChatNodeProperties from '@/components/chatbot/ChatNodeProperties.vue'
 import PanelConfigEditor from '@/components/chatbot/PanelConfigEditor.vue'
-import type { PanelConfig, AvailableVariable } from '@/components/chatbot/PanelConfigEditor.vue'
+import type {
+  PanelConfig,
+  AvailableVariable,
+} from '@/components/chatbot/PanelConfigEditor.vue'
 
 import ChatbotTextNode from '@/components/chatbot/nodes/ChatbotTextNode.vue'
 import ChatbotButtonsNode from '@/components/chatbot/nodes/ChatbotButtonsNode.vue'
@@ -71,7 +104,7 @@ const isNewFlow = computed(() => !flowId.value || route.path.endsWith('/new'))
 // Top-level flow metadata
 const name = ref('')
 const description = ref('')
-const enabled = ref(true)
+const enabled = ref(false)
 const triggerKeywords = ref('')
 const initialMessage = ref('Hi! Let me help you with that.')
 const completionMessage = ref('Thank you! We have all the information we need.')
@@ -88,6 +121,18 @@ const flowChannel = ref<'whatsapp' | 'sms'>('whatsapp')
 const isLoading = ref(true)
 const loadError = ref(false)
 const isSaving = ref(false)
+const editorBlocked = computed(
+  () => isLoading.value || loadError.value || isSaving.value,
+)
+const authoredNodeCount = computed(
+  () =>
+    nodes.value.filter((n) => n.id !== START_NODE_ID && n.type !== 'start')
+      .length,
+)
+let loadGeneration = 0
+onUnmounted(() => {
+  loadGeneration++
+})
 const hasUnsavedChanges = ref(false)
 const showDeleteNodeConfirm = ref(false)
 const cancelDialogOpen = ref(false)
@@ -125,15 +170,40 @@ const nodeTypes: any = {
 
 // Palette: 'prompt' and 'webhook' are internal-only — a Text node
 // becomes a prompt when the author sets an expected response.
-const palette: { type: ChatNodeType; label: string; icon: any; color: string }[] = [
+const palette: {
+  type: ChatNodeType
+  label: string
+  icon: any
+  color: string
+}[] = [
   { type: 'message', label: 'Text', icon: MessageSquare, color: 'bg-blue-600' },
-  { type: 'buttons', label: 'Buttons', icon: MousePointerClick, color: 'bg-purple-600' },
+  {
+    type: 'buttons',
+    label: 'Buttons',
+    icon: MousePointerClick,
+    color: 'bg-purple-600',
+  },
   { type: 'api_call', label: 'API', icon: Globe, color: 'bg-orange-600' },
-  { type: 'whatsapp_flow', label: 'WA Flow', icon: MessageCircle, color: 'bg-green-600' },
+  {
+    type: 'whatsapp_flow',
+    label: 'WA Flow',
+    icon: MessageCircle,
+    color: 'bg-green-600',
+  },
   { type: 'transfer', label: 'Transfer', icon: Users, color: 'bg-amber-600' },
-  { type: 'condition', label: 'Condition', icon: GitBranch, color: 'bg-indigo-600' },
+  {
+    type: 'condition',
+    label: 'Condition',
+    icon: GitBranch,
+    color: 'bg-indigo-600',
+  },
   { type: 'timing', label: 'Timing', icon: Clock, color: 'bg-cyan-600' },
-  { type: 'goto_flow', label: 'Go to Flow', icon: ExternalLink, color: 'bg-teal-600' },
+  {
+    type: 'goto_flow',
+    label: 'Go to Flow',
+    icon: ExternalLink,
+    color: 'bg-teal-600',
+  },
   { type: 'end', label: 'End', icon: StopCircle, color: 'bg-slate-600' },
 ]
 
@@ -193,11 +263,24 @@ function defaultConfigFor(type: ChatNodeType): Record<string, any> {
     case 'message':
       return { message: '' }
     case 'prompt':
-      return { body: '', store_as: '', validation_regex: '', validation_error: 'Invalid input. Please try again.', max_retries: 3 }
+      return {
+        body: '',
+        store_as: '',
+        validation_regex: '',
+        validation_error: 'Invalid input. Please try again.',
+        max_retries: 3,
+      }
     case 'buttons':
       return { body: '', buttons: [] }
     case 'api_call':
-      return { url: '', method: 'GET', headers: {}, body: '', response_mapping: {}, message_template: '' }
+      return {
+        url: '',
+        method: 'GET',
+        headers: {},
+        body: '',
+        response_mapping: {},
+        message_template: '',
+      }
     case 'whatsapp_flow':
       return { flow_id: '', header: '', body: '', cta: 'Open' }
     case 'transfer':
@@ -207,13 +290,48 @@ function defaultConfigFor(type: ChatNodeType): Record<string, any> {
     case 'timing':
       return {
         schedule: [
-          { day: 'monday', enabled: true, start_time: '09:00', end_time: '18:00' },
-          { day: 'tuesday', enabled: true, start_time: '09:00', end_time: '18:00' },
-          { day: 'wednesday', enabled: true, start_time: '09:00', end_time: '18:00' },
-          { day: 'thursday', enabled: true, start_time: '09:00', end_time: '18:00' },
-          { day: 'friday', enabled: true, start_time: '09:00', end_time: '18:00' },
-          { day: 'saturday', enabled: false, start_time: '09:00', end_time: '18:00' },
-          { day: 'sunday', enabled: false, start_time: '09:00', end_time: '18:00' },
+          {
+            day: 'monday',
+            enabled: true,
+            start_time: '09:00',
+            end_time: '18:00',
+          },
+          {
+            day: 'tuesday',
+            enabled: true,
+            start_time: '09:00',
+            end_time: '18:00',
+          },
+          {
+            day: 'wednesday',
+            enabled: true,
+            start_time: '09:00',
+            end_time: '18:00',
+          },
+          {
+            day: 'thursday',
+            enabled: true,
+            start_time: '09:00',
+            end_time: '18:00',
+          },
+          {
+            day: 'friday',
+            enabled: true,
+            start_time: '09:00',
+            end_time: '18:00',
+          },
+          {
+            day: 'saturday',
+            enabled: false,
+            start_time: '09:00',
+            end_time: '18:00',
+          },
+          {
+            day: 'sunday',
+            enabled: false,
+            start_time: '09:00',
+            end_time: '18:00',
+          },
         ],
       }
     case 'goto_flow':
@@ -242,7 +360,10 @@ const paletteLabels: Record<string, string> = {
 }
 
 function addNodeFromPalette(type: ChatNodeType) {
-  const pos = project({ x: window.innerWidth / 2 - 200, y: window.innerHeight / 2 - 200 })
+  const pos = project({
+    x: window.innerWidth / 2 - 200,
+    y: window.innerHeight / 2 - 200,
+  })
   const id = `node_${Date.now()}_${nodeCounter++}`
   addNodes([
     {
@@ -260,16 +381,18 @@ function addNodeFromPalette(type: ChatNodeType) {
   // path. Subsequent nodes are wired manually.
   const startHasOutgoing = edges.value.some((e) => e.source === START_NODE_ID)
   if (!startHasOutgoing && nodes.value.some((n) => n.id === START_NODE_ID)) {
-    addEdges([{
-      id: `edge_start_${id}`,
-      source: START_NODE_ID,
-      target: id,
-      sourceHandle: undefined,
-      type: 'default',
-      animated: true,
-      markerEnd: MarkerType.ArrowClosed,
-      label: '',
-    }])
+    addEdges([
+      {
+        id: `edge_start_${id}`,
+        source: START_NODE_ID,
+        target: id,
+        sourceHandle: undefined,
+        type: 'default',
+        animated: true,
+        markerEnd: MarkerType.ArrowClosed,
+        label: '',
+      },
+    ])
   }
   selectedNodeId.value = id
   hasUnsavedChanges.value = true
@@ -333,7 +456,13 @@ function onEdgeClick({ edge }: EdgeMouseEvent) {
   selectedNodeId.value = null
 }
 
-function onEdgeUpdate({ edge, connection }: { edge: Edge; connection: Connection }) {
+function onEdgeUpdate({
+  edge,
+  connection,
+}: {
+  edge: Edge
+  connection: Connection
+}) {
   removeEdges([edge])
   addEdges([
     {
@@ -376,7 +505,9 @@ function confirmDeleteSelectedNode() {
   if (!node) return
   if (node.type === 'start') return
   const nodeId = node.id
-  const connected = edges.value.filter((e) => e.source === nodeId || e.target === nodeId)
+  const connected = edges.value.filter(
+    (e) => e.source === nodeId || e.target === nodeId,
+  )
   if (connected.length > 0) removeEdges(connected)
   removeNodes([nodeId])
   selectedNodeId.value = null
@@ -414,7 +545,10 @@ function toGraphPayload(): ChatFlowGraph {
     entry = start.id
   } else {
     const nodesWithIncoming = new Set(ivrEdges.map((e) => e.to))
-    entry = ivrNodes.find((n) => !nodesWithIncoming.has(n.id))?.id || ivrNodes[0]?.id || ''
+    entry =
+      ivrNodes.find((n) => !nodesWithIncoming.has(n.id))?.id ||
+      ivrNodes[0]?.id ||
+      ''
   }
 
   return {
@@ -431,12 +565,25 @@ const availableVariables = computed<AvailableVariable[]>(() => {
   const out: AvailableVariable[] = []
   for (const n of nodes.value) {
     const cfg = (n.data?.config || {}) as Record<string, any>
-    if (n.type === 'prompt' && typeof cfg.store_as === 'string' && cfg.store_as.trim()) {
+    if (
+      n.type === 'prompt' &&
+      typeof cfg.store_as === 'string' &&
+      cfg.store_as.trim()
+    ) {
       out.push({ key: cfg.store_as.trim(), source: 'Store as', stepName: n.id })
     }
-    if (n.type === 'api_call' && cfg.response_mapping && typeof cfg.response_mapping === 'object') {
+    if (
+      n.type === 'api_call' &&
+      cfg.response_mapping &&
+      typeof cfg.response_mapping === 'object'
+    ) {
       for (const k of Object.keys(cfg.response_mapping)) {
-        if (k && k.trim()) out.push({ key: k.trim(), source: 'Response mapping', stepName: n.id })
+        if (k && k.trim())
+          out.push({
+            key: k.trim(),
+            source: 'Response mapping',
+            stepName: n.id,
+          })
       }
     }
   }
@@ -547,25 +694,36 @@ function loadGraph(graph: ChatFlowGraph) {
 }
 
 async function loadFlow() {
+  const generation = ++loadGeneration
   if (isNewFlow.value) {
+    enabled.value = true // Preserve the existing new-flow default; copies use their persisted state.
     ensureStartNode()
     isLoading.value = false
     return
   }
   isLoading.value = true
   loadError.value = false
+  enabled.value = false
   try {
     const response = await chatbotService.getFlow(flowId.value)
+    if (generation !== loadGeneration) return
     const flow = response.data.data || response.data
 
     flowChannel.value = flow.channel || 'whatsapp'
     name.value = flow.name || flow.Name || ''
     description.value = flow.description || flow.Description || ''
-    enabled.value = flow.is_enabled ?? flow.IsEnabled ?? flow.enabled ?? true
-    triggerKeywords.value = (flow.trigger_keywords || flow.TriggerKeywords || []).join(', ')
+    enabled.value = flow.is_enabled ?? flow.IsEnabled ?? flow.enabled ?? false
+    triggerKeywords.value = (
+      flow.trigger_keywords ||
+      flow.TriggerKeywords ||
+      []
+    ).join(', ')
     initialMessage.value = flow.initial_message || flow.InitialMessage || ''
-    completionMessage.value = flow.completion_message || flow.CompletionMessage || ''
-    onCompleteAction.value = (flow.on_complete_action || flow.OnCompleteAction || 'none') as 'none' | 'webhook'
+    completionMessage.value =
+      flow.completion_message || flow.CompletionMessage || ''
+    onCompleteAction.value = (flow.on_complete_action ||
+      flow.OnCompleteAction ||
+      'none') as 'none' | 'webhook'
     const wc = flow.completion_config || flow.CompletionConfig || {}
     completionConfig.value = {
       url: wc.url || '',
@@ -578,31 +736,49 @@ async function loadFlow() {
 
     createdAt.value = flow.created_at || ''
     updatedAt.value = flow.updated_at || ''
-    createdByName.value = flow.created_by_name || flow.created_by?.full_name || ''
-    updatedByName.value = flow.updated_by_name || flow.updated_by?.full_name || ''
+    createdByName.value =
+      flow.created_by_name || flow.created_by?.full_name || ''
+    updatedByName.value =
+      flow.updated_by_name || flow.updated_by?.full_name || ''
 
     const graph = flow.graph || flow.Graph
     if (graph && graph.version === 2) {
       loadGraph(graph)
+    } else if (graph && Object.keys(graph).length) {
+      throw new Error(
+        'Unsupported flow graph; preserve the saved configuration',
+      )
+    } else if (flow.legacy_steps_count > 0) {
+      throw new Error('Legacy steps require graph conversion before editing')
+    } else {
+      removeNodes(nodes.value.map((n) => n.id))
+      ensureStartNode()
     }
+    await nextTick() // Flush field watchers while this load is still guarded.
+    if (generation !== loadGeneration) return
+    hasUnsavedChanges.value = false
   } catch {
-    loadError.value = true
+    if (generation === loadGeneration) loadError.value = true
   } finally {
-    isLoading.value = false
+    if (generation === loadGeneration) isLoading.value = false
   }
 }
 
 async function loadAvailableFlows() {
   try {
     const res = await chatbotService.listFlows({ limit: 200 })
-    const list = (res.data as any)?.data?.flows || (res.data as any)?.flows || []
-    availableFlows.value = list.filter((f:any) => f.channel !== 'sms').map((f: any) => ({ id: f.id || f.ID, name: f.name || f.Name }))
+    const list =
+      (res.data as any)?.data?.flows || (res.data as any)?.flows || []
+    availableFlows.value = list
+      .filter((f: any) => f.channel !== 'sms')
+      .map((f: any) => ({ id: f.id || f.ID, name: f.name || f.Name }))
   } catch {
     availableFlows.value = []
   }
 }
 
 async function saveFlow() {
+  if (editorBlocked.value) return
   if (!name.value.trim()) {
     toast.error(t('flowBuilder.nameRequired', 'Name is required'))
     return
@@ -615,11 +791,15 @@ async function saveFlow() {
       name: name.value,
       channel: flowChannel.value,
       description: description.value,
-      trigger_keywords: triggerKeywords.value.split(',').map((k) => k.trim()).filter(Boolean),
+      trigger_keywords: triggerKeywords.value
+        .split(',')
+        .map((k) => k.trim())
+        .filter(Boolean),
       initial_message: initialMessage.value,
       completion_message: completionMessage.value,
       on_complete_action: onCompleteAction.value,
-      completion_config: onCompleteAction.value === 'webhook' ? completionConfig.value : {},
+      completion_config:
+        onCompleteAction.value === 'webhook' ? completionConfig.value : {},
       panel_config: panelConfig.value,
       enabled: enabled.value,
       graph,
@@ -628,7 +808,9 @@ async function saveFlow() {
     if (isNewFlow.value) {
       const response = await chatbotService.createFlow(data)
       const newFlow = response.data.data || response.data
-      toast.success(t('common.createdSuccess', { resource: t('resources.Flow') }))
+      toast.success(
+        t('common.createdSuccess', { resource: t('resources.Flow') }),
+      )
       router.replace(`/chatbot/flows/${newFlow.id}/edit`)
     } else {
       await chatbotService.updateFlow(flowId.value, data)
@@ -659,7 +841,10 @@ function confirmCancel() {
 
 // Webhook headers helpers (flow-level completion)
 function addCompletionHeader() {
-  completionConfig.value.headers = { ...(completionConfig.value.headers || {}), '': '' }
+  completionConfig.value.headers = {
+    ...(completionConfig.value.headers || {}),
+    '': '',
+  }
   hasUnsavedChanges.value = true
 }
 
@@ -673,7 +858,10 @@ function updateCompletionHeaderKey(oldKey: string, newKey: string) {
 }
 
 function updateCompletionHeaderValue(key: string, value: string) {
-  completionConfig.value.headers = { ...(completionConfig.value.headers || {}), [key]: value }
+  completionConfig.value.headers = {
+    ...(completionConfig.value.headers || {}),
+    [key]: value,
+  }
   hasUnsavedChanges.value = true
 }
 
@@ -685,8 +873,24 @@ function removeCompletionHeader(key: string) {
 }
 
 // Mark changes from text inputs.
-watch([name, description, enabled, triggerKeywords, initialMessage, completionMessage, onCompleteAction, panelConfig], () => {
-  if (!isLoading.value) hasUnsavedChanges.value = true
+watch(
+  [
+    name,
+    description,
+    enabled,
+    triggerKeywords,
+    initialMessage,
+    completionMessage,
+    onCompleteAction,
+    panelConfig,
+  ],
+  () => {
+    if (!isLoading.value) hasUnsavedChanges.value = true
+  },
+)
+
+watch(flowId, () => {
+  loadFlow()
 })
 
 onMounted(async () => {
@@ -706,46 +910,108 @@ onMounted(async () => {
 
         <div class="min-w-0 flex-1 flex flex-wrap items-center gap-3">
           <div class="min-w-0 flex flex-1 items-center gap-2 sm:flex-none">
-            <Label class="text-sm text-muted-foreground whitespace-nowrap">{{ $t('flowBuilder.name') }}</Label>
-            <Input v-model="name" :placeholder="$t('flowBuilder.namePlaceholder')" class="min-w-0 w-full sm:w-48 font-medium" />
+            <Label
+              for="chatbot-flow-name"
+              class="text-sm text-muted-foreground whitespace-nowrap"
+              >{{ $t('flowBuilder.name') }}</Label
+            >
+            <Input
+              id="chatbot-flow-name"
+              :disabled="editorBlocked"
+              v-model="name"
+              :placeholder="$t('flowBuilder.namePlaceholder')"
+              class="min-w-0 w-full sm:w-48 font-medium"
+            />
           </div>
           <div class="min-w-0 flex w-full items-center gap-2 sm:w-auto">
-            <Label class="text-sm text-muted-foreground whitespace-nowrap">{{ $t('flowBuilder.description') }}</Label>
-            <Input v-model="description" :placeholder="$t('flowBuilder.optional')" class="min-w-0 w-full sm:w-64" />
+            <Label
+              for="chatbot-flow-description"
+              class="text-sm text-muted-foreground whitespace-nowrap"
+              >{{ $t('flowBuilder.description') }}</Label
+            >
+            <Input
+              id="chatbot-flow-description"
+              :disabled="editorBlocked"
+              v-model="description"
+              :placeholder="$t('flowBuilder.optional')"
+              class="min-w-0 w-full sm:w-64"
+            />
           </div>
         </div>
 
         <div class="flex w-full flex-wrap items-center gap-3 xl:w-auto">
           <div class="flex items-center gap-2">
-            <Switch :checked="enabled" @update:checked="enabled = $event" />
-            <span class="text-sm">{{ enabled ? $t('flowBuilder.enabled') : $t('flowBuilder.disabled') }}</span>
+            <Switch
+              :checked="enabled"
+              :disabled="editorBlocked"
+              :aria-label="$t('chatbotFlows.status')"
+              @update:checked="enabled = $event"
+            />
+            <span class="text-sm">{{
+              isLoading
+                ? $t('common.loading')
+                : enabled
+                  ? $t('chatbotFlows.active')
+                  : $t('chatbotFlows.inactive')
+            }}</span>
           </div>
 
-          <Button variant="outline" size="sm" @click="showPreview = true" :disabled="nodes.length === 0">
+          <Button
+            variant="outline"
+            size="sm"
+            @click="showPreview = true"
+            :disabled="editorBlocked || authoredNodeCount === 0"
+          >
             <Play class="h-4 w-4 mr-1" />
             {{ $t('flowBuilder.preview', 'Preview') }}
           </Button>
-          <Button variant="outline" @click="handleCancel">{{ $t('flowBuilder.cancel') }}</Button>
-          <Button @click="saveFlow" :disabled="isSaving">
+          <Button variant="outline" @click="handleCancel">{{
+            $t('flowBuilder.cancel')
+          }}</Button>
+          <Button @click="saveFlow" :disabled="editorBlocked">
             <Save class="h-4 w-4 mr-2" />
-            {{ isSaving ? $t('flowBuilder.saving') + '...' : $t('flowBuilder.saveFlow') }}
+            {{
+              isSaving
+                ? $t('flowBuilder.saving') + '...'
+                : $t('flowBuilder.saveFlow')
+            }}
           </Button>
-          <Button variant="outline" size="sm" class="md:hidden" :aria-expanded="mobilePanelOpen" aria-controls="chatbot-properties" @click="mobilePanelOpen = !mobilePanelOpen">
-            {{ mobilePanelOpen ? $t('flowBuilder.backToCanvas') : $t('flowBuilder.properties') }}
+          <Button
+            variant="outline"
+            size="sm"
+            class="md:hidden"
+            :aria-expanded="mobilePanelOpen"
+            aria-controls="chatbot-properties"
+            @click="mobilePanelOpen = !mobilePanelOpen"
+          >
+            {{
+              mobilePanelOpen
+                ? $t('flowBuilder.backToCanvas')
+                : $t('flowBuilder.properties')
+            }}
           </Button>
         </div>
       </div>
     </header>
 
     <!-- Node palette -->
-    <div class="flex items-center gap-2 px-4 py-2 border-b bg-muted/30 overflow-x-auto shrink-0">
+    <div
+      class="flex items-center gap-2 px-4 py-2 border-b bg-muted/30 overflow-x-auto shrink-0"
+    >
       <span class="text-xs text-muted-foreground shrink-0">Add node:</span>
       <Button
-        v-for="p in palette.filter(p => flowChannel !== 'sms' || ['message','buttons','condition','timing','end'].includes(p.type))"
+        v-for="p in palette.filter(
+          (p) =>
+            flowChannel !== 'sms' ||
+            ['message', 'buttons', 'condition', 'timing', 'end'].includes(
+              p.type,
+            ),
+        )"
         :key="p.type"
         variant="outline"
         size="sm"
         class="h-7 text-xs gap-1.5 shrink-0"
+        :disabled="editorBlocked"
         @click="addNodeFromPalette(p.type)"
       >
         <div :class="['w-2 h-2 rounded-full', p.color]" />
@@ -757,19 +1023,36 @@ onMounted(async () => {
     <!-- Main: canvas + right panel -->
     <div class="min-h-0 min-w-0 flex-1 flex overflow-hidden">
       <!-- Canvas -->
-      <div class="min-w-0 flex-1 relative" :class="mobilePanelOpen ? 'hidden md:block' : 'block'">
-        <div v-if="isLoading" class="absolute inset-0 flex items-center justify-center bg-background/80 z-10">
-          <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+      <div
+        class="min-w-0 flex-1 relative"
+        :class="mobilePanelOpen ? 'hidden md:block' : 'block'"
+      >
+        <div
+          v-if="isLoading"
+          class="absolute inset-0 flex items-center justify-center bg-background/80 z-10"
+        >
+          <div
+            class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"
+          />
         </div>
         <ErrorState
           v-else-if="loadError"
           :title="$t('flowBuilder.loadFailed', 'Failed to load flow')"
-          :description="$t('flowBuilder.loadFailedDesc', 'Try reloading or go back to the flow list.')"
+          :description="
+            $t(
+              'flowBuilder.loadFailedDesc',
+              'Try reloading or go back to the flow list.',
+            )
+          "
           class="absolute inset-0 z-10 bg-background"
         >
           <template #action>
             <div class="flex gap-2">
-              <Button variant="outline" size="sm" @click="router.push('/chatbot/flows')">
+              <Button
+                variant="outline"
+                size="sm"
+                @click="router.push('/chatbot/flows')"
+              >
                 {{ $t('common.goBack', 'Go back') }}
               </Button>
               <Button size="sm" @click="loadFlow">
@@ -778,6 +1061,17 @@ onMounted(async () => {
             </div>
           </template>
         </ErrorState>
+        <div
+          v-if="!isLoading && !loadError && authoredNodeCount === 0"
+          class="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center p-6"
+        >
+          <div class="max-w-sm text-center">
+            <h2 class="text-base font-semibold">No conversation steps</h2>
+            <p class="mt-2 text-sm text-muted-foreground">
+              Add a node to start building this flow.
+            </p>
+          </div>
+        </div>
         <FlowCanvas
           :node-types="nodeTypes"
           edge-type="default"
@@ -790,9 +1084,16 @@ onMounted(async () => {
       </div>
 
       <!-- Right panel -->
-      <Card id="chatbot-properties" class="w-full max-w-full md:w-[420px] min-h-0 min-w-0 border-y-0 border-r-0 rounded-none shrink-0 flex-col" :class="mobilePanelOpen ? 'flex' : 'hidden md:flex'">
+      <Card
+        id="chatbot-properties"
+        class="w-full max-w-full md:w-[420px] min-h-0 min-w-0 border-y-0 border-r-0 rounded-none shrink-0 flex-col"
+        :class="mobilePanelOpen ? 'flex' : 'hidden md:flex'"
+      >
         <!-- Node properties when a node is selected -->
-        <div v-if="selectedChatNode && selectedChatNode.type !== 'start'" class="flex-1 overflow-y-auto">
+        <div
+          v-if="selectedChatNode && selectedChatNode.type !== 'start'"
+          class="flex-1 overflow-y-auto"
+        >
           <ChatNodeProperties
             :node="selectedChatNode"
             :sms-flow="flowChannel === 'sms'"
@@ -807,48 +1108,102 @@ onMounted(async () => {
         <ScrollArea v-else orientation="vertical" class="flex-1">
           <div class="p-4 space-y-4 min-w-0">
             <CardHeader class="p-0 pb-2">
-              <CardTitle class="text-sm font-medium">{{ $t('flowBuilder.flowSettings') }}</CardTitle>
+              <CardTitle class="text-sm font-medium">{{
+                $t('flowBuilder.flowSettings')
+              }}</CardTitle>
             </CardHeader>
 
-            <label class="block space-y-1 text-xs">Flow channel<select v-model="flowChannel" :disabled="!isNewFlow" class="w-full rounded border bg-background p-2"><option value="whatsapp">WhatsApp</option><option value="sms">SMS</option></select></label>
-            <p v-if="flowChannel === 'sms'" class="text-xs text-muted-foreground">Bind this flow to an SMS connection under Settings → Channels. SMS replies do not open a WhatsApp session.</p>
+            <label class="block space-y-1 text-xs"
+              >Flow channel<select
+                v-model="flowChannel"
+                :disabled="!isNewFlow"
+                class="w-full rounded border bg-background p-2"
+              >
+                <option value="whatsapp">WhatsApp</option>
+                <option value="sms">SMS</option>
+              </select></label
+            >
+            <p
+              v-if="flowChannel === 'sms'"
+              class="text-xs text-muted-foreground"
+            >
+              Bind this flow to an SMS connection under Settings → Channels. SMS
+              replies do not open a WhatsApp session.
+            </p>
             <!-- Trigger keywords -->
             <div class="space-y-1.5">
-              <Label class="text-xs">{{ $t('flowBuilder.triggerKeywords') }}</Label>
-              <Input v-model="triggerKeywords" :placeholder="$t('flowBuilder.triggerKeywordsPlaceholder')" class="h-8 text-xs" />
-              <p class="text-[10px] text-muted-foreground">{{ $t('flowBuilder.triggerKeywordsHint') }}</p>
+              <Label class="text-xs">{{
+                $t('flowBuilder.triggerKeywords')
+              }}</Label>
+              <Input
+                v-model="triggerKeywords"
+                :placeholder="$t('flowBuilder.triggerKeywordsPlaceholder')"
+                class="h-8 text-xs"
+              />
+              <p class="text-[10px] text-muted-foreground">
+                {{ $t('flowBuilder.triggerKeywordsHint') }}
+              </p>
+              <p class="text-xs text-muted-foreground">
+                Use distinct keywords for active flows. When keywords overlap,
+                flow selection order is not guaranteed.
+              </p>
             </div>
 
             <Separator />
 
             <!-- Initial message -->
             <div class="space-y-1.5">
-              <Label class="text-xs">{{ $t('flowBuilder.initialMessage') }}</Label>
-              <Textarea v-model="initialMessage" :placeholder="$t('flowBuilder.initialMessagePlaceholder')" :rows="2" class="text-xs" />
+              <Label class="text-xs">{{
+                $t('flowBuilder.initialMessage')
+              }}</Label>
+              <Textarea
+                v-model="initialMessage"
+                :placeholder="$t('flowBuilder.initialMessagePlaceholder')"
+                :rows="2"
+                class="text-xs"
+              />
             </div>
 
             <!-- Completion message -->
             <div class="space-y-1.5">
-              <Label class="text-xs">{{ $t('flowBuilder.completionMessage') }}</Label>
-              <Textarea v-model="completionMessage" :placeholder="$t('flowBuilder.completionMessagePlaceholder')" :rows="2" class="text-xs" />
+              <Label class="text-xs">{{
+                $t('flowBuilder.completionMessage')
+              }}</Label>
+              <Textarea
+                v-model="completionMessage"
+                :placeholder="$t('flowBuilder.completionMessagePlaceholder')"
+                :rows="2"
+                class="text-xs"
+              />
             </div>
 
             <Separator />
 
             <!-- On complete action -->
             <Collapsible v-model:open="completionConfigOpen">
-              <CollapsibleTrigger class="flex items-center justify-between w-full py-1 text-sm font-medium">
+              <CollapsibleTrigger
+                class="flex items-center justify-between w-full py-1 text-sm font-medium"
+              >
                 {{ $t('flowBuilder.onCompletion') }}
-                <component :is="completionConfigOpen ? ChevronDown : ChevronRight" class="h-4 w-4" />
+                <component
+                  :is="completionConfigOpen ? ChevronDown : ChevronRight"
+                  class="h-4 w-4"
+                />
               </CollapsibleTrigger>
               <CollapsibleContent class="pt-3 space-y-3">
                 <div class="space-y-1.5">
                   <Label class="text-xs">{{ $t('flowBuilder.action') }}</Label>
                   <Select v-model="onCompleteAction">
-                    <SelectTrigger class="h-8 text-xs"><SelectValue /></SelectTrigger>
+                    <SelectTrigger class="h-8 text-xs"
+                      ><SelectValue
+                    /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">{{ $t('flowBuilder.noAction') }}</SelectItem>
-                      <SelectItem value="webhook">{{ $t('flowBuilder.sendToWebhook') }}</SelectItem>
+                      <SelectItem value="none">{{
+                        $t('flowBuilder.noAction')
+                      }}</SelectItem>
+                      <SelectItem value="webhook">{{
+                        $t('flowBuilder.sendToWebhook')
+                      }}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -857,9 +1212,13 @@ onMounted(async () => {
                   <div class="space-y-3 p-3 border rounded-lg bg-muted/30">
                     <div class="flex gap-2">
                       <div class="w-20">
-                        <Label class="text-[10px]">{{ $t('flowBuilder.method') }}</Label>
+                        <Label class="text-[10px]">{{
+                          $t('flowBuilder.method')
+                        }}</Label>
                         <Select v-model="completionConfig.method">
-                          <SelectTrigger class="h-7 text-xs"><SelectValue /></SelectTrigger>
+                          <SelectTrigger class="h-7 text-xs"
+                            ><SelectValue
+                          /></SelectTrigger>
                           <SelectContent>
                             <SelectItem value="GET">GET</SelectItem>
                             <SelectItem value="POST">POST</SelectItem>
@@ -870,37 +1229,67 @@ onMounted(async () => {
                       </div>
                       <div class="flex-1">
                         <Label class="text-[10px]">URL</Label>
-                        <Input v-model="completionConfig.url" placeholder="https://example.com/hook" class="h-7 text-xs font-mono" />
+                        <Input
+                          v-model="completionConfig.url"
+                          placeholder="https://example.com/hook"
+                          class="h-7 text-xs font-mono"
+                        />
                       </div>
                     </div>
                     <div class="space-y-2">
                       <div class="flex items-center justify-between">
-                        <Label class="text-[10px]">{{ $t('flowBuilder.headers') }}</Label>
-                        <Button variant="ghost" size="sm" class="h-5 text-[10px] px-1" @click="addCompletionHeader">
+                        <Label class="text-[10px]">{{
+                          $t('flowBuilder.headers')
+                        }}</Label>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          class="h-5 text-[10px] px-1"
+                          @click="addCompletionHeader"
+                        >
                           <Plus class="h-3 w-3" />
                         </Button>
                       </div>
-                      <div v-for="(val, key) in completionConfig.headers" :key="key" class="flex gap-1">
+                      <div
+                        v-for="(val, key) in completionConfig.headers"
+                        :key="key"
+                        class="flex gap-1"
+                      >
                         <Input
                           :model-value="String(key)"
-                          @update:model-value="(v: string) => updateCompletionHeaderKey(String(key), v)"
+                          @update:model-value="
+                            (v: string) =>
+                              updateCompletionHeaderKey(String(key), v)
+                          "
                           placeholder="Key"
                           class="h-6 text-[10px] flex-1"
                         />
                         <Input
                           :model-value="String(val)"
-                          @update:model-value="(v: string) => updateCompletionHeaderValue(String(key), v)"
+                          @update:model-value="
+                            (v: string) =>
+                              updateCompletionHeaderValue(String(key), v)
+                          "
                           placeholder="Value"
                           class="h-6 text-[10px] flex-1"
                         />
-                        <Button variant="ghost" size="icon" class="h-5 w-5" @click="removeCompletionHeader(String(key))">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          class="h-5 w-5"
+                          @click="removeCompletionHeader(String(key))"
+                        >
                           <Trash2 class="h-3 w-3 text-destructive" />
                         </Button>
                       </div>
                     </div>
                     <div class="space-y-1">
                       <Label class="text-[10px]">Body</Label>
-                      <Textarea v-model="completionConfig.body" :rows="2" class="text-[10px] font-mono" />
+                      <Textarea
+                        v-model="completionConfig.body"
+                        :rows="2"
+                        class="text-[10px] font-mono"
+                      />
                     </div>
                   </div>
                 </template>
@@ -911,9 +1300,14 @@ onMounted(async () => {
 
             <!-- Contact panel display config -->
             <Collapsible v-model:open="panelConfigOpen">
-              <CollapsibleTrigger class="flex items-center justify-between w-full py-1 text-sm font-medium">
+              <CollapsibleTrigger
+                class="flex items-center justify-between w-full py-1 text-sm font-medium"
+              >
                 Contact panel display
-                <component :is="panelConfigOpen ? ChevronDown : ChevronRight" class="h-4 w-4" />
+                <component
+                  :is="panelConfigOpen ? ChevronDown : ChevronRight"
+                  class="h-4 w-4"
+                />
               </CollapsibleTrigger>
               <CollapsibleContent class="pt-3">
                 <PanelConfigEditor
@@ -927,9 +1321,14 @@ onMounted(async () => {
             <template v-if="!isNewFlow">
               <Separator />
               <Collapsible v-model:open="activityOpen">
-                <CollapsibleTrigger class="flex items-center justify-between w-full py-1 text-sm font-medium">
+                <CollapsibleTrigger
+                  class="flex items-center justify-between w-full py-1 text-sm font-medium"
+                >
                   Activity
-                  <component :is="activityOpen ? ChevronDown : ChevronRight" class="h-4 w-4" />
+                  <component
+                    :is="activityOpen ? ChevronDown : ChevronRight"
+                    class="h-4 w-4"
+                  />
                 </CollapsibleTrigger>
                 <CollapsibleContent class="pt-3 space-y-3">
                   <MetadataPanel
@@ -938,7 +1337,11 @@ onMounted(async () => {
                     :created-by-name="createdByName"
                     :updated-by-name="updatedByName"
                   />
-                  <AuditLogPanel :key="auditRefreshKey" resource-type="chatbot_flow" :resource-id="flowId" />
+                  <AuditLogPanel
+                    :key="auditRefreshKey"
+                    resource-type="chatbot_flow"
+                    :resource-id="flowId"
+                  />
                 </CollapsibleContent>
               </Collapsible>
             </template>
@@ -953,7 +1356,17 @@ onMounted(async () => {
         <DialogTitle class="sr-only">Flow preview</DialogTitle>
         <InteractivePreview
           :graph="previewGraph"
-          :flow-data="{ name, description, trigger_keywords: triggerKeywords, initial_message: initialMessage, completion_message: completionMessage, enabled, steps: [] } as any"
+          :flow-data="
+            {
+              name,
+              description,
+              trigger_keywords: triggerKeywords,
+              initial_message: initialMessage,
+              completion_message: completionMessage,
+              enabled,
+              steps: [],
+            } as any
+          "
         />
       </DialogContent>
     </Dialog>
@@ -962,11 +1375,31 @@ onMounted(async () => {
     <ConfirmDialog
       v-model:open="showDeleteNodeConfirm"
       :title="$t('flowBuilder.deleteNodeConfirmTitle', 'Delete node?')"
-      :description="$t('flowBuilder.deleteNodeConfirmDesc', 'The node and all its connections will be removed.')"
+      :description="
+        $t(
+          'flowBuilder.deleteNodeConfirmDesc',
+          'The node and all its connections will be removed.',
+        )
+      "
       :confirm-label="$t('common.delete')"
       variant="destructive"
       @confirm="confirmDeleteSelectedNode"
     />
-    <UnsavedChangesDialog :open="cancelDialogOpen" @stay="cancelDialogOpen = false" @leave="confirmCancel" />
+    <UnsavedChangesDialog
+      :open="cancelDialogOpen"
+      @stay="cancelDialogOpen = false"
+      @leave="confirmCancel"
+    />
   </div>
 </template>
+
+<style scoped>
+header button,
+header :deep(button),
+header :deep(input) {
+  min-height: 44px;
+}
+header :deep(input) {
+  font-size: 16px;
+}
+</style>

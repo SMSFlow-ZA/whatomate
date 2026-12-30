@@ -389,7 +389,7 @@ export const chatbotService = {
   deleteKeyword: (id: string) => api.delete(`/chatbot/keywords/${id}`),
 
   // Flows
-  listFlows: (params?: { search?: string; page?: number; limit?: number }) =>
+  listFlows: (params?: { search?: string; page?: number; limit?: number; sort?: string; direction?: string }) =>
     api.get<{ flows: any[]; total?: number }>('/chatbot/flows', { params }),
   getFlow: (id: string) => api.get(`/chatbot/flows/${id}`),
   createFlow: (data: any) => api.post('/chatbot/flows', data),

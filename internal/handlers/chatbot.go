@@ -80,6 +80,7 @@ type KeywordRuleResponse struct {
 
 // ChatbotFlowResponse represents a chatbot flow for API response
 type ChatbotFlowResponse struct {
+	StepsCount      int      `json:"steps_count"`
 	Channel         string   `json:"channel"`
 	ID              string   `json:"id"`
 	Name            string   `json:"name"`
@@ -857,10 +858,36 @@ func (a *App) ListChatbotFlows(r *fastglue.Request) error {
 	}
 
 	var total int64
-	query.Count(&total)
-
-	var flows []models.ChatbotFlow
-	if err := pg.Apply(query.Order("created_at DESC")).
+	if err := query.Count(&total).Error; err != nil {
+		return r.SendErrorEnvelope(503, "Flows unavailable", nil, "")
+	}
+	// Fixed identifiers only. Sorting happens before pagination; never interpolate
+	// a client-provided column or direction into SQL.
+	order := "created_at DESC, id ASC"
+	if sort := string(r.RequestCtx.QueryArgs().Peek("sort")); sort != "" {
+		column, ok := map[string]string{"name": "name", "enabled": "is_enabled", "steps_count": "steps_count", "created_at": "created_at"}[sort]
+		if !ok {
+			return r.SendErrorEnvelope(400, "Unsupported flow sort", nil, "")
+		}
+		direction := string(r.RequestCtx.QueryArgs().Peek("direction"))
+		if direction == "" {
+			direction = "asc"
+		}
+		if direction != "asc" && direction != "desc" {
+			return r.SendErrorEnvelope(400, "Unsupported sort direction", nil, "")
+		}
+		order = column + " " + direction + ", id ASC"
+	}
+	var flows []struct {
+		models.ChatbotFlow
+		StepsCount int
+	}
+	// Count authored v2 nodes (the start marker is not a conversation step).
+	// Older step-based flows remain readable without per-row queries.
+	projection := `chatbot_flows.*, CASE WHEN graph->>'version' = '2' AND jsonb_typeof(graph->'nodes') = 'array'
+	 THEN (SELECT count(*) FROM jsonb_array_elements(graph->'nodes') node WHERE coalesce(node->>'type','') <> 'start')
+	 ELSE (SELECT count(*) FROM chatbot_flow_steps step WHERE step.flow_id = chatbot_flows.id AND step.deleted_at IS NULL) END AS steps_count`
+	if err := pg.Apply(query.Select(projection).Order(order)).
 		Find(&flows).Error; err != nil {
 		a.Log.Error("Failed to fetch flows", "error", err)
 		return r.SendErrorEnvelope(fasthttp.StatusInternalServerError, "Failed to fetch flows", nil, "")
@@ -869,6 +896,7 @@ func (a *App) ListChatbotFlows(r *fastglue.Request) error {
 	response := make([]ChatbotFlowResponse, len(flows))
 	for i, flow := range flows {
 		response[i] = ChatbotFlowResponse{
+			StepsCount:      flow.StepsCount,
 			Channel:         flow.Channel,
 			ID:              flow.ID.String(),
 			Name:            flow.Name,
@@ -1005,7 +1033,14 @@ func (a *App) GetChatbotFlow(r *fastglue.Request) error {
 		return r.SendErrorEnvelope(fasthttp.StatusNotFound, "Flow not found", nil, "")
 	}
 
-	return r.SendEnvelope(flow)
+	var legacyCount int64
+	if err := a.DB.Model(&models.ChatbotFlowStep{}).Where("flow_id = ?", flow.ID).Count(&legacyCount).Error; err != nil {
+		return r.SendErrorEnvelope(503, "Flow steps unavailable", nil, "")
+	}
+	return r.SendEnvelope(struct {
+		models.ChatbotFlow
+		LegacyStepsCount int64 `json:"legacy_steps_count"`
+	}{flow, legacyCount})
 }
 
 // UpdateChatbotFlow updates a chatbot flow
