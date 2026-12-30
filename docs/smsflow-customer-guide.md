@@ -95,6 +95,28 @@ Confirmed WhatsApp delivery cancels a fallback that has not been dispatched.
 Both messages may arrive if WhatsApp delivers after the SMS was submitted.
 Never promise a customer that fallback can recall an already submitted SMS.
 
+The inbox shows **Applies to this message only**. A successful authored send
+resets fallback, timeout and consent for the next message. A failed or uncertain
+send keeps its draft for review rather than claiming success. Campaign and bot
+controls explicitly name their own configured scope.
+
+The SMS version has its own character/segment counter. Write final plain text in
+the inbox SMS version: the WhatsApp variable picker and personalisation controls
+do not change that separate field. Campaign and bot variables retain their
+existing supported resolution and final-recipient validation. A rich message
+requires an SMS alternative. Neither previews nor configuration send a message.
+
+Under an SMS host hold, a selected fallback blocks that authored send instead of
+silently dropping its SMS policy. Clear fallback explicitly to author an ordinary
+WhatsApp-only message, subject to the separate WhatsApp permissions, reply window
+and outbound hold. A disabled or unavailable SMS connection cannot be used.
+
+Messages with SMS attempts do not offer a generic WhatsApp retry. Expand
+**Delivery attempts** and retain the original message and attempt references for
+reconciliation. An unknown outcome must not be investigated by creating another
+submission. A host/connection stop prevents pending dispatch; it cannot recall a
+carrier-accepted message.
+
 ## Understand delivery and account messages
 
 | What you see | What it means and what to do |

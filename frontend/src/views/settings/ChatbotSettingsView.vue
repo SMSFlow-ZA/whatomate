@@ -107,6 +107,8 @@ const aiSettings = ref({
 })
 
 const isAIEnabled = ref(false)
+const savedAIEnabled = ref(false)
+const canWriteAI = computed(() => authStore.hasPermission('settings.chatbot', 'write'))
 
 const aiProviders = [
   { value: 'openai', label: 'OpenAI', models: ['gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo', 'gpt-3.5-turbo'] },
@@ -205,6 +207,7 @@ onMounted(async () => {
 
       const aiEnabledValue = chatbotData.settings.ai_enabled === true
       isAIEnabled.value = aiEnabledValue
+      savedAIEnabled.value = aiEnabledValue
       aiSettings.value = {
         ai_enabled: aiEnabledValue,
         ai_provider: chatbotData.settings.ai_provider || '',
@@ -321,6 +324,7 @@ async function saveAISettings() {
       payload.ai_api_key = aiSettings.value.ai_api_key
     }
     await chatbotService.updateSettings(payload)
+    savedAIEnabled.value = payload.ai_enabled
     toast.success(t('chatbotSettings.aiSettingsSaved'))
     aiSettings.value.ai_api_key = ''
     refreshActivityLog(aiLogKey)
@@ -379,25 +383,25 @@ function removeEscalationUser(userId: string) {
     <ScrollArea class="flex-1">
       <div class="p-6 space-y-4 max-w-4xl mx-auto">
         <Tabs default-value="messages" class="w-full">
-          <TabsList class="grid w-full grid-cols-5 mb-6">
-            <TabsTrigger value="messages">
-              <MessageSquare class="h-4 w-4 mr-2" />
+          <TabsList class="mb-6 grid h-auto min-h-12 w-full grid-cols-5">
+            <TabsTrigger value="messages" class="min-h-11 flex-col gap-1 px-1 py-2 text-xs sm:flex-row sm:px-3 sm:text-sm">
+              <MessageSquare class="h-4 w-4 sm:mr-2" />
               {{ $t('chatbotSettings.messages') }}
             </TabsTrigger>
-            <TabsTrigger value="agents">
-              <Users class="h-4 w-4 mr-2" />
+            <TabsTrigger value="agents" class="min-h-11 flex-col gap-1 px-1 py-2 text-xs sm:flex-row sm:px-3 sm:text-sm">
+              <Users class="h-4 w-4 sm:mr-2" />
               {{ $t('chatbotSettings.agents') }}
             </TabsTrigger>
-            <TabsTrigger value="hours">
-              <Clock class="h-4 w-4 mr-2" />
+            <TabsTrigger value="hours" class="min-h-11 flex-col gap-1 px-1 py-2 text-xs sm:flex-row sm:px-3 sm:text-sm">
+              <Clock class="h-4 w-4 sm:mr-2" />
               {{ $t('chatbotSettings.hours') }}
             </TabsTrigger>
-            <TabsTrigger value="sla">
-              <AlertTriangle class="h-4 w-4 mr-2" />
+            <TabsTrigger value="sla" class="min-h-11 flex-col gap-1 px-1 py-2 text-xs sm:flex-row sm:px-3 sm:text-sm">
+              <AlertTriangle class="h-4 w-4 sm:mr-2" />
               {{ $t('chatbotSettings.sla') }}
             </TabsTrigger>
-            <TabsTrigger value="ai">
-              <Brain class="h-4 w-4 mr-2" />
+            <TabsTrigger value="ai" class="min-h-11 flex-col gap-1 px-1 py-2 text-xs sm:flex-row sm:px-3 sm:text-sm">
+              <Brain class="h-4 w-4 sm:mr-2" />
               {{ $t('chatbotSettings.ai') }}
             </TabsTrigger>
           </TabsList>
@@ -819,6 +823,8 @@ function removeEscalationUser(userId: string) {
                   </div>
                   <Switch
                     :checked="isAIEnabled"
+                    :disabled="!canWriteAI || isSubmitting"
+                    aria-label="Enable AI Responses"
                     @update:checked="(val: boolean) => isAIEnabled = val"
                   />
                 </div>
@@ -826,7 +832,7 @@ function removeEscalationUser(userId: string) {
                 <div v-if="isAIEnabled" class="space-y-4 pt-2">
                   <Separator />
 
-                  <div class="grid grid-cols-2 gap-4">
+                  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div class="space-y-2">
                       <Label>{{ $t('chatbotSettings.aiProvider') }}</Label>
                       <Select v-model="aiSettings.ai_provider">
@@ -881,14 +887,14 @@ function removeEscalationUser(userId: string) {
                 </div>
 
                 <div class="flex justify-end pt-2">
-                  <Button @click="saveAISettings" :disabled="isSubmitting">
+                  <Button @click="saveAISettings" :disabled="isSubmitting || !canWriteAI">
                     <Loader2 v-if="isSubmitting" class="mr-2 h-4 w-4 animate-spin" />
                     {{ $t('chatbotSettings.saveChanges') }}
                   </Button>
                 </div>
               </CardContent>
             </Card>
-            <AIConnectionsPanel :key="orgID" :ai-enabled="isAIEnabled" @changed="refreshAIActivityLog" />
+            <AIConnectionsPanel :key="orgID" :ai-enabled="savedAIEnabled" @changed="refreshAIActivityLog" />
             <div v-if="orgID" class="mt-4">
               <AuditLogPanel :key="aiLogKey" resource-type="settings.chatbot.ai" :resource-id="orgID" />
             </div>

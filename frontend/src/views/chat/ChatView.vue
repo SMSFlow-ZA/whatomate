@@ -6,7 +6,7 @@ import ChannelOptions from '@/components/shared/ChannelOptions.vue'
 import SMSPreviewCounter from '@/components/shared/SMSPreviewCounter.vue'
 import MessageDeliveryDetails from '@/components/chat/MessageDeliveryDetails.vue'
 import type { SMSPreviewState } from '@/lib/channels'
-import { channelPayload, initialChannelOptions } from '@/lib/channels'
+import { channelPayload, initialChannelOptions, canRetryWhatsAppMessage } from '@/lib/channels'
 import { useI18n } from 'vue-i18n'
 import { useContactsStore, type Contact, type Message } from '@/stores/contacts'
 import { useAuthStore } from '@/stores/auth'
@@ -184,7 +184,9 @@ async function insertReplyVariable(token: string) {
   autoResizeTextarea()
 }
 async function sendPersonalisedReply(reply: PersonalisedReply) {
+  if (!requireChannelReady()) return
   if (inboxReadOnly.value || isSending.value || !contactsStore.currentContact || deliveryOptions.value.channel !== 'whatsapp') return
+  const sentDelivery = deliverySendContext()
   isSending.value = true
   personalisationError.value = ''
   const contact = contactsStore.currentContact.id, account = selectedAccount.value, organization = inboxOrg.value, authored = messageInput.value, cannedId = personalisedCanned.value?.id
@@ -193,6 +195,7 @@ async function sendPersonalisedReply(reply: PersonalisedReply) {
     await contactsStore.sendMessage(contact, reply.interactive ? 'interactive' : 'text', { body: reply.body }, contactsStore.replyingTo?.id, account || undefined,
       { ...channelPayload(deliveryOptions.value, !!reply.interactive), ...(reply.interactive ? { interactive: reply.interactive } : {}), client_message_id: reply.client_message_id, personalisation: reply.personalisation })
     if (cannedId) cannedResponsesService.use(cannedId).catch(() => {})
+    resetSentDelivery(sentDelivery)
     if (!sameContext()) return
     personalisationReview.value?.close()
     personalisedCanned.value = undefined
@@ -401,6 +404,19 @@ const isTagFilterOpen = ref(false)
 
 // Service window state
 const deliveryOptions = ref(initialChannelOptions())
+function deliverySendContext() {
+  return { contact: contactsStore.currentContact?.id, account: selectedAccount.value, organization: inboxOrg.value, options: JSON.stringify(deliveryOptions.value) }
+}
+function resetSentDelivery(sent: ReturnType<typeof deliverySendContext>) {
+  const current = deliverySendContext()
+  if (sent.contact === current.contact && sent.account === current.account && sent.organization === current.organization && sent.options === current.options) deliveryOptions.value = initialChannelOptions()
+}
+function requireChannelReady() {
+  if (!channelSendBlocked.value) return true
+  toast.error('Review the SMS configuration and sending status before continuing. No message was submitted.')
+  return false
+}
+
 const channelSendBlocked = ref(false)
 const smsPreview = ref<SMSPreviewState>({ characters: 0, segments: 0, maximum: 3, encoding: '', state: 'empty' })
 watch(() => [contactsStore.currentContact?.id, selectedAccount.value, inboxOrg.value, authStore.user?.id, deliveryOptions.value.channel], () => {
@@ -932,6 +948,7 @@ async function sendMessage() {
   }
 
   isSending.value = true
+  const sentDelivery = deliverySendContext()
   try {
     await contactsStore.sendMessage(
       contactsStore.currentContact.id,
@@ -941,6 +958,7 @@ async function sendMessage() {
       selectedAccount.value || undefined
       ,channelPayload(deliveryOptions.value, false)
     )
+    resetSentDelivery(sentDelivery)
     messageInput.value = ''
     contactsStore.clearReplyingTo()
     resetTextareaHeight()
@@ -956,6 +974,7 @@ async function sendMessage() {
 const retryingMessageId = ref<string | null>(null)
 
 async function retryMessage(message: Message) {
+  if (!canRetryWhatsAppMessage(message)) return
   if (inboxReadOnly.value || !canWriteChat.value) return
   if (!contactsStore.currentContact || retryingMessageId.value) return
 
@@ -1228,7 +1247,9 @@ async function sendCannedResponse() {
     }
   }
 
+  if (!requireChannelReady()) return
   isSendingCanned.value = true
+  const sentDelivery = deliverySendContext()
   try {
     await contactsStore.sendMessage(
       contactsStore.currentContact.id,
@@ -1238,6 +1259,7 @@ async function sendCannedResponse() {
       selectedAccount.value || undefined,
       { ...channelPayload(deliveryOptions.value, sendType === 'interactive'), ...(interactive ? { interactive } : {}) },
     )
+    resetSentDelivery(sentDelivery)
     cannedResponsesService.use(responseId).catch(() => {})
     contactsStore.clearReplyingTo()
     cannedDialogOpen.value = false
@@ -1338,6 +1360,7 @@ function handleTemplateWithParams(template: any, paramNames: string[]) {
 }
 
 async function sendTemplateMessage() {
+  if (!requireChannelReady()) return
   if (deliveryOptions.value.channel !== 'whatsapp') return
   if (inboxReadOnly.value || !canWriteChat.value) return
   if (!contactsStore.currentContact || !selectedTemplate.value) return
@@ -1384,6 +1407,7 @@ async function sendTemplateMessage() {
       : undefined
 
   isSendingTemplate.value = true
+  const sentDelivery = deliverySendContext()
   try {
     await contactsStore.sendTemplate(
       contactsStore.currentContact.id,
@@ -1395,6 +1419,7 @@ async function sendTemplateMessage() {
       headerParams,
       channelPayload(deliveryOptions.value, true)
     )
+    resetSentDelivery(sentDelivery)
     toast.success(t('chat.templateSent'))
     templateDialogOpen.value = false
     selectedTemplate.value = null
@@ -1920,12 +1945,14 @@ function getMediaType(mimeType: string): string {
 }
 
 async function sendMediaMessage() {
+  if (!requireChannelReady()) return
   if (deliveryOptions.value.channel !== 'whatsapp') return
   if(inboxReadOnly.value)return
   if (!canWriteChat.value) return
   if (!selectedFile.value || !contactsStore.currentContact) return
 
   isUploadingMedia.value = true
+  const sentDelivery = deliverySendContext()
   try {
     const formData = new FormData()
     const channel = channelPayload(deliveryOptions.value, true)
@@ -1961,6 +1988,7 @@ async function sendMediaMessage() {
       scrollToBottom()
     }
 
+    resetSentDelivery(sentDelivery)
     toast.success(t('chat.mediaSent'))
     closeMediaDialog()
   } catch (error: any) {
@@ -2406,7 +2434,7 @@ async function sendMediaMessage() {
                 ]"
               >
                 <!-- Reply preview (if this message is replying to another) -->
-                <MessageDeliveryDetails :channel="message.channel" :attempts="message.delivery_attempts" />
+                <MessageDeliveryDetails :message-id="message.id" :channel="message.channel" :attempts="message.delivery_attempts" />
                 <div
                   v-if="message.is_reply && message.reply_to_message"
                   class="reply-preview cursor-pointer text-xs"
@@ -2741,7 +2769,7 @@ async function sendMediaMessage() {
                   <Reply class="h-3 w-3" />
                 </Button>
                 <Button
-                  v-if="message.status === 'failed' && message.channel !== 'sms' && message.message_type !== 'template'"
+                  v-if="canRetryWhatsAppMessage(message) && message.message_type !== 'template'"
                   variant="ghost"
                   size="icon"
                   class="h-6 w-6 text-destructive hover:text-destructive"
@@ -2793,7 +2821,7 @@ async function sendMediaMessage() {
         <p v-if="inboxReadOnly" class="inbox-ui inbox-notice m-3" role="status">{{t(inboxCaseState==='failed'?'inboxRefinement.messagingUnavailable':inboxCaseState==='loading'?'inboxRefinement.messagingLoading':'inboxFollowup.historyReadOnly')}}</p>
         <!-- Message Input -->
         <div v-if="!inboxReadOnly && canWriteChat" class="p-4 border-t border-white/[0.08] light:border-gray-200 bg-[#0f0f10] light:bg-white">
-          <ChannelOptions :key="inboxOrg + '/' + authStore.user?.id + '/' + selectedAccount" v-model="deliveryOptions" :text="messageInput" :show-setup-hint="false" external-counter :disabled="isSending" @blocked="channelSendBlocked = $event" @preview="smsPreview = $event" />
+          <ChannelOptions :key="inboxOrg + '/' + authStore.user?.id + '/' + selectedAccount" v-model="deliveryOptions" :text="messageInput" :show-setup-hint="false" external-counter :disabled="isSending || isSendingCanned || isSendingTemplate || isUploadingMedia" @blocked="channelSendBlocked = $event" @preview="smsPreview = $event" />
           <div v-if="inboxEnabled && inboxAccountId" class="inbox-ui inbox-composer-tools">
             <InboxMacroPicker v-if="deliveryOptions.channel === 'whatsapp' && authStore.hasPermission('chat', 'write')" :account="inboxAccountId" :contact="contactsStore.currentContact.id" :users="assignableUsers" @applied="refreshInboxSummaries" />
             <template v-if="deliveryOptions.channel === 'whatsapp'">
@@ -2892,7 +2920,7 @@ async function sendMediaMessage() {
               <Send class="w-4 h-4 text-white" />
             </button>
           </form>
-          <SMSPreviewCounter v-if="deliveryOptions.channel === 'sms' || deliveryOptions.fallback_enabled" :preview="smsPreview" class="mt-2 px-2 pb-8" />
+          <SMSPreviewCounter v-if="deliveryOptions.channel === 'sms'" :preview="smsPreview" class="mt-2 px-2 pb-8" />
         </div>
         <div v-else-if="!canWriteChat" class="border-t border-border bg-background px-4 pt-3 pb-10">
           <ReadOnlyNotice :description="t('chat.readOnlyDescription', 'You can view this conversation and its delivery status. Your role does not allow replies, reactions or message retries.')" />

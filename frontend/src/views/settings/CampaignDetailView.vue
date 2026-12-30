@@ -1054,7 +1054,7 @@ onUnmounted(() => {
         <CardTitle class="text-sm font-medium">{{ $t('campaigns.details', 'Details') }}</CardTitle>
       </CardHeader>
       <CardContent class="space-y-4">
-        <ChannelOptions v-model="deliveryOptions" :text="form.sms_body" :rich="deliveryOptions.channel !== 'sms'" :allow-direct-sms="true" :disabled="!isDraft" />
+        <ChannelOptions allow-alternative-variables fallback-scope="Applies to this campaign only." v-model="deliveryOptions" :text="form.sms_body" :rich="deliveryOptions.channel !== 'sms'" :allow-direct-sms="true" :disabled="!isDraft" />
         <label v-if="deliveryOptions.channel === 'sms'" class="block text-sm">SMS text<textarea v-model="form.sms_body" :disabled="!isDraft" rows="4" class="mt-1 block w-full rounded border bg-background p-2" required /></label>
         <div class="space-y-1.5">
           <Label class="text-xs">{{ $t('campaigns.name', 'Name') }} *</Label>

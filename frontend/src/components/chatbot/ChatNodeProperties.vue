@@ -686,7 +686,7 @@ const typeLabel: Record<string, string> = {
 
     <div v-if="smsFlow && node.type === 'buttons'" class="space-y-2 border-t pt-3"><Label>SMS version with numbered choices</Label><Textarea :model-value="config.sms_text || ''" @update:model-value="v => updateConfig('sms_text', v)" placeholder="Reply 1 for Sales, 2 for Support" /><p class="text-xs text-muted-foreground">Use reply buttons as text choices; URL and phone buttons are unavailable on SMS.</p></div>
     <ChatIntakeSelect v-if="!smsFlow && ['prompt', 'buttons', 'whatsapp_flow'].includes(node.type)" :value="config.intake_mapping_id || ''" :step-type="node.type" :transport-blocked="intakeTransportBlocked" @select="v => updateConfig('intake_mapping_id', v)" />
-    <ChannelOptions v-if="!smsFlow && ['message','prompt','end','buttons'].includes(node.type)" :model-value="config.delivery_options || initialChannelOptions()" :text="textBodyValue || config.message || ''" :rich="node.type === 'buttons'" @update:model-value="v => updateConfig('delivery_options',v)" />
+    <ChannelOptions allow-alternative-variables fallback-scope="Applies to this bot action only." v-if="!smsFlow && ['message','prompt','end','buttons'].includes(node.type)" :model-value="config.delivery_options || initialChannelOptions()" :text="textBodyValue || config.message || ''" :rich="node.type === 'buttons'" @update:model-value="v => updateConfig('delivery_options',v)" />
     <!-- Skip condition. Evaluated by the runner before executing the
          node; truthy → fall through via the default edge without
          sending anything.

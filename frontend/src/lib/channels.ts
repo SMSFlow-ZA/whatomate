@@ -68,6 +68,20 @@ export interface DeliveryAttempt {
   due_at?: string
   connection_id?: string
 }
+
+// A logical message with SMS delivery work must be reconciled as the same
+// message. A generic WhatsApp retry must not replace an uncertain fallback.
+export function canRetryWhatsAppMessage(message: {
+  status: string
+  channel?: string
+  delivery_attempts?: DeliveryAttempt[]
+}): boolean {
+  return (
+    message.status === 'failed' &&
+    message.channel !== 'sms' &&
+    !message.delivery_attempts?.some((attempt) => attempt.channel === 'sms')
+  )
+}
 export const initialChannelOptions = (): ChannelOptions => ({
   channel: 'whatsapp',
   connection_id: '',
@@ -110,9 +124,10 @@ export function channelPayload(
   if (rich && !options.sms_text.trim())
     throw new Error('Add a separate SMS version for this rich message.')
   if (
-    !Number.isInteger(options.timeout_minutes) ||
-    options.timeout_minutes < 1 ||
-    options.timeout_minutes > 1440
+    options.timeout_enabled &&
+    (!Number.isInteger(options.timeout_minutes) ||
+      options.timeout_minutes < 1 ||
+      options.timeout_minutes > 1440)
   )
     throw new Error('Choose a timeout from 1 to 1440 minutes.')
   return {

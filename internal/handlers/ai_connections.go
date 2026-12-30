@@ -142,19 +142,31 @@ func (a *App) AssignAIConnection(r *fastglue.Request) error {
 		return aiConnectionError(r, aiconnections.ErrOff, 0)
 	}
 	var in struct {
-		AccountID      uuid.UUID  `json:"account_id"`
-		ConnectionID   *uuid.UUID `json:"connection_id"`
-		IncludeHistory bool       `json:"include_history"`
-		IncludeContext bool       `json:"include_context"`
+		AccountID               uuid.UUID  `json:"account_id"`
+		ConnectionID            *uuid.UUID `json:"connection_id"`
+		IncludeHistory          bool       `json:"include_history"`
+		IncludeContext          bool       `json:"include_context"`
+		DataSharingAcknowledged bool       `json:"data_sharing_acknowledged"`
+		ConnectionRevision      *int       `json:"connection_revision"`
 	}
 	if !readAIConnectionRequest(r, &in) || in.ConnectionID == nil {
 		return aiConnectionError(r, aiproviders.ErrInvalidRequest, 0)
 	}
-	if err := a.AIConnections.Assign(context.Background(), org, in.AccountID, *in.ConnectionID, in.IncludeHistory, in.IncludeContext); err != nil {
-		return aiConnectionError(r, err, 0)
+	if *in.ConnectionID != uuid.Nil && (!in.DataSharingAcknowledged || in.ConnectionRevision == nil) {
+		return r.SendErrorEnvelope(422, "Review and approve the data shared with this connection before saving the assignment", nil, "ai_data_approval_required")
+	}
+	var assignErr error
+	if *in.ConnectionID == uuid.Nil {
+		assignErr = a.AIConnections.Assign(context.Background(), org, in.AccountID, uuid.Nil, false, false)
+	} else {
+		assignErr = a.AIConnections.AssignRevision(context.Background(), org, in.AccountID, *in.ConnectionID, in.IncludeHistory, in.IncludeContext, *in.ConnectionRevision)
+	}
+	if assignErr != nil {
+		return aiConnectionError(r, assignErr, 0)
 	}
 	a.logAudit(org, user, models.ResourceSettingsChatbotAI, org, models.AuditActionUpdated, nil, map[string]any{
-		"account_id": in.AccountID, "connection_id": in.ConnectionID, "include_history": in.IncludeHistory, "include_context": in.IncludeContext})
+		"account_id": in.AccountID, "connection_id": in.ConnectionID, "include_history": in.IncludeHistory, "include_context": in.IncludeContext,
+		"data_sharing_acknowledged": in.DataSharingAcknowledged, "connection_revision": in.ConnectionRevision})
 	return r.SendEnvelope(map[string]string{"status": "ok"})
 }
 

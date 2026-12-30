@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import type { DeliveryAttempt } from '@/lib/channels'
-defineProps<{ channel?: string; attempts?: DeliveryAttempt[] }>()
+defineProps<{
+  messageId?: string
+  channel?: string
+  attempts?: DeliveryAttempt[]
+}>()
 function state(attempt: DeliveryAttempt) {
   if (attempt.status === 'sent') return 'Submitted'
   if (attempt.status === 'read' && attempt.channel === 'sms') return 'Delivered'
@@ -9,6 +13,7 @@ function state(attempt: DeliveryAttempt) {
       {
         submitted: 'Submitted',
         delivered: 'Delivered',
+        read: 'Read',
         failed: 'Failed',
         unknown: 'Unknown',
         queued: 'Queued',
@@ -35,6 +40,9 @@ function state(attempt: DeliveryAttempt) {
       >
         Delivery attempts ({{ attempts.length }})
       </summary>
+      <p v-if="messageId" class="mt-2 break-all">
+        Message reference: {{ messageId }}
+      </p>
       <ol class="mt-2 space-y-3">
         <li
           v-for="attempt in attempts"
@@ -46,6 +54,7 @@ function state(attempt: DeliveryAttempt) {
             }}{{ attempt.is_fallback ? ' fallback' : '' }} ·
             {{ state(attempt) }}
           </p>
+          <p class="break-all">Attempt reference: {{ attempt.id }}</p>
           <p v-if="attempt.connection_id">
             Connection reference:
             <span class="break-all">{{ attempt.connection_id }}</span>
@@ -59,7 +68,9 @@ function state(attempt: DeliveryAttempt) {
           <p v-if="attempt.error_code">Reason: {{ attempt.error_code }}</p>
           <p v-if="attempt.status === 'unknown'">
             The delivery outcome has not been confirmed. Wait for the delivery
-            report before taking further action.
+            report before taking further action. Review the original attempt and
+            available delivery reports; do not create a replacement send to
+            check its outcome.
           </p>
           <p
             v-if="
@@ -71,6 +82,13 @@ function state(attempt: DeliveryAttempt) {
           </p>
         </li>
       </ol>
+      <p
+        v-if="attempts.some((attempt) => attempt.channel === 'sms')"
+        class="mt-3"
+      >
+        Stopping pending SMS dispatch cannot recall a message already accepted
+        by the carrier.
+      </p>
     </details>
   </div>
 </template>

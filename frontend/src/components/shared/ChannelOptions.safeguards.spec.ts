@@ -60,6 +60,101 @@ afterEach(() => {
   vi.useRealTimers()
 })
 describe('channel composition safeguards', () => {
+  it('explains per-message fallback, the authored alternative, timeout and late delivery', async () => {
+    options.value = {
+      ...initialChannelOptions(),
+      fallback_enabled: true,
+      connection_id: 'c1',
+      sms_text: 'Synthetic SMS version',
+    }
+    await mount()
+    expect(root.textContent).toContain('Applies to this message only.')
+    expect(root.textContent).toContain('Both messages may arrive')
+    expect(root.textContent).toContain('default timeout is 10 minutes')
+    expect(root.textContent).toContain(
+      'Templates, media and buttons need an authored SMS version',
+    )
+    const input = root.querySelector('textarea')!
+    expect(
+      input.compareDocumentPosition(
+        root.querySelector('.sms-preview-counter')!,
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    await vi.advanceTimersByTimeAsync(301)
+    await flush()
+    expect(root.querySelector('.sms-preview-counter')?.textContent).toContain(
+      '1 of 3 segments',
+    )
+    expect(root.querySelector('input[type=number]')).toBeNull()
+  })
+  it('requires new consent when the alternative or timeout changes', async () => {
+    options.value = {
+      ...initialChannelOptions(),
+      fallback_enabled: true,
+      connection_id: 'c1',
+      sms_text: 'Synthetic',
+      consent_confirmed: true,
+    }
+    await mount()
+    await vi.advanceTimersByTimeAsync(301)
+    await flush()
+    expect(blocked).toHaveBeenLastCalledWith(false)
+    options.value = { ...options.value, sms_text: 'Changed alternative' }
+    await flush()
+    expect(options.value.consent_confirmed).toBe(false)
+    options.value = { ...options.value, consent_confirmed: true }
+    await flush()
+    options.value = { ...options.value, timeout_enabled: true }
+    await flush()
+    expect(options.value.consent_confirmed).toBe(false)
+  })
+  it('blocks unresolved inbox alternative variables and rejects invalid timeouts', async () => {
+    options.value = {
+      ...initialChannelOptions(),
+      fallback_enabled: true,
+      connection_id: 'c1',
+      sms_text: 'Hello {{contact_name}}',
+      consent_confirmed: true,
+    }
+    await mount()
+    await vi.advanceTimersByTimeAsync(301)
+    await flush()
+    expect(root.textContent).toContain('Write the final SMS text here')
+    expect(blocked).toHaveBeenLastCalledWith(true)
+    options.value = {
+      ...options.value,
+      sms_text: 'Final text',
+      timeout_enabled: true,
+      timeout_minutes: 1.5,
+      consent_confirmed: true,
+    }
+    await flush()
+    expect(root.textContent).toContain('whole number from 1 to 1440')
+    expect(blocked).toHaveBeenLastCalledWith(true)
+  })
+  it('lets ordinary WhatsApp continue under an SMS-only hold and blocks opted-in fallback', async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: {
+        connections: [connection],
+        dispatch_stopped: true,
+        outbound_held: false,
+      },
+    } as any)
+    await mount()
+    expect(blocked).toHaveBeenLastCalledWith(false)
+    options.value = {
+      ...initialChannelOptions(),
+      fallback_enabled: true,
+      connection_id: 'c1',
+      sms_text: 'Synthetic',
+      consent_confirmed: true,
+    }
+    await flush()
+    expect(blocked).toHaveBeenLastCalledWith(true)
+    options.value = initialChannelOptions()
+    await flush()
+    expect(blocked).toHaveBeenLastCalledWith(false)
+  })
   it('keeps WhatsApp as default and never silently enables fallback or consent', async () => {
     await mount()
     expect(options.value.channel).toBe('whatsapp')

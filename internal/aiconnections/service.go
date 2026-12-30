@@ -245,6 +245,16 @@ func (s *Service) Delete(ctx context.Context, org, id uuid.UUID) error {
 }
 
 func (s *Service) Assign(ctx context.Context, org, account, id uuid.UUID, history, includeContext bool) error {
+	return s.assign(ctx, org, account, id, history, includeContext, nil)
+}
+
+// AssignRevision binds approval to the exact connection configuration shown to
+// the administrator. The comparison shares the connection's assignment lock.
+func (s *Service) AssignRevision(ctx context.Context, org, account, id uuid.UUID, history, includeContext bool, revision int) error {
+	return s.assign(ctx, org, account, id, history, includeContext, &revision)
+}
+
+func (s *Service) assign(ctx context.Context, org, account, id uuid.UUID, history, includeContext bool, revision *int) error {
 	db := s.db.WithContext(ctx)
 	if id == uuid.Nil {
 		return db.Where("organization_id = ? AND account_id = ?", org, account).Delete(&models.ChatbotAIBinding{}).Error
@@ -253,6 +263,9 @@ func (s *Service) Assign(ctx context.Context, org, account, id uuid.UUID, histor
 		return ErrOff
 	}
 	return s.mutate(ctx, org, id, func(tx *gorm.DB, c models.ChatbotAIConnection) error {
+		if revision != nil && *revision != c.Revision {
+			return ErrChanged
+		}
 		if !s.Ready(c) {
 			return ErrNotReady
 		}
@@ -331,6 +344,13 @@ func (s *Service) Probe(ctx context.Context, org, id uuid.UUID) (time.Duration, 
 	_, err = s.call(ctx, c, 1024, func() []aiproviders.Message { return []aiproviders.Message{{Role: "user", Content: probePrompt}} })
 	elapsed := time.Since(start)
 	if err != nil {
+		// A failed explicit test must not leave a previous green qualification.
+		// Never invalidate a replacement configuration tested concurrently.
+		if updateErr := s.db.WithContext(ctx).Model(&models.ChatbotAIConnection{}).
+			Where("organization_id = ? AND id = ? AND revision = ?", org, id, c.Revision).
+			Updates(map[string]any{"tested_policy": "", "tested_at": nil}).Error; updateErr != nil {
+			return elapsed, updateErr
+		}
 		return elapsed, err
 	}
 	result := s.db.WithContext(ctx).Model(&models.ChatbotAIConnection{}).

@@ -36,6 +36,8 @@ const props = withDefaults(
     disabled?: boolean
     showSetupHint?: boolean
     externalCounter?: boolean
+    fallbackScope?: string
+    allowAlternativeVariables?: boolean
   }>(),
   {
     text: '',
@@ -44,6 +46,8 @@ const props = withDefaults(
     disabled: false,
     showSetupHint: true,
     externalCounter: false,
+    fallbackScope: 'Applies to this message only.',
+    allowAlternativeVariables: false,
   },
 )
 const emit = defineEmits<{
@@ -62,7 +66,11 @@ const active = computed(() => draft.channel === 'sms' || draft.fallback_enabled)
 const smsText = computed(() =>
   draft.channel === 'sms'
     ? props.text
-    : draft.sms_text || (props.rich ? '' : props.text),
+    : draft.sms_text.trim()
+      ? draft.sms_text
+      : props.rich
+        ? ''
+        : props.text,
 )
 const preview = ref<SMSPreviewState>({
   characters: 0,
@@ -71,6 +79,34 @@ const preview = ref<SMSPreviewState>({
   encoding: '',
   state: 'empty',
 })
+const alternativeError = computed(() => {
+  if (draft.channel !== 'whatsapp' || !draft.fallback_enabled) return ''
+  if (props.rich && !draft.sms_text.trim())
+    return 'Enter an SMS version of this message before enabling SMS fallback.'
+  if (!props.allowAlternativeVariables && /\{\{[^}]*\}\}/.test(draft.sms_text))
+    return 'Write the final SMS text here. Variables and personalisation in the WhatsApp composer do not change this SMS version.'
+  return ''
+})
+const invalidTimeout = computed(
+  () =>
+    draft.timeout_enabled &&
+    (!Number.isInteger(draft.timeout_minutes) ||
+      draft.timeout_minutes < 1 ||
+      draft.timeout_minutes > 1440),
+)
+watch(
+  () => [
+    draft.channel,
+    draft.connection_id,
+    draft.fallback_enabled,
+    draft.sms_text,
+    draft.timeout_enabled,
+    draft.timeout_minutes,
+  ],
+  () => {
+    draft.consent_confirmed = false
+  },
+)
 const blocked = computed(
   () =>
     active.value &&
@@ -78,6 +114,9 @@ const blocked = computed(
       dispatchStopped.value ||
       statusUnavailable.value ||
       !selected.value ||
+      selected.value.enabled === false ||
+      !!alternativeError.value ||
+      invalidTimeout.value ||
       !draft.consent_confirmed ||
       preview.value.state !== 'ready'),
 )
@@ -108,9 +147,9 @@ watch(
       segments: 0,
       maximum,
       encoding: '',
-      state: !active.value || !text ? 'empty' : 'loading',
+      state: !active.value || !text.trim() ? 'empty' : 'loading',
     }
-    if (!active.value || !text) return
+    if (!active.value || !text.trim()) return
     timer = setTimeout(async () => {
       try {
         const r = await api.post('/channels/preview', {
@@ -143,7 +182,7 @@ watch(
           state: 'error',
           error:
             error?.response?.status === 422
-              ? 'SMS exceeds the segment limit. Shorten the message.'
+              ? `SMS exceeds the segment limit. The maximum is ${maximum} ${maximum === 1 ? 'segment' : 'segments'}. Shorten the SMS version before sending.`
               : 'Segment check unavailable. Retry before sending.',
         }
       }
@@ -192,10 +231,9 @@ onUnmounted(() => {
   >
     <legend class="px-1 font-medium">Delivery channel</legend>
     <div
-      :class="active ? 'sm:grid-cols-[minmax(8rem,1fr)_minmax(0,2fr)]' : ''"
-      class="grid min-w-0 gap-3"
+      class="grid min-w-0 gap-3 sm:grid-cols-[minmax(8rem,1fr)_minmax(0,2fr)]"
     >
-      <label class="block font-medium"
+      <label class="block min-w-0 font-medium"
         >Send using
         <select
           v-model="draft.channel"
@@ -205,7 +243,16 @@ onUnmounted(() => {
           <option v-if="!rich || allowDirectSms" value="sms">SMS</option>
         </select>
       </label>
-      <label v-if="active" class="block min-w-0 font-medium"
+      <div v-if="draft.channel === 'whatsapp'" class="min-w-0">
+        <label class="flex min-h-[44px] items-center gap-2"
+          ><input v-model="draft.fallback_enabled" type="checkbox" />Use SMS if
+          WhatsApp cannot deliver</label
+        >
+        <p class="pl-6 text-sm text-muted-foreground">{{ fallbackScope }}</p>
+      </div>
+    </div>
+    <template v-if="active">
+      <label class="block min-w-0 font-medium"
         >SMS connection
         <select
           v-model="draft.connection_id"
@@ -213,20 +260,24 @@ onUnmounted(() => {
           required
         >
           <option disabled value="">Select a connection</option>
-          <option v-for="c in connections" :key="c.id" :value="c.id">
+          <option
+            v-if="draft.connection_id && !selected"
+            :value="draft.connection_id"
+            disabled
+          >
+            Selected connection is unavailable
+          </option>
+          <option
+            v-for="c in connections"
+            :key="c.id"
+            :value="c.id"
+            :disabled="c.enabled === false"
+          >
             {{ c.name }}
           </option>
         </select>
       </label>
-    </div>
-    <label
-      v-if="draft.channel === 'whatsapp'"
-      class="flex min-h-[44px] items-center gap-2"
-      ><input v-model="draft.fallback_enabled" type="checkbox" />Use SMS if
-      WhatsApp cannot deliver</label
-    >
-    <template v-if="active">
-      <p v-if="selected" class="text-xs text-muted-foreground">
+      <p v-if="selected" class="text-sm text-muted-foreground">
         {{
           selected.capabilities.inbound ? 'Reply-capable SMS' : 'One-way SMS'
         }}
@@ -238,7 +289,7 @@ onUnmounted(() => {
             : ''
         }}
       </p>
-      <p v-else-if="loaded" class="text-xs text-muted-foreground">
+      <p v-else-if="loaded" class="text-sm text-muted-foreground">
         Choose an enabled connection. An administrator can configure connections
         in Settings → Channels.
       </p>
@@ -258,11 +309,32 @@ onUnmounted(() => {
           "
         />
       </label>
+      <p
+        v-if="draft.fallback_enabled && draft.channel === 'whatsapp'"
+        class="text-sm text-muted-foreground"
+      >
+        Plain text can reuse the WhatsApp message. Templates, media and buttons
+        need an authored SMS version.<span v-if="!allowAlternativeVariables">
+          Write final SMS text; the WhatsApp variable and personalisation
+          controls do not edit this field.</span
+        >
+      </p>
+      <p v-if="alternativeError" role="alert" class="text-sm text-destructive">
+        {{ alternativeError }}
+      </p>
+      <SMSPreviewCounter
+        v-if="draft.channel === 'whatsapp' || !externalCounter"
+        :preview="preview"
+      />
       <template v-if="draft.channel === 'whatsapp' && draft.fallback_enabled">
         <label class="flex min-h-[44px] items-center gap-2"
           ><input v-model="draft.timeout_enabled" type="checkbox" />Also fall
           back if WhatsApp remains undelivered</label
         >
+        <p class="text-sm text-muted-foreground">
+          When enabled, the default timeout is 10 minutes. You can choose a
+          different wait below.
+        </p>
         <label v-if="draft.timeout_enabled" class="flex items-center gap-2"
           >Wait
           <input
@@ -274,10 +346,18 @@ onUnmounted(() => {
           />
           {{ draft.timeout_minutes === 1 ? 'minute' : 'minutes' }}</label
         >
-        <p class="text-xs text-muted-foreground">
-          Delivered-but-unread messages never trigger SMS. Both messages may
-          arrive if WhatsApp delivers after SMS is submitted.
+        <p v-if="invalidTimeout" role="alert" class="text-sm text-destructive">
+          Choose a whole number from 1 to 1440 minutes.
         </p>
+        <Alert variant="warning"
+          ><AlertTriangle aria-hidden="true" class="h-4 w-4" /><AlertTitle
+            >Both messages may arrive</AlertTitle
+          ><AlertDescription
+            >If WhatsApp delivers after SMS is submitted, the recipient may
+            receive both messages. Delivered but unread messages never trigger
+            SMS fallback.</AlertDescription
+          ></Alert
+        >
       </template>
       <label class="flex min-h-[44px] items-start gap-2"
         ><input
@@ -287,7 +367,6 @@ onUnmounted(() => {
         />I confirm these recipients may receive this SMS. SMSFlow charges apply
         to my connected account.</label
       >
-      <SMSPreviewCounter v-if="!externalCounter" :preview="preview" />
       <Button
         v-if="preview.state === 'error'"
         type="button"
@@ -309,7 +388,9 @@ onUnmounted(() => {
         ><AlertDescription class="space-y-2"
           ><p>
             Direct SMS and fallback cannot dispatch until sending is available.
-            Your text is kept.
+            Your text is kept. For WhatsApp without SMS fallback, clear “Use SMS
+            if WhatsApp cannot deliver”. The separate WhatsApp sending rules
+            still apply.
           </p>
           <Button
             type="button"
