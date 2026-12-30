@@ -205,6 +205,7 @@ test('publishes branding atomically, protects stale edits and renders both theme
   await expect(peer.getByRole('alert')).toContainText(
     'Branding changed in another session',
   )
+  await expect(peer.getByRole('alert')).toBeInViewport()
   await expect(peer.getByLabel('Display name', { exact: true })).toHaveValue(
     'My unsaved concurrent edits',
   )
@@ -412,7 +413,12 @@ test('publishes branding atomically, protects stale edits and renders both theme
   expect((await (await api.get('/api/me')).json()).data.organization_id).toBe(
     me.organization_id,
   )
-  await capture(page, info, '08-restored-defaults')
+  await capture(
+    page,
+    info,
+    '08-restored-defaults',
+    '.brand-editor [role=status]',
+  )
 })
 
 test('recovers public branding reads and prevents ordinary agents editing', async ({

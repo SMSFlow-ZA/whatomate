@@ -48,6 +48,12 @@ const revision = ref(''),
   baseline = ref({ name: name.value, accent: accent.value })
 let alive = true
 const imageGeneration = { logo: 0, favicon: 0 }
+const feedbackTop = ref<HTMLElement>()
+async function revealFeedback() {
+  await nextTick()
+  if (alive && !resetOpen.value)
+    feedbackTop.value?.scrollIntoView?.({ block: 'start' })
+}
 const pendingImages: Partial<Record<Asset, () => void>> = {}
 const resetButton = ref<InstanceType<typeof Button>>()
 function restoreResetFocus(event: Event) {
@@ -333,6 +339,7 @@ async function save() {
   } finally {
     if (alive) operation.value = ''
   }
+  await revealFeedback()
 }
 async function reset() {
   if (!canEdit.value || busy.value || mustReload.value) return
@@ -367,7 +374,7 @@ onUnmounted(() => {
       description="Make this workspace feel like your business. Included on every plan and trial."
     />
     <div class="min-h-0 flex-1 overflow-y-auto p-4 pb-14 sm:p-6 sm:pb-14">
-      <div class="mx-auto max-w-6xl space-y-5">
+      <div ref="feedbackTop" class="mx-auto max-w-6xl space-y-5">
         <p
           v-if="loading"
           class="flex items-center gap-2 text-sm text-muted-foreground"
