@@ -433,10 +433,18 @@ function saveAssignment() {
       ></Alert
     >
     <p v-if="status" role="status" class="text-sm">{{ status }}</p>
-    <p v-if="failure" role="alert" class="text-sm text-destructive">
+    <p
+      v-if="failure"
+      role="alert"
+      class="text-sm text-red-300 light:text-red-700"
+    >
       {{ failure }}
     </p>
-    <p v-if="loadFailed" role="alert" class="text-sm text-destructive">
+    <p
+      v-if="loadFailed"
+      role="alert"
+      class="text-sm text-red-300 light:text-red-700"
+    >
       The connection list could not refresh. Check the saved state with Refresh
       connections before making another change.
     </p>
@@ -668,7 +676,11 @@ function saveAssignment() {
           >Cancel edit</Button
         >
       </div>
-      <p v-if="uncertainSave" role="alert" class="text-sm text-destructive">
+      <p
+        v-if="uncertainSave"
+        role="alert"
+        class="text-sm text-red-300 light:text-red-700"
+      >
         The save outcome is uncertain. Refresh connections and check for the
         saved profile before trying again. The entered credential has been
         cleared.
@@ -710,6 +722,7 @@ function saveAssignment() {
           ><span>Connection</span
           ><select
             v-model="selected"
+            aria-label="Connection"
             class="block w-full min-w-0 rounded-md border bg-background px-3 font-normal"
             :disabled="!!busy || loading || loadFailed || !settings.can_write"
             @change="resetDisclosure"

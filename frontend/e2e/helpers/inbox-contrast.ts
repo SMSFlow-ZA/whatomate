@@ -11,15 +11,17 @@ export async function inboxContrast(
   return page.evaluate(
     ({ includeAlerts, includePlaceholders, selectors }) => {
       type Colour = [number, number, number, number]
+      // Let the browser resolve CSS Color 4 values (including color-mix/oklab).
+      // Parsing those channel numbers as RGB can report false low contrast.
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 1
+      const context = canvas.getContext('2d', { willReadFrequently: true })!
       function colour(raw: string): Colour {
-        const values = (raw.match(/[\d.]+/g) ?? []).map(Number)
-        const multiplier = raw.startsWith('color(') ? 255 : 1
-        return [
-          (values[0] ?? 0) * multiplier,
-          (values[1] ?? 0) * multiplier,
-          (values[2] ?? 0) * multiplier,
-          values[3] ?? 1,
-        ]
+        context.clearRect(0, 0, 1, 1)
+        context.fillStyle = raw
+        context.fillRect(0, 0, 1, 1)
+        const values = context.getImageData(0, 0, 1, 1).data
+        return [values[0]!, values[1]!, values[2]!, values[3]! / 255]
       }
       function over(front: Colour, back: Colour): Colour {
         const alpha = front[3] + back[3] * (1 - front[3])

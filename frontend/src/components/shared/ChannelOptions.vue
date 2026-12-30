@@ -319,7 +319,11 @@ onUnmounted(() => {
           controls do not edit this field.</span
         >
       </p>
-      <p v-if="alternativeError" role="alert" class="text-sm text-destructive">
+      <p
+        v-if="alternativeError"
+        role="alert"
+        class="text-sm text-red-300 light:text-red-700"
+      >
         {{ alternativeError }}
       </p>
       <SMSPreviewCounter
@@ -346,7 +350,11 @@ onUnmounted(() => {
           />
           {{ draft.timeout_minutes === 1 ? 'minute' : 'minutes' }}</label
         >
-        <p v-if="invalidTimeout" role="alert" class="text-sm text-destructive">
+        <p
+          v-if="invalidTimeout"
+          role="alert"
+          class="text-sm text-red-300 light:text-red-700"
+        >
           Choose a whole number from 1 to 1440 minutes.
         </p>
         <Alert variant="warning"

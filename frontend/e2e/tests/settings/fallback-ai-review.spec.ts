@@ -2,7 +2,6 @@ import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { ApiHelper } from '../../helpers/api'
 import { inboxContrast } from '../../helpers/inbox-contrast'
 
-test.describe.configure({ mode: 'serial' })
 const zero = '00000000-0000-0000-0000-000000000000'
 const connection = {
   id: '00000000-0000-4000-8000-00000000c018',
@@ -56,6 +55,8 @@ async function themeContrast(page: Page, selector: string) {
       document.documentElement.classList.toggle('light', theme === 'light')
       document.documentElement.classList.toggle('dark', theme === 'dark')
     }, theme)
+    // Theme colours transition for 200 ms; measure their settled state.
+    await page.waitForTimeout(250)
     const result = await inboxContrast(page, true, false, selector)
     expect(result.filter((x) => x.ratio + 0.01 < x.minimum)).toEqual([])
   }
@@ -343,7 +344,7 @@ async function aiPage(
       json: { status: 'success', data: { id: 'new-synthetic' } },
     })
   })
-  await page.route('**/api/chatbot/ai-connections/*', async (r) => {
+  await page.route('**/api/chatbot/ai-connections/**', async (r) => {
     const path = r.request().url().split('/').pop()
     mutations.push({
       path,
