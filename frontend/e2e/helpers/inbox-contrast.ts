@@ -6,9 +6,10 @@ export async function inboxContrast(
   page: Page,
   includeAlerts = false,
   includePlaceholders = false,
+  selectors?: string,
 ) {
   return page.evaluate(
-    ({ includeAlerts, includePlaceholders }) => {
+    ({ includeAlerts, includePlaceholders, selectors }) => {
       type Colour = [number, number, number, number]
       function colour(raw: string): Colour {
         const values = (raw.match(/[\d.]+/g) ?? []).map(Number)
@@ -48,9 +49,12 @@ export async function inboxContrast(
       }
       return Array.from(
         document.querySelectorAll<HTMLElement>(
-          '.inbox-ui .inbox-caption,.inbox-ui button,.inbox-ui select,.inbox-ui .text-muted-foreground' +
-            (includeAlerts ? ',.inbox-ui [role=alert],.inbox-ui .audit-information,.inbox-ui .audit-outcome-success,.inbox-ui .intake-information,.inbox-ui .intake-mapping-status' : '') +
-            (includePlaceholders ? ',.inbox-ui input[placeholder]' : ''),
+          selectors ||
+            '.inbox-ui .inbox-caption,.inbox-ui button,.inbox-ui select,.inbox-ui .text-muted-foreground' +
+              (includeAlerts
+                ? ',.inbox-ui [role=alert],.inbox-ui .audit-information,.inbox-ui .audit-outcome-success,.inbox-ui .intake-information,.inbox-ui .intake-mapping-status'
+                : '') +
+              (includePlaceholders ? ',.inbox-ui input[placeholder]' : ''),
         ),
       )
         .filter(
@@ -102,6 +106,6 @@ export async function inboxContrast(
           }
         })
     },
-    { includeAlerts, includePlaceholders },
+    { includeAlerts, includePlaceholders, selectors },
   )
 }

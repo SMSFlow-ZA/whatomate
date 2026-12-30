@@ -2,7 +2,9 @@ package frontend
 
 import (
 	"embed"
+	"encoding/json"
 	"fmt"
+	"html"
 	"io/fs"
 	"net/http"
 	"path/filepath"
@@ -34,13 +36,25 @@ var mimeTypes = map[string]string{
 //go:embed all:dist
 var distFS embed.FS
 
-// cachedIndexHTML stores the modified index.html with injected base path
-var cachedIndexHTML []byte
+func brandingBootstrap(basePath string, managed bool) string {
+	name, accent, logo, icon := "Whatomate", "#25D366", "/branding/whatomate-logo.svg", "/favicon.svg"
+	if managed {
+		name, accent, logo, icon = "SMSFlow", "#00AEEF", "/branding/smsflow-logo.png", "/branding/smsflow-favicon.svg"
+	}
+	value, _ := json.Marshal(map[string]any{"display_name": name, "accent_color": accent, "logo_url": basePath + logo, "favicon_url": basePath + icon, "custom": false})
+	base, _ := json.Marshal(basePath)
+	return fmt.Sprintf(`<script>window.__BASE_PATH__=%s;window.__BRANDING_DEFAULTS__=%s;</script>`, base, value)
+}
+
+func indexWithDefaults(index, basePath string, managed bool) []byte {
+	modified := strings.Replace(index, "<head>", `<head><base href="`+html.EscapeString(basePath+"/")+`">`, 1)
+	return []byte(strings.Replace(modified, "</head>", brandingBootstrap(basePath, managed)+"</head>", 1))
+}
 
 // Handler returns a fasthttp handler that serves the embedded frontend files
 // basePath should be empty string for root deployment or "/subpath" for subdirectory
 // If frontend is not embedded, returns a handler that shows a helpful message
-func Handler(basePath string) fasthttp.RequestHandler {
+func Handler(basePath string, managed ...bool) fasthttp.RequestHandler {
 	// Normalize base path
 	basePath = strings.TrimSuffix(basePath, "/")
 
@@ -56,18 +70,10 @@ func Handler(basePath string) fasthttp.RequestHandler {
 		return notEmbeddedHandler("Frontend not embedded: index.html not found. Run 'make build-prod' to embed frontend.")
 	}
 
-	// Inject base tag right after <head> so it's processed before any relative URLs
-	// Base tag ensures relative URLs (./assets/...) resolve from basePath, not current page path
-	baseHref := basePath + "/"
-	if basePath == "" {
-		baseHref = "/"
-	}
-	baseTag := fmt.Sprintf(`<head><base href="%s">`, baseHref)
-	modifiedHTML := strings.Replace(string(indexContent), "<head>", baseTag, 1)
-
-	// Inject base path script before </head>
-	basePathScript := fmt.Sprintf(`<script>window.__BASE_PATH__ = "%s";</script></head>`, basePath)
-	cachedIndexHTML = []byte(strings.Replace(modifiedHTML, "</head>", basePathScript, 1))
+	// Defaults contain public deployment identity only. They remain available when
+	// the metadata database is unavailable and never contain customer overrides.
+	// Keep the rendered shell scoped to this handler rather than package-global.
+	cachedIndexHTML := indexWithDefaults(string(indexContent), basePath, len(managed) > 0 && managed[0])
 
 	// Create file server
 	fileServer := http.FileServer(http.FS(distSubFS))

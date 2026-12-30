@@ -27,8 +27,18 @@ const logoMax = 2 * 1024 * 1024
 const iconMax = 512 * 1024
 
 var accentPattern = regexp.MustCompile("^#[a-fA-F0-9]{6}$")
+var brandingRevisionPattern = regexp.MustCompile("^[a-f0-9]{64}$")
+var errBrandingChanged = errors.New("branding changed since it was loaded")
+
+// A public state fingerprint, not a credential or a monotonically increasing ID.
+// Compare inside the existing publication lock so stale editors cannot overwrite
+// a different configuration. Identical restored states are deliberately equal.
+func brandingRevision(row models.InstanceBranding) string {
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%d\x00%s\x00%s\x00%s\x00%s", row.ID, row.DisplayName, row.AccentColor, row.LogoHash, row.FaviconHash))))
+}
 
 type brandDisplay struct {
+	Revision           string `json:"revision"`
 	DisplayName        string `json:"display_name"`
 	AccentColor        string `json:"accent_color"`
 	LogoURL            string `json:"logo_url"`
@@ -48,6 +58,7 @@ func (a *App) brandingDisplay(row models.InstanceBranding) brandDisplay {
 	display.DefaultDisplayName = display.DisplayName
 	display.DefaultLogoURL = display.LogoURL
 	display.DefaultFaviconURL = display.FaviconURL
+	display.Revision = brandingRevision(row)
 	if row.ID == 1 {
 		display.DisplayName = row.DisplayName
 		display.AccentColor = row.AccentColor
@@ -114,6 +125,10 @@ func (a *App) UpdateBranding(r *fastglue.Request) error {
 		}
 		return values[0]
 	}
+	expected := value("expected_revision")
+	if expected != "" && !brandingRevisionPattern.MatchString(expected) {
+		return r.SendErrorEnvelope(400, "Reload branding before saving", map[string]any{"code": "branding_revision_invalid"}, "")
+	}
 	name := strings.TrimSpace(value("display_name"))
 	accent := value("accent_color")
 	if !utf8.ValidString(name) || utf8.RuneCountInString(name) < 1 || utf8.RuneCountInString(name) > 80 || strings.ContainsFunc(name, unicode.IsControl) || !accentPattern.MatchString(accent) {
@@ -166,6 +181,9 @@ func (a *App) UpdateBranding(r *fastglue.Request) error {
 		if err != nil {
 			return err
 		}
+		if expected != "" && expected != brandingRevision(before) {
+			return errBrandingChanged
+		}
 		after = before
 		after.ID = 1
 		after.DisplayName = name
@@ -185,6 +203,9 @@ func (a *App) UpdateBranding(r *fastglue.Request) error {
 		}
 		return tx.Clauses(clause.OnConflict{UpdateAll: true}).Create(&after).Error
 	})
+	if errors.Is(err, errBrandingChanged) {
+		return r.SendErrorEnvelope(409, "Branding changed in another session. Reload the published branding before saving again.", map[string]any{"code": "branding_conflict"}, "")
+	}
 	if errors.Is(err, plan.ErrStorageLimit) {
 		return r.SendErrorEnvelope(409, "Storage allowance reached", map[string]any{"code": "plan_limit_reached", "resource": "storage"}, "")
 	}
@@ -203,6 +224,10 @@ func (a *App) ResetBranding(r *fastglue.Request) error {
 	if err != nil {
 		return nil
 	}
+	expected := strings.Trim(string(r.RequestCtx.Request.Header.Peek("If-Match")), "\"")
+	if expected != "" && !brandingRevisionPattern.MatchString(expected) {
+		return r.SendErrorEnvelope(400, "Reload branding before resetting", map[string]any{"code": "branding_revision_invalid"}, "")
+	}
 	var before models.InstanceBranding
 	changes := []plan.FileChange{{Path: a.brandingPath("logo"), Delete: true}, {Path: a.brandingPath("favicon"), Delete: true}}
 	err = plan.WriteFilesWithCommit(a.DB, a.Config.Plan, []string{a.getMediaStoragePath(), a.getAudioDir()}, changes, func(tx *gorm.DB) error {
@@ -211,8 +236,14 @@ func (a *App) ResetBranding(r *fastglue.Request) error {
 		if err != nil {
 			return err
 		}
+		if expected != "" && expected != brandingRevision(before) {
+			return errBrandingChanged
+		}
 		return tx.Delete(&models.InstanceBranding{}, 1).Error
 	})
+	if errors.Is(err, errBrandingChanged) {
+		return r.SendErrorEnvelope(409, "Branding changed in another session. Reload the published branding before resetting.", map[string]any{"code": "branding_conflict"}, "")
+	}
 	if err != nil {
 		return r.SendErrorEnvelope(500, "Branding reset could not be confirmed; reload before retrying", nil, "")
 	}

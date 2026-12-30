@@ -12,6 +12,9 @@ import {
 
 defineProps<{
   open: boolean
+  description?: string
+  confirmLabel?: string
+  disableLeave?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -24,14 +27,26 @@ const emit = defineEmits<{
   <AlertDialog :open="open">
     <AlertDialogContent>
       <AlertDialogHeader>
-        <AlertDialogTitle>{{ $t('common.unsavedChangesTitle', 'Unsaved Changes') }}</AlertDialogTitle>
+        <AlertDialogTitle>{{
+          $t('common.unsavedChangesTitle', 'Unsaved Changes')
+        }}</AlertDialogTitle>
         <AlertDialogDescription>
-          {{ $t('common.unsavedChangesDesc', 'You have unsaved changes. Are you sure you want to leave? Your changes will be lost.') }}
+          {{
+            description ||
+            $t(
+              'common.unsavedChangesDesc',
+              'You have unsaved changes. Are you sure you want to leave? Your changes will be lost.',
+            )
+          }}
         </AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter>
-        <AlertDialogCancel @click="emit('stay')">{{ $t('common.stay', 'Stay') }}</AlertDialogCancel>
-        <AlertDialogAction @click="emit('leave')">{{ $t('common.leave', 'Leave') }}</AlertDialogAction>
+        <AlertDialogCancel @click="emit('stay')">{{
+          $t('common.stay', 'Stay')
+        }}</AlertDialogCancel>
+        <AlertDialogAction :disabled="disableLeave" @click="emit('leave')">{{
+          confirmLabel || $t('common.leave', 'Leave')
+        }}</AlertDialogAction>
       </AlertDialogFooter>
     </AlertDialogContent>
   </AlertDialog>
