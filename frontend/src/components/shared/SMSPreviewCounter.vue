@@ -4,7 +4,7 @@ defineProps<{ preview: SMSPreviewState }>()
 </script>
 <template>
   <div
-    class="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground tabular-nums"
+    class="sms-preview-counter flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground tabular-nums"
     aria-live="polite"
     role="status"
   >

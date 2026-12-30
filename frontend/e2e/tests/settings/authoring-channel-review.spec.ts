@@ -34,6 +34,11 @@ async function captures(
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width)
+      const source = await page.getByRole('link', { name: 'Source code (AGPL)', exact: true }).boundingBox()
+      if (source) for (const part of await page.locator('.sms-preview-counter span:visible').all()) {
+        const box = await part.boundingBox()
+        if (box) expect(box.x + box.width <= source.x || box.x >= source.x + source.width || box.y + box.height <= source.y || box.y >= source.y + source.height).toBe(true)
+      }
       await page.screenshot({
         path: info.outputPath(`${name}-${theme}-${width}.png`),
         animations: 'disabled',
@@ -293,9 +298,10 @@ test('SMS composer keeps WhatsApp default and blocks held sending while counting
   test.setTimeout(150000)
   const api = await signedIn(page)
   const contact = await api.createContact(
-    '27820000017',
+    '2782' + Date.now().toString().slice(-7),
     'Synthetic SMS customer',
   )
+  try {
   const c = {
     id: '00000000-0000-4000-8000-00000000c018',
     name: 'Demo SMSFlow connection',
@@ -322,11 +328,11 @@ test('SMS composer keeps WhatsApp default and blocks held sending while counting
     } else await r.continue()
   })
   await page.goto(`/chat/${contact.id}`)
-  await expect(page.getByLabel('Send using', { exact: true })).toHaveValue(
+  await expect(page.getByRole('combobox', { name: 'Send using', exact: true })).toHaveValue(
     'whatsapp',
   )
-  await page.getByLabel('Send using', { exact: true }).selectOption('sms')
-  await page.getByLabel('SMS connection', { exact: true }).selectOption(c.id)
+  await page.getByRole('combobox', { name: 'Send using', exact: true }).selectOption('sms')
+  await page.getByRole('combobox', { name: 'SMS connection', exact: true }).selectOption(c.id)
   await expect(page.getByText('0 characters', { exact: true })).toBeVisible()
   await expect(page.getByText('0 of 3 segments', { exact: true })).toBeVisible()
   await expect(
@@ -343,5 +349,5 @@ test('SMS composer keeps WhatsApp default and blocks held sending while counting
   await page.locator('#inbox-reply-composer').press('Enter')
   expect(sends).toBe(0)
   await expect(page.locator('form button[type=submit]')).toBeDisabled()
-  await api.del(`/api/contacts/${contact.id}`)
+  } finally { await api.del(`/api/contacts/${contact.id}`) }
 })

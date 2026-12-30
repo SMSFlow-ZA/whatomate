@@ -2892,7 +2892,7 @@ async function sendMediaMessage() {
               <Send class="w-4 h-4 text-white" />
             </button>
           </form>
-          <SMSPreviewCounter v-if="deliveryOptions.channel === 'sms' || deliveryOptions.fallback_enabled" :preview="smsPreview" class="mt-2 px-2" />
+          <SMSPreviewCounter v-if="deliveryOptions.channel === 'sms' || deliveryOptions.fallback_enabled" :preview="smsPreview" class="mt-2 px-2 pb-8" />
         </div>
         <div v-else-if="!canWriteChat" class="border-t border-border bg-background px-4 pt-3 pb-10">
           <ReadOnlyNotice :description="t('chat.readOnlyDescription', 'You can view this conversation and its delivery status. Your role does not allow replies, reactions or message retries.')" />
