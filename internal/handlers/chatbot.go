@@ -884,9 +884,13 @@ func (a *App) ListChatbotFlows(r *fastglue.Request) error {
 	}
 	// Count authored v2 nodes (the start marker is not a conversation step).
 	// Older step-based flows remain readable without per-row queries.
+	legacyCount := "0"
+	if a.DB.Migrator().HasTable(&models.ChatbotFlowStep{}) {
+		legacyCount = "(SELECT count(*) FROM chatbot_flow_steps step WHERE step.flow_id = chatbot_flows.id AND step.deleted_at IS NULL)"
+	}
 	projection := `chatbot_flows.*, CASE WHEN graph->>'version' = '2' AND jsonb_typeof(graph->'nodes') = 'array'
 	 THEN (SELECT count(*) FROM jsonb_array_elements(graph->'nodes') node WHERE coalesce(node->>'type','') <> 'start')
-	 ELSE (SELECT count(*) FROM chatbot_flow_steps step WHERE step.flow_id = chatbot_flows.id AND step.deleted_at IS NULL) END AS steps_count`
+	 ELSE ` + legacyCount + ` END AS steps_count`
 	if err := pg.Apply(query.Select(projection).Order(order)).
 		Find(&flows).Error; err != nil {
 		a.Log.Error("Failed to fetch flows", "error", err)
@@ -1034,8 +1038,10 @@ func (a *App) GetChatbotFlow(r *fastglue.Request) error {
 	}
 
 	var legacyCount int64
-	if err := a.DB.Model(&models.ChatbotFlowStep{}).Where("flow_id = ?", flow.ID).Count(&legacyCount).Error; err != nil {
-		return r.SendErrorEnvelope(503, "Flow steps unavailable", nil, "")
+	if a.DB.Migrator().HasTable(&models.ChatbotFlowStep{}) {
+		if err := a.DB.Model(&models.ChatbotFlowStep{}).Where("flow_id = ?", flow.ID).Count(&legacyCount).Error; err != nil {
+			return r.SendErrorEnvelope(503, "Flow steps unavailable", nil, "")
+		}
 	}
 	return r.SendEnvelope(struct {
 		models.ChatbotFlow

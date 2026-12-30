@@ -58,8 +58,11 @@ func (a *App) DuplicateChatbotFlow(r *fastglue.Request) error {
 		// Legacy authoring steps are configuration, not runtime sessions. Keep
 		// independent IDs while retaining named edges and external references.
 		var steps []models.ChatbotFlowStep
-		if err := tx.Where("flow_id = ?", source.ID).Find(&steps).Error; err != nil {
-			return err
+		// New graph-only databases never create the legacy table.
+		if tx.Migrator().HasTable(&models.ChatbotFlowStep{}) {
+			if err := tx.Where("flow_id = ?", source.ID).Find(&steps).Error; err != nil {
+				return err
+			}
 		}
 		for i := range steps {
 			steps[i].BaseModel = models.BaseModel{ID: uuid.New()}
