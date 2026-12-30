@@ -148,6 +148,7 @@ test('publishes branding atomically, protects stale edits and renders both theme
   ).toBe('SMSFlow')
   expect(await peer.title()).toBe('SMSFlow')
   await capture(page, info, '02-unsaved-preview')
+  await capture(page, info, '02b-preview-detail', '[aria-labelledby=branding-preview-title]')
   await page.getByRole('button', { name: 'Save branding', exact: true }).click()
   await expect(
     page.getByText(
