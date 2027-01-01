@@ -1,50 +1,152 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
-import { api } from '@/services/api'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { useRoute } from "vue-router";
+import { api } from "@/services/api";
 
 type PlanStatus = {
-  enabled: boolean
-  enforced: boolean
-  limits: { max_organizations: number; max_users: number; max_numbers: number; max_storage_bytes: number }
-  usage: { organizations: number; users: number; numbers: number; storage_bytes: number }
-  over_limit: { users: boolean; numbers: boolean; storage: boolean }
-}
-const route = useRoute()
-const status = ref<PlanStatus | null>(null)
-const refreshing = ref(false)
-const unavailable = ref(false)
-const aboveLimit = computed(() => status.value && Object.values(status.value.over_limit).some(Boolean))
-const gib = (value: number) => (value / 1073741824).toLocaleString(undefined, { maximumFractionDigits: 2 })
-
+  enabled: boolean;
+  enforced: boolean;
+  limits: {
+    max_organizations: number;
+    max_users: number;
+    max_numbers: number;
+    max_storage_bytes: number;
+  };
+  usage: {
+    organizations: number;
+    users: number;
+    numbers: number;
+    storage_bytes: number;
+  };
+  over_limit: { users: boolean; numbers: boolean; storage: boolean };
+};
+const route = useRoute();
+const status = ref<PlanStatus | null>(null);
+const refreshing = ref(false);
+const unavailable = ref(false);
+const checkedAt = ref<Date | null>(null);
+let active = true;
+const gib = (value: number) =>
+  (value / 1073741824).toLocaleString(undefined, { maximumFractionDigits: 2 });
+const resources = computed(() => {
+  const plan = status.value;
+  if (!plan) return [];
+  return [
+    {
+      label: "Customer users",
+      used: plan.usage.users,
+      limit: plan.limits.max_users,
+      display: `${plan.usage.users} / ${plan.limits.max_users}`,
+    },
+    {
+      label: "WhatsApp numbers",
+      used: plan.usage.numbers,
+      limit: plan.limits.max_numbers,
+      display: `${plan.usage.numbers} / ${plan.limits.max_numbers}`,
+    },
+    {
+      label: "Stored media",
+      used: plan.usage.storage_bytes,
+      limit: plan.limits.max_storage_bytes,
+      display: `${gib(plan.usage.storage_bytes)} / ${gib(plan.limits.max_storage_bytes)} GiB`,
+    },
+  ];
+});
 async function refresh() {
-  if (refreshing.value) return
-  refreshing.value = true
+  if (refreshing.value) return;
+  refreshing.value = true;
   try {
-    const response = await api.get('/plan')
-    status.value = response.data.data.enabled ? response.data.data : null
-    unavailable.value = false
+    const response = await api.get("/plan");
+    if (!active) return;
+    status.value = response.data.data.enabled ? response.data.data : null;
+    checkedAt.value = new Date();
+    unavailable.value = false;
   } catch {
-    unavailable.value = true
+    if (active) unavailable.value = true;
   } finally {
-    refreshing.value = false
+    if (active) refreshing.value = false;
   }
 }
-onMounted(refresh)
-watch(() => route.fullPath, refresh)
+onMounted(refresh);
+onBeforeUnmount(() => {
+  active = false;
+});
+watch(() => route.fullPath, refresh);
 </script>
 
 <template>
-  <section v-if="status?.enforced" aria-label="Plan usage" class="shrink-0 border-b border-white/10 light:border-gray-200 bg-emerald-950/30 light:bg-emerald-50 px-4 py-2 text-xs text-white/80 light:text-gray-700">
-    <div class="flex flex-wrap items-center gap-x-5 gap-y-1">
+  <section
+    v-if="status?.enforced || unavailable"
+    aria-label="Plan usage"
+    :aria-busy="refreshing"
+    class="shrink-0 border-b border-border bg-muted/40 px-4 py-2 text-base text-foreground"
+  >
+    <div class="flex flex-wrap items-center justify-between gap-2">
       <strong>Plan usage</strong>
-      <span>{{ status.usage.organizations }} / {{ status.limits.max_organizations }} organization</span>
-      <span>{{ status.usage.users }} / {{ status.limits.max_users }} customer users</span>
-      <span>{{ status.usage.numbers }} / {{ status.limits.max_numbers }} WhatsApp numbers</span>
-      <span>{{ gib(status.usage.storage_bytes) }} / {{ gib(status.limits.max_storage_bytes) }} GiB media</span>
-      <button type="button" class="underline underline-offset-2 disabled:opacity-50" :disabled="refreshing" @click="refresh">Refresh usage</button>
+      <button
+        type="button"
+        class="min-h-[44px] rounded px-2 text-primary underline underline-offset-2 focus-visible:outline focus-visible:outline-2 disabled:opacity-50"
+        :disabled="refreshing"
+        @click="refresh"
+      >
+        {{
+          refreshing
+            ? "Refreshing usage…"
+            : unavailable
+              ? "Retry usage check"
+              : "Refresh usage"
+        }}
+      </button>
     </div>
-    <p v-if="aboveLimit" role="alert" class="mt-1">New additions are blocked while usage exceeds the current plan. Existing data remains available.</p>
-    <p v-if="unavailable" role="status" class="mt-1">Usage could not be refreshed. Plan limits still apply.</p>
+    <dl v-if="status?.enforced" class="flex flex-wrap gap-x-6 gap-y-2">
+      <div>
+        <dt class="text-sm text-foreground/80">Organization</dt>
+        <dd>
+          {{ status.usage.organizations }} /
+          {{ status.limits.max_organizations }}
+        </dd>
+      </div>
+      <div v-for="resource in resources" :key="resource.label">
+        <dt class="text-sm text-foreground/80">{{ resource.label }}</dt>
+        <dd>
+          {{ resource.display }}
+          <span
+            v-if="resource.used >= resource.limit"
+            class="ml-1 font-medium"
+            >{{
+              resource.used > resource.limit ? "· Over limit" : "· At limit"
+            }}</span
+          >
+        </dd>
+      </div>
+    </dl>
+    <p v-if="unavailable" role="status" class="mt-2">
+      Usage could not be refreshed.
+      {{
+        checkedAt
+          ? "Showing the last successful check; current usage is unconfirmed."
+          : "Usage is unavailable, not zero. Retry to check your allowances."
+      }}
+    </p>
+    <p
+      v-if="checkedAt && status?.enforced"
+      class="mt-1 text-sm text-foreground/80"
+    >
+      Last successful check:
+      <time :datetime="checkedAt.toISOString()">{{
+        checkedAt.toLocaleString()
+      }}</time>
+    </p>
+    <details v-if="status?.enforced" class="mt-2 text-sm text-foreground/80">
+      <summary class="cursor-pointer py-1">What counts towards usage?</summary>
+      <p class="mt-1">
+        Customer users include inactive users. Verified support access is
+        separate. All saved WhatsApp numbers count, including pending and
+        inactive accounts. Stored media includes uploads and audio, measured in
+        GiB. Existing data is retained if allowances are reduced; new additions
+        must fit the remaining allowance. One organization per managed
+        workspace.
+      </p>
+    </details>
   </section>
 </template>

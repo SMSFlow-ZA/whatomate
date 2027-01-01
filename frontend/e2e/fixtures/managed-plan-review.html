@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Managed usage · synthetic interface review</title>
+  </head>
+  <body>
+    <main class="mx-auto max-w-6xl p-4">
+      <h1 class="text-xl font-semibold mb-4">
+        Workspace usage · synthetic interface review
+      </h1>
+      <div id="usage"></div>
+      <p class="mt-8 text-sm text-muted-foreground">
+        Isolated component fixture. No customer data, provider connection or
+        sending.
+      </p>
+    </main>
+    <script type="module">
+      import { createApp } from "vue";
+      import { createRouter, createMemoryHistory } from "vue-router";
+      import ManagedPlanStatus from "/src/components/layout/ManagedPlanStatus.vue";
+      import { api } from "/src/services/api";
+      import "/src/assets/fonts.css";
+      import "/src/assets/index.css";
+      const options = new URLSearchParams(location.search);
+      document.documentElement.classList.toggle(
+        "light",
+        options.get("theme") === "light",
+      );
+      document.body.className = "bg-background text-foreground";
+      let fail = options.get("state") === "unavailable";
+      api.get = async () => {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        if (fail) throw Error("Synthetic unavailable lookup");
+        return {
+          data: {
+            data: {
+              enabled: true,
+              enforced: true,
+              limits: {
+                max_organizations: 1,
+                max_users: 10,
+                max_numbers: 3,
+                max_storage_bytes: 10737418240,
+              },
+              usage: {
+                organizations: 1,
+                users: 10,
+                numbers: 2,
+                storage_bytes: 2684354560,
+              },
+              over_limit: { users: false, numbers: false, storage: false },
+            },
+          },
+        };
+      };
+      const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [{ path: "/", component: { template: "<div></div>" } }],
+      });
+      createApp(ManagedPlanStatus).use(router).mount("#usage");
+      window.recoverSyntheticUsage = () => {
+        fail = false;
+      };
+    </script>
+  </body>
+</html>

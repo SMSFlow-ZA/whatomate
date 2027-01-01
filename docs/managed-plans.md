@@ -167,3 +167,21 @@ locally while iterating on managed review branches. The inbox follow-up branch
 uses manual managed-image dispatch for the final accepted source. A dispatched
 release still runs its full verification and scan gates before publication.
 Superseded managed image runs on the same branch are cancelled automatically.
+
+## Usage display verification
+
+The usage strip presents measured counts separately from allowances and keeps the
+single-organization count neutral. At-limit and over-limit labels apply to the
+affected resource; existing records remain available. Inactive customer users,
+pending/inactive accounts, uploads and audio retain the same server-side rules.
+A failed first lookup is unavailable, never zero; a failed refresh preserves the
+last successful sample and its timestamp. A successful unmanaged response hides
+the managed display.
+
+Run the component unit tests, type check and frontend build before release.
+The test-only `frontend/e2e/fixtures/managed-plan-review.html` renders the actual
+component with synthetic provider responses under Vite. It adds no application
+route or API bypass and is not an entry point in the production build. Inspect
+light/dark, 320px/mobile and desktop layouts, keyboard focus, a measured 44px
+refresh target, text contrast and unavailable/retry recovery. Keep production
+quota/configuration race tests against an owned PostgreSQL database.
